@@ -81,6 +81,8 @@ func set_camera_mode(mode: int) -> void:
 	else:
 		camera.fov = 64.0
 	_chase_initialized = false
+	if target_vehicle != null and is_instance_valid(target_vehicle):
+		target_vehicle.input_blocked = (current_mode == CamMode.FREE_CAM)
 	camera_mode_changed.emit(current_mode, get_mode_name())
 
 
@@ -112,9 +114,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_LEFT:
 			_dragging_orbit = mb.pressed
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and current_mode == CamMode.EXTERIOR_ORBIT:
-			orbit_distance = clampf(orbit_distance - 0.8, 6.0, 26.0)
+			orbit_distance = clampf(orbit_distance - 0.8, 2.4, 26.0)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and current_mode == CamMode.EXTERIOR_ORBIT:
-			orbit_distance = clampf(orbit_distance + 0.8, 6.0, 26.0)
+			orbit_distance = clampf(orbit_distance + 0.8, 2.4, 26.0)
 
 	if event is InputEventMouseMotion and _dragging_orbit:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion

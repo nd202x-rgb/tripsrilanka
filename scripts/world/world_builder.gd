@@ -1162,6 +1162,13 @@ func _build_kelaniya_river_bridge(root: Node3D) -> void:
 			var rail_pos: Vector3 = xf.origin + r * (side * (ColomboNegomboData.ROAD_WIDTH * 0.5 + 0.35)) + Vector3(0.0, 0.65, 0.0)
 			var rail := _add_box_mesh(br, rail_pos, Vector3(0.32, 1.15, 24.5), _mat_cache["bridge"])
 			rail.global_transform = Transform3D(xf.basis, rail_pos)
+			var rail_body := StaticBody3D.new()
+			var rail_col := CollisionShape3D.new()
+			var rail_box := BoxShape3D.new()
+			rail_box.size = Vector3(0.32, 1.15, 24.5)
+			rail_col.shape = rail_box
+			rail_body.add_child(rail_col)
+			rail.add_child(rail_body)
 			# Piers descending into the river
 			var pier_pos: Vector3 = xf.origin + r * (side * 5.2) + Vector3(0.0, -1.8, 0.0)
 			_add_box_mesh(br, pier_pos, Vector3(1.6, 4.2, 1.8), _mat_cache["bridge"])

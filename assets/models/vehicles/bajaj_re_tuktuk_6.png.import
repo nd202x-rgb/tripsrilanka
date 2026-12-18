@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://rxhx23oux16d"
+path="res://.godot/imported/bajaj_re_tuktuk_6.png-8893b4e7e96a2ef62316dc0733b85344.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "5195d2f00c94ddcb9ecb4f06f1fabb98"
+}
+
+[deps]
+
+source_file="res://assets/models/vehicles/bajaj_re_tuktuk_6.png"
+dest_files=["res://.godot/imported/bajaj_re_tuktuk_6.png-8893b4e7e96a2ef62316dc0733b85344.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1
