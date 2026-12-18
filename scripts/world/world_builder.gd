@@ -82,12 +82,28 @@ func _setup_environment_and_lighting() -> void:
 		env.ambient_light_sky_contribution = 0.65
 		env.ambient_light_energy = 0.58
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 0.94
+		env.tonemap_exposure = 1.04
+		env.tonemap_white = 1.15
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.66, 0.84, 0.94)
-		env.fog_light_energy = 0.85
-		env.fog_density = 0.00042
-		env.fog_sky_affect = 0.30
+		env.fog_light_color = Color(0.72, 0.82, 0.92)
+		env.fog_light_energy = 0.95
+		env.fog_density = 0.00036
+		env.fog_sky_affect = 0.42
+		env.fog_height = 26.0
+		env.fog_height_density = 0.0035
+
+		# Phase 3 graphics bar: bloom for emissive LEDs/headlights, warm color grade,
+		# soft contrast+saturation for a premium driving-game look (GL Compatibility safe).
+		env.glow_enabled = true
+		env.glow_intensity = 0.42
+		env.glow_strength = 1.05
+		env.glow_bloom = 0.08
+		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+		env.adjustment_enabled = true
+		env.adjustment_brightness = 1.02
+		env.adjustment_contrast = 1.09
+		env.adjustment_saturation = 1.12
+		env.volumetric_fog_enabled = false
 
 		world_env.environment = env
 		add_child(world_env)
@@ -95,12 +111,14 @@ func _setup_environment_and_lighting() -> void:
 	if not has_node("SunLight"):
 		var sun := DirectionalLight3D.new()
 		sun.name = "SunLight"
-		sun.light_color = Color(1.0, 0.95, 0.86)
-		sun.light_energy = 1.25
+		sun.light_color = Color(1.0, 0.90, 0.74)
+		sun.light_energy = 1.38
 		sun.shadow_enabled = true
-		sun.shadow_bias = 0.06
-		sun.directional_shadow_max_distance = 180.0
-		sun.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
+		sun.shadow_bias = 0.05
+		sun.shadow_normal_bias = 1.1
+		sun.directional_shadow_max_distance = 220.0
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.rotation_degrees = Vector3(-38.0, 32.0, 0.0)
 		add_child(sun)
 
 
@@ -1211,9 +1229,7 @@ func _build_ja_ela_railway_crossing(root: Node3D) -> void:
 	for side: float in [-1.0, 1.0]:
 		var px: float = side * (ColomboNegomboData.ROAD_WIDTH * 0.5 + 1.4)
 		_add_box_mesh(rc, Vector3(px, 1.8, 3.2 * side), Vector3(0.24, 3.6, 0.24), _mat_cache["red_mosque"])
-		# Raised boom arm (open so bus passes smoothly)
-		var boom := _add_box_mesh(rc, Vector3(px, 4.2, 3.2 * side), Vector3(0.14, 4.5, 0.14), _mat_cache["white_trim"])
-		boom.rotation_degrees.z = -12.0 * side
+		# Phase 3: static raised boom arm superseded by animated RailwayCrossing barriers.
 		# Glowing red crossing warning lights
 		_add_box_mesh(rc, Vector3(px - 0.35 * side, 3.1, 3.2 * side), Vector3(0.26, 0.26, 0.26), _mat_cache["red_glow"])
 

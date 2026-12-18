@@ -18,6 +18,13 @@ var _temp_label: Label
 var _cam_label: Label
 var _aux_label: Label
 
+var _route_title: Label
+var _route_next: Label
+var _route_pax: Label
+var _route_money: Label
+var _route_prompt: Label
+var _route_update_accum: float = 0.0
+
 var _active_vehicle_name: String = "Ashok Leyland Viking Private Bus"
 var _active_route_label: String = "ROUTE 187 • PRIVATE EXPRESS"
 
@@ -83,6 +90,60 @@ func _build_ui() -> void:
 	_loc_sub.add_theme_color_override("font_color", Color(0.56, 0.82, 1.0))
 	_loc_sub.text = "Ashok Leyland Viking Private Bus  |  0.00 km  |  ROUTE 187"
 	top_vbox.add_child(_loc_sub)
+
+	# 1b. TOP-CENTER ROUTE & NEXT-STOP BANNER (dark-glass blue-accent, gold LKR)
+	var route_panel := PanelContainer.new()
+	route_panel.add_theme_stylebox_override("panel", _make_glass_style(Color(0.16, 0.70, 1.0, 0.88)))
+	route_panel.anchor_left = 0.5
+	route_panel.anchor_right = 0.5
+	route_panel.anchor_top = 0.0
+	route_panel.anchor_bottom = 0.0
+	route_panel.offset_left = -330.0
+	route_panel.offset_right = 330.0
+	route_panel.offset_top = 82.0
+	route_panel.offset_bottom = 152.0
+	root.add_child(route_panel)
+
+	var rvbox := VBoxContainer.new()
+	rvbox.add_theme_constant_override("separation", 1)
+	route_panel.add_child(rvbox)
+
+	_route_title = Label.new()
+	_route_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_route_title.add_theme_font_size_override("font_size", 14)
+	_route_title.add_theme_color_override("font_color", Color(0.42, 0.86, 1.0))
+	_route_title.text = "ROUTE 187  •  Colombo Fort → Katunayake"
+	rvbox.add_child(_route_title)
+
+	var mid_row := HBoxContainer.new()
+	mid_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid_row.add_theme_constant_override("separation", 18)
+	rvbox.add_child(mid_row)
+
+	_route_next = Label.new()
+	_route_next.add_theme_font_size_override("font_size", 13)
+	_route_next.add_theme_color_override("font_color", Color(0.94, 0.97, 1.0))
+	_route_next.text = "NEXT: —"
+	mid_row.add_child(_route_next)
+
+	_route_pax = Label.new()
+	_route_pax.add_theme_font_size_override("font_size", 13)
+	_route_pax.add_theme_color_override("font_color", Color(0.68, 0.95, 1.0))
+	_route_pax.text = "PAX 0/54"
+	mid_row.add_child(_route_pax)
+
+	_route_money = Label.new()
+	_route_money.add_theme_font_size_override("font_size", 13)
+	_route_money.add_theme_color_override("font_color", Color(1.0, 0.80, 0.25))
+	_route_money.text = "Rs. 0  |  WALLET Rs. 250000"
+	mid_row.add_child(_route_money)
+
+	_route_prompt = Label.new()
+	_route_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_route_prompt.add_theme_font_size_override("font_size", 13)
+	_route_prompt.add_theme_color_override("font_color", Color(0.35, 1.0, 0.55))
+	_route_prompt.text = ""
+	rvbox.add_child(_route_prompt)
 
 	# 2. BOTTOM-LEFT CAMERA & AUXILIARY STATUS STRIP
 	var bl_panel := PanelContainer.new()
@@ -281,3 +342,29 @@ func update_location(lm: Dictionary, dist_m: float = 0.0) -> void:
 	_loc_title.text = "%s  •  %s" % [en, si] if not si.is_empty() else en
 	var km: float = maxf(0.0, dist_m / 1000.0)
 	_loc_sub.text = "%s  |  %.2f km  |  %s" % [_active_vehicle_name, km, _active_route_label]
+
+
+func update_route_status(status: Dictionary) -> void:
+	if _route_title == null or status.is_empty():
+		return
+	var num: String = str(status.get("route_number", "187"))
+	var od: String = str(status.get("origin_destination", ""))
+	var arrow_od: String = od.replace(" - ", " → ")
+	_route_title.text = "ROUTE %s  •  %s" % [num, arrow_od]
+
+	var dist_m: float = float(status.get("distance_m", -1.0))
+	var dist_txt: String = "—"
+	if dist_m >= 0.0:
+		dist_txt = "%d m" % int(dist_m) if dist_m < 1000.0 else "%.1f km" % (dist_m / 1000.0)
+	_route_next.text = "NEXT: %s • %s" % [str(status.get("next_stop_name", "—")), dist_txt]
+	_route_pax.text = "PAX %d/%d" % [int(status.get("passengers_onboard", 0)), int(status.get("passenger_capacity", 54))]
+	_route_money.text = "INCOME Rs. %d  |  WALLET Rs. %d" % [int(status.get("income_lkr", 0)), int(status.get("wallet_lkr", 0))]
+
+	var prompt_txt: String = str(status.get("prompt", ""))
+	_route_prompt.text = prompt_txt
+	if bool(status.get("boarding", false)):
+		_route_prompt.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
+	elif prompt_txt.begins_with("STOP COMPLETE"):
+		_route_prompt.add_theme_color_override("font_color", Color(0.40, 1.0, 0.55))
+	elif not prompt_txt.is_empty():
+		_route_prompt.add_theme_color_override("font_color", Color(0.45, 0.90, 1.0))

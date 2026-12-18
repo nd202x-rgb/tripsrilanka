@@ -9,10 +9,15 @@ static func get_fleet_order() -> PackedStringArray:
 		"ashok_leyland_viking",
 		"sltb_red_bus",
 		"bajaj_re_tuktuk",
+		"silver_arrow_bus",
+		"emerald_express_bus",
+		"crimson_royal_bus",
 	])
 
 
 static func get_spec(vehicle_id: String) -> Dictionary:
+	if vehicle_id in ["silver_arrow_bus", "emerald_express_bus", "crimson_royal_bus"]:
+		return _custom_bus_spec(vehicle_id)
 	match vehicle_id:
 		"sltb_red_bus":
 			return {
@@ -286,3 +291,45 @@ static func get_spec(vehicle_id: String) -> Dictionary:
 					"cabin_look": Vector3(0.0, 1.94, -5.2),
 				},
 			}
+
+
+## Phase 3 custom modified private buses: cloned/adapted from the proven Viking
+## heavy-bus physics template with bespoke tuning, names, routes and headlight layout.
+static func _custom_bus_spec(vehicle_id: String) -> Dictionary:
+	var spec: Dictionary = get_spec("ashok_leyland_viking").duplicate(true)
+	match vehicle_id:
+		"silver_arrow_bus":
+			spec["id"] = "silver_arrow_bus"
+			spec["name"] = "Silver Arrow Luxury Modified Bus"
+			spec["route_label"] = "ROUTE 187 • SILVER ARROW LUXURY"
+			spec["model_path"] = "res://assets/models/vehicles/silver_arrow_bus.glb"
+			spec["mass_kg"] = 11900.0
+			spec["max_speed_kmh"] = 96.0
+			spec["base_traction_force"] = 23200.0
+			spec["collision_size"] = Vector3(2.46, 2.50, 10.45)
+		"emerald_express_bus":
+			spec["id"] = "emerald_express_bus"
+			spec["name"] = "Emerald Express Modified Bus"
+			spec["route_label"] = "ROUTE 240 • EMERALD EXPRESS"
+			spec["model_path"] = "res://assets/models/vehicles/emerald_express_bus.glb"
+			spec["mass_kg"] = 11500.0
+			spec["max_speed_kmh"] = 98.0
+			spec["base_traction_force"] = 23800.0
+			spec["max_steer_low_speed"] = 0.52
+			spec["steer_speed"] = 2.7
+			spec["collision_size"] = Vector3(2.44, 2.48, 10.40)
+		"crimson_royal_bus":
+			spec["id"] = "crimson_royal_bus"
+			spec["name"] = "Crimson Royal Special Bus"
+			spec["route_label"] = "SLTB 01 • CRIMSON ROYAL SPECIAL"
+			spec["model_path"] = "res://assets/models/vehicles/crimson_royal_bus.glb"
+			spec["mass_kg"] = 12200.0
+			spec["max_speed_kmh"] = 91.0
+			spec["base_traction_force"] = 22600.0
+			spec["max_brake_force"] = 450.0
+			spec["collision_size"] = Vector3(2.48, 2.52, 10.50)
+	spec["headlight_positions"] = [
+		Vector3(-0.88, 1.04, -5.22),
+		Vector3(0.88, 1.04, -5.22),
+	]
+	return spec

@@ -10,6 +10,11 @@ var world: WorldBuilder
 var vehicle: VehicleController
 var camera_rig: CameraRig
 var hud: Phase1HUD
+var traffic_manager: TrafficManager
+var route_manager: RouteManager
+var passenger_system: PassengerSystem
+var challenge_manager: ChallengeManager
+var _route_hud_accum: float = 0.0
 
 
 func _ready() -> void:
@@ -36,6 +41,26 @@ func _ready() -> void:
 	camera_rig.camera_mode_changed.connect(_on_camera_mode_changed)
 	hud.update_camera_mode(camera_rig.get_mode_name())
 	hud.update_telemetry(vehicle.get_telemetry())
+
+	# Phase 3: AI traffic, routes, passengers & challenges
+	traffic_manager = TrafficManager.new()
+	traffic_manager.name = "TrafficManager"
+	add_child(traffic_manager)
+	traffic_manager.setup(world.get_road_curve(), vehicle)
+
+	route_manager = RouteManager.new()
+	route_manager.name = "RouteManager"
+	add_child(route_manager)
+
+	passenger_system = PassengerSystem.new()
+	passenger_system.name = "PassengerSystem"
+	add_child(passenger_system)
+	passenger_system.setup(route_manager, vehicle)
+
+	challenge_manager = ChallengeManager.new()
+	challenge_manager.name = "ChallengeManager"
+	add_child(challenge_manager)
+	challenge_manager.setup(route_manager, passenger_system, vehicle)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -87,6 +112,12 @@ func switch_vehicle(vehicle_id: String) -> void:
 		camera_rig.attach_to_vehicle(vehicle)
 	if hud != null:
 		hud.update_telemetry(vehicle.get_telemetry())
+	if traffic_manager != null:
+		traffic_manager.set_player(vehicle)
+	if passenger_system != null:
+		passenger_system.set_player(vehicle)
+	if challenge_manager != null:
+		challenge_manager.player = vehicle
 
 
 func _on_camera_mode_changed(_idx: int, mode_name: String) -> void:
@@ -94,9 +125,14 @@ func _on_camera_mode_changed(_idx: int, mode_name: String) -> void:
 		hud.update_camera_mode(mode_name)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if world != null and vehicle != null and hud != null:
 		var lm: Dictionary = world.get_nearest_landmark(vehicle.global_position)
 		var curve: Curve3D = world.get_road_curve()
 		var dist_m: float = maxf(0.0, curve.get_closest_offset(vehicle.global_position) - 120.0)
 		hud.update_location(lm, dist_m)
+
+		_route_hud_accum += delta
+		if _route_hud_accum >= 0.15 and passenger_system != null:
+			_route_hud_accum = 0.0
+			hud.update_route_status(passenger_system.get_route_status())
