@@ -970,11 +970,11 @@ def build_sltb_bus() -> None:
 
     # RHD Steel Dashboard, Instrument Binnacle, Steering Column, Long Gear Lever & Handbrake
     dash_parts = [
-        make_chamfered_box(0.0, 1.64, -4.58, BW * 2.0 - 0.16, 0.08, 0.42, bevel=0.02),
-        make_chamfered_box(+0.56, 1.26, -4.56, 0.94, 0.66, 0.42, bevel=0.04),
-        make_chamfered_box(+0.70, 1.75, -4.46, 0.62, 0.09, 0.28, bevel=0.03),
-        make_box(+0.40, 1.65, -4.44, 0.04, 0.19, 0.22),
-        make_box(+1.00, 1.65, -4.44, 0.04, 0.19, 0.22),
+        make_chamfered_box(0.0, 1.64, -4.64, BW * 2.0 - 0.16, 0.08, 0.34, bevel=0.02),
+        make_chamfered_box(+0.56, 1.26, -4.60, 0.94, 0.66, 0.38, bevel=0.04),
+        make_chamfered_box(+0.70, 1.80, -4.44, 0.64, 0.07, 0.30, bevel=0.025),
+        make_box(+0.40, 1.67, -4.42, 0.04, 0.24, 0.26),
+        make_box(+1.00, 1.67, -4.42, 0.04, 0.24, 0.26),
         # Engine doghouse cover on left of driver (classic front-engine SLTB!)
         make_chamfered_box(-0.28, 1.22, -4.56, 0.86, 0.62, 0.54, bevel=0.05),
         # Interior A-pillar cladding
@@ -991,10 +991,10 @@ def build_sltb_bus() -> None:
     dash_parts.append(knob)
     scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(dash_parts), mat_dash), node_name="RHD_Dashboard")
 
-    # Backlit Analog SLTB Gauge Cluster tilted -20 deg toward driver
+    # Backlit Analog SLTB Gauge Cluster tilted -18 deg toward driver (100% unobstructed)
     gauge_local = make_box(0.0, 0.0, 0.0, 0.52, 0.23, 0.015)
     gauge_local = apply_front_back_uv(gauge_local, mat_gauges, -0.26, +0.26, -0.115, +0.115, flip_u=False)
-    gauge_xf = trimesh.transformations.translation_matrix([+0.70, 1.63, -4.38]) @ trimesh.transformations.rotation_matrix(math.radians(-20.0), [1, 0, 0])
+    gauge_xf = trimesh.transformations.translation_matrix([+0.70, 1.65, -4.34]) @ trimesh.transformations.rotation_matrix(math.radians(-18.0), [1, 0, 0])
     scene.add_geometry(gauge_local, node_name="Dashboard_Gauge_Cluster", transform=gauge_xf)
 
     # Large-diameter 3-spoke SLTB Bus Steering Wheel (SteeringWheel node, tilted -32 deg)

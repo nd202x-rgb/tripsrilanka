@@ -91,6 +91,8 @@ func cycle_camera() -> void:
 
 
 func get_mode_name() -> String:
+	if current_mode == CamMode.DRIVER_COCKPIT and target_vehicle != null and is_instance_valid(target_vehicle) and target_vehicle.vehicle_id == "bajaj_re_tuktuk":
+		return "[1] Driver Cockpit (Center)"
 	return MODE_NAMES[current_mode]
 
 

@@ -40,6 +40,7 @@ from trimesh.visual.texture import TextureVisuals
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEX_DIR = REPO_ROOT / "assets" / "textures" / "vehicles" / "tuktuk"
 MODEL_PATH = REPO_ROOT / "assets" / "models" / "vehicles" / "bajaj_re_tuktuk.glb"
+USER_TUKTUK_GLB = Path("/home/ubuntu/attachments/e9963a18-feae-4de0-8adb-754d07879b46/low_poly_autorickshaw_aka_tuktuk.glb")
 
 FONT_SANS_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FONT_SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -196,17 +197,17 @@ def generate_dashboard_meter_texture() -> Image.Image:
     draw.line([cx, cy, cx + (rad - 32) * math.cos(n_ang), cy + (rad - 32) * math.sin(n_ang)], fill=(255, 76, 32), width=6)
     draw.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=(204, 210, 218), outline=(36, 40, 46), width=2)
 
-    # Right: Glowing Green Digital Sri Lankan Fare Meter Box (LKR 120.00)
+    # Right: Glowing Green Digital Sri Lankan Fare Meter Box (FARE Rs. 100.00)
     draw.rounded_rectangle([490, 64, 968, 348], radius=18, fill=(14, 18, 20), outline=(120, 134, 146), width=6)
-    draw_centered_text(draw, 729, 98, "DIGITAL TAXI FARE METER", load_font(FONT_SANS_BOLD, 22), (245, 196, 30))
+    draw_centered_text(draw, 729, 98, "DIGITAL TAXI FARE METER", load_font(FONT_SANS_BOLD, 24), (245, 196, 30))
     # Glowing bright green 7-segment style LCD window
-    draw.rounded_rectangle([518, 126, 940, 248], radius=10, fill=(6, 34, 16), outline=(32, 232, 108), width=4)
-    draw_centered_text(draw, 729, 186, "LKR 120.00", load_font(FONT_MONO_BOLD, 62), (56, 255, 128))
-    # Sub-readout: HIRE | 0.8 km
-    draw.rounded_rectangle([518, 266, 718, 324], radius=8, fill=(10, 42, 20), outline=(38, 224, 104), width=3)
-    draw_centered_text(draw, 618, 295, "HIRE ON", load_font(FONT_SANS_BOLD, 26), (72, 255, 138))
-    draw.rounded_rectangle([736, 266, 940, 324], radius=8, fill=(10, 28, 36), outline=(48, 206, 236), width=3)
-    draw_centered_text(draw, 838, 295, "1.2 km", load_font(FONT_MONO_BOLD, 26), (92, 236, 255))
+    draw.rounded_rectangle([514, 124, 944, 250], radius=10, fill=(6, 38, 18), outline=(38, 242, 114), width=5)
+    draw_centered_text(draw, 729, 187, "FARE Rs. 100.00", load_font(FONT_MONO_BOLD, 44), (64, 255, 136))
+    # Sub-readout: HIRE | 0.0 km
+    draw.rounded_rectangle([514, 266, 718, 326], radius=8, fill=(10, 46, 22), outline=(42, 234, 112), width=3)
+    draw_centered_text(draw, 616, 296, "HIRE ON", load_font(FONT_SANS_BOLD, 28), (82, 255, 146))
+    draw.rounded_rectangle([736, 266, 944, 326], radius=8, fill=(10, 32, 42), outline=(52, 214, 244), width=3)
+    draw_centered_text(draw, 840, 296, "0.4 km", load_font(FONT_MONO_BOLD, 28), (102, 240, 255))
 
     # Bottom switch strip (IGN / LIGHTS / WIPER / CHOKE)
     switches = [("◄", (46, 224, 96)), ("IGN", (245, 196, 30)), ("BEAM", (66, 178, 255)), ("►", (46, 224, 96))]
@@ -682,6 +683,9 @@ def build_tuktuk() -> None:
     # Upper Windshield Visor Banner: METER TAXI - HIRE
     visor_panel = make_quad([-0.51, 1.40, -0.835], [+0.51, 1.40, -0.835], [+0.50, 1.53, -0.798], [-0.50, 1.53, -0.798])
     scene.add_geometry(apply_front_back_uv(visor_panel, mat_visor, -0.51, +0.51, 1.40, 1.53, flip_u=True), node_name="Visor_MeterTaxi_Banner")
+    # Opaque dark interior backing quad behind visor so mirrored banner text is never visible from cockpit
+    visor_backing = make_quad([-0.51, 1.40, -0.829], [+0.51, 1.40, -0.829], [+0.50, 1.53, -0.792], [-0.50, 1.53, -0.792])
+    scene.add_geometry(apply_solid_mat(visor_backing, mat_black_steel), node_name="Visor_Interior_Backing")
 
     # -------------------------------------------------------------------------
     # D. TUBULAR CANOPY ROLL-CAGE, SLOPED CHARCOAL CANVAS ROOF & ROOF RACK
@@ -916,5 +920,555 @@ def build_tuktuk() -> None:
     print("[build_tuktuk] Done! Exported Bajaj RE Three-Wheeler Tuk-Tuk GLB + 7 textures.")
 
 
+def _extract_submesh_preserve_uv(mesh: trimesh.Trimesh, face_mask: np.ndarray) -> trimesh.Trimesh:
+    """Extract a subset of faces while strictly preserving UV coordinates and PBR material."""
+    sel_faces = mesh.faces[face_mask]
+    uniq_v, inv = np.unique(sel_faces.ravel(), return_inverse=True)
+    new_verts = mesh.vertices[uniq_v].copy()
+    new_faces = inv.reshape(-1, 3)
+    sub = trimesh.Trimesh(vertices=new_verts, faces=new_faces, process=False)
+    if hasattr(mesh.visual, "uv") and mesh.visual.uv is not None:
+        new_uv = np.asarray(mesh.visual.uv, dtype=np.float32)[uniq_v].copy()
+        sub.visual = TextureVisuals(uv=new_uv, material=mesh.visual.material)
+    else:
+        sub.visual = mesh.visual.copy()
+    return sub
+
+
+def _repaint_user_tuktuk_albedo(orig_img: Image.Image) -> Image.Image:
+    """Repaint the Sketchfab Indian auto-rickshaw 2048x2048 atlas into vibrant Sri Lankan
+    metered-taxi crimson red (#D41E28) with emerald green (#0E8A4E) & golden-yellow (#F5C41E)
+    stripes, erasing Indian 'DL 1R 0448' plates and lightening/detailing the inner apron.
+    """
+    img = orig_img.convert("RGB").copy()
+    arr = np.asarray(img, dtype=np.uint8).copy()
+    h, w, _ = arr.shape
+    assert (w, h) == (2048, 2048), f"Expected 2048x2048 atlas, got {(w, h)}"
+
+    rng = np.random.default_rng(7291)
+
+    def fill_crimson(x0: int, y0: int, x1: int, y1: int, mask: np.ndarray | None = None) -> None:
+        sub = arr[y0:y1, x0:x1]
+        if mask is None:
+            mask = (sub[:, :, 0] < 242) | (sub[:, :, 1] < 242) | (sub[:, :, 2] < 242)
+        yy = np.linspace(0.0, 1.0, y1 - y0, dtype=np.float32)[:, None]
+        noise = rng.normal(0.0, 2.0, (y1 - y0, x1 - x0, 1))
+        r = np.clip(208.0 + 18.0 * (1.0 - yy) + noise[:, :, 0], 0, 255)
+        g = np.clip(26.0 + 10.0 * (1.0 - yy) + noise[:, :, 0] * 0.4, 0, 255)
+        b = np.clip(34.0 + 10.0 * (1.0 - yy) + noise[:, :, 0] * 0.4, 0, 255)
+        crimson = np.stack([r, g, b], axis=-1).astype(np.uint8)
+        sub[mask] = crimson[mask]
+
+    # 1. Top-left dark metal / inner cockpit apron (0..860, 0..390):
+    #    Lighten from pitch-black (14,14,14) to detailed slate-charcoal stamped metal
+    apron = arr[0:390, 0:860]
+    apron_mask = (apron[:, :, 0] < 120) & (apron[:, :, 1] < 120) & (apron[:, :, 2] < 120)
+    yy_a = np.linspace(0.0, 1.0, 390, dtype=np.float32)[:, None]
+    rib = (np.sin(np.arange(390, dtype=np.float32)[:, None] * (2.0 * math.pi / 24.0)) * 5.0)
+    noise_a = rng.normal(0.0, 2.0, (390, 860))
+    slate_r = np.clip(64.0 + 10.0 * (1.0 - yy_a) + rib + noise_a, 36, 98).astype(np.uint8)
+    slate_g = np.clip(70.0 + 10.0 * (1.0 - yy_a) + rib + noise_a, 40, 104).astype(np.uint8)
+    slate_b = np.clip(80.0 + 12.0 * (1.0 - yy_a) + rib + noise_a, 46, 116).astype(np.uint8)
+    slate = np.stack([slate_r, slate_g, slate_b], axis=-1)
+    apron[apron_mask] = slate[apron_mask]
+
+    # 2. Front mudguard (855..1075, 15..375) -> vibrant crimson red + golden center stripe
+    fill_crimson(855, 15, 1075, 375)
+    mg_sub = arr[15:375, 948:982]
+    mg_mask = (mg_sub[:, :, 0] < 242) | (mg_sub[:, :, 1] < 242) | (mg_sub[:, :, 2] < 242)
+    mg_sub[mg_mask] = np.array([245, 196, 30], dtype=np.uint8)
+
+    # 3. Rear engine panel (895..1445, 985..1265):
+    #    Keep silver top bumper trim (Y=1010..1068) and central dark louvers (X=1024..1318, Y=1080..1218)
+    #    Completely erase Indian 'DL 1R 0448' plate on left and repaint panel vibrant crimson!
+    rear_louver_backup = arr[1080:1218, 1024:1318].copy()
+    rear_bumper_backup = arr[1008:1066, 895:1445].copy()
+    # Repaint entire rear panel area (even white text of DL 1R 0448) to crimson
+    fill_crimson(895, 985, 1445, 1265, mask=np.ones((1265 - 985, 1445 - 895), dtype=bool))
+    # Restore top silver trim & slightly lightened dark metallic louvers
+    arr[1008:1066, 895:1445] = rear_bumper_backup
+    louver_light = np.clip(rear_louver_backup.astype(np.float32) * 1.35 + 18.0, 28, 165).astype(np.uint8)
+    arr[1080:1218, 1024:1318] = louver_light
+
+    # 4. Front lower cowl (820..1615, 1245..1635):
+    #    Completely erase 'DL 1R 0448' and mud splatters -> vibrant crimson red!
+    cowl_sub = arr[1245:1635, 820:1615]
+    cowl_nonwhite = (cowl_sub[:, :, 0] < 238) | (cowl_sub[:, :, 1] < 238) | (cowl_sub[:, :, 2] < 238)
+    # Also include the rectangular bounding box around the old front DL 1R 0448 plate (X=990..1130, Y=1445..1560)
+    cowl_mask = cowl_nonwhite.copy()
+    cowl_mask[1440 - 1245 : 1570 - 1245, 980 - 820 : 1140 - 820] = True
+    fill_crimson(820, 1245, 1615, 1635, mask=cowl_mask)
+
+    # 5. Front windshield surround (870..1555, 1590..1995):
+    #    Repaint yellow surround to vibrant crimson red so it matches the Sri Lankan red body!
+    ws_sub = arr[1590:1995, 870:1555]
+    ws_yellow = (ws_sub[:, :, 0] > 150) & (ws_sub[:, :, 1] > 100) & (ws_sub[:, :, 2] < 140)
+    ws_dark = (ws_sub[:, :, 0] < 120) & (ws_sub[:, :, 1] < 120) & (ws_sub[:, :, 2] < 120)
+    fill_crimson(870, 1590, 1555, 1995, mask=(ws_yellow | ws_dark))
+
+    # 6. Side lower body panel (5..645, 1565..1962) -> vibrant crimson red!
+    fill_crimson(5, 1565, 645, 1962, mask=np.ones((1962 - 1565, 645 - 5), dtype=bool))
+
+    # 7. Side beltline stripe (10..635, 1962..2038) -> golden-yellow with emerald-green center band!
+    belt_sub = arr[1962:2038, 10:635]
+    belt_mask = (belt_sub[:, :, 0] < 245) | (belt_sub[:, :, 1] < 245) | (belt_sub[:, :, 2] < 245)
+    belt_colors = np.zeros_like(belt_sub)
+    belt_colors[:, :] = (245, 196, 30)          # gold outer
+    belt_colors[18:58, :] = (14, 138, 78)       # emerald center band
+    belt_colors[14:18, :] = (252, 252, 250)     # white micro-pinstripe
+    belt_colors[58:62, :] = (252, 252, 250)     # white micro-pinstripe
+    belt_sub[belt_mask] = belt_colors[belt_mask]
+
+    # 8. Roof front cap (665..810, 1600..2045) -> vibrant crimson red!
+    rc_sub = arr[1600:2045, 665:810]
+    rc_mask = (rc_sub[:, :, 0] > 140) & (rc_sub[:, :, 1] > 90) & (rc_sub[:, :, 2] < 140)
+    fill_crimson(665, 1600, 810, 2045, mask=rc_mask)
+
+    # 9. Side mirror backs (0..185, 690..1138) -> vibrant crimson red!
+    mb_sub = arr[690:1138, 0:185]
+    mb_mask = (mb_sub[:, :, 0] > 120) & (mb_sub[:, :, 1] > 80) & (mb_sub[:, :, 2] < 130)
+    fill_crimson(0, 690, 185, 1138, mask=mb_mask)
+
+    # 10. Draw crisp Sri Lankan emerald & gold taxi stripes + lettering onto side & front cowl
+    out_img = Image.fromarray(arr, mode="RGB")
+    draw = ImageDraw.Draw(out_img)
+
+    # Side lower body emerald + gold racing stripes & symmetric Sri Lankan gold diamond filigree
+    draw.rectangle([5, 1720, 645, 1732], fill=(245, 196, 30))   # gold upper pinstripe
+    draw.rectangle([5, 1732, 645, 1738], fill=(252, 252, 250))  # white micro-stripe
+    draw.rectangle([5, 1738, 645, 1796], fill=(14, 138, 78))    # lush Sri Lankan emerald band
+    draw.rectangle([5, 1796, 645, 1802], fill=(252, 252, 250))  # white micro-stripe
+    draw.rectangle([5, 1802, 645, 1824], fill=(245, 196, 30))   # gold lower band
+    for dx in range(45, 620, 72):
+        draw.polygon([(dx, 1748), (dx + 16, 1767), (dx, 1786), (dx - 16, 1767)], fill=(245, 196, 30), outline=(255, 248, 210))
+        draw.ellipse([dx - 4, 1763, dx + 4, 1771], fill=(209, 29, 39))
+    draw.rectangle([5, 1656, 645, 1666], fill=(245, 196, 30))   # upper gold trim line
+    draw.rectangle([5, 1878, 645, 1888], fill=(245, 196, 30))   # lower gold trim line
+
+    # Front lower cowl emerald + gold beltline accent near windshield base
+    draw.rectangle([830, 1555, 1595, 1567], fill=(245, 196, 30))
+    draw.rectangle([830, 1567, 1595, 1598], fill=(14, 138, 78))
+    draw.rectangle([830, 1598, 1595, 1612], fill=(245, 196, 30))
+
+    # Rear engine panel emerald + gold accent stripe below top trim
+    draw.rectangle([895, 1228, 1445, 1244], fill=(14, 138, 78))
+    draw.rectangle([895, 1244, 1445, 1256], fill=(245, 196, 30))
+
+    out_img.save(TEX_DIR / "tuktuk_livery_albedo.png", format="PNG", optimize=True)
+    return out_img
+
+
+def import_user_tuktuk_glb(src_path: Path, scale: float = 0.88) -> dict[str, tuple[float, float, float]]:
+    """Convert user-provided Sketchfab tuk-tuk GLB into game-ready Sri Lankan bajaj_re_tuktuk.glb.
+
+    - Rotates 180 deg around Y so the single front wheel & headlight face -Z.
+    - Centers X and Z around 0 and shifts tire bottoms to exact Y = 0.0.
+    - Scales by `scale` (~0.88x) to match Bajaj RE proportions (~1.45m W x 1.74m H x 2.61m L).
+    - Repaints body albedo from Indian Delhi green/black to vibrant Sri Lankan crimson/emerald/gold
+      metered-taxi livery and lightens/details the inner cockpit apron.
+    - Removes the two obtrusive vertical black windshield bars from Object_19.
+    - Attaches sculpted front/rear 'WP AAE-7291' license plates, curved 'METER TAXI - HIRE'
+      upper windshield visor banner, and raised glowing green digital fare meter housing.
+    - Splits the 3 wheels into named axle-centered nodes: Wheel_F, Wheel_RL, Wheel_RR.
+    - Names the handlebar node SteeringWheel centered at its steering pivot.
+    """
+    TEX_DIR.mkdir(parents=True, exist_ok=True)
+    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    print(f"[build_tuktuk] Importing & Sri-Lanka-localizing tuk-tuk GLB: {src_path}")
+
+    # Generate crisp Sri Lankan detail textures
+    visor_img = generate_visor_sticker_texture()
+    plate_f_img = generate_license_plate_texture(rear=False)
+    plate_r_img = generate_license_plate_texture(rear=True)
+    meter_img = generate_dashboard_meter_texture()
+
+    src_scene = trimesh.load(str(src_path))
+    rot_y_180 = trimesh.transformations.rotation_matrix(math.pi, [0.0, 1.0, 0.0])
+
+    # 1. Transform all geometries to world space + 180-deg Y rotation to compute global bounds
+    world_meshes: dict[str, trimesh.Trimesh] = {}
+    all_pts = []
+    for node_name in src_scene.graph.nodes_geometry:
+        xf, geom_name = src_scene.graph[node_name]
+        g = src_scene.geometry[geom_name]
+        m = trimesh.Trimesh(
+            vertices=trimesh.transform_points(g.vertices, rot_y_180 @ xf),
+            faces=g.faces.copy(),
+            process=False,
+        )
+        if hasattr(g.visual, "uv") and g.visual.uv is not None:
+            m.visual = TextureVisuals(
+                uv=np.asarray(g.visual.uv, dtype=np.float32).copy(),
+                material=g.visual.material,
+            )
+        else:
+            m.visual = g.visual.copy()
+        world_meshes[geom_name] = m
+        all_pts.append(m.vertices)
+
+    all_pts_arr = np.vstack(all_pts)
+    x_mid = 0.5 * float(all_pts_arr[:, 0].min() + all_pts_arr[:, 0].max())
+    y_min = float(all_pts_arr[:, 1].min())
+    z_mid = 0.5 * float(all_pts_arr[:, 2].min() + all_pts_arr[:, 2].max())
+
+    # Apply centering, floor alignment (Y=0.0), and gentle scaling
+    for m in world_meshes.values():
+        v = m.vertices.copy()
+        v[:, 0] = (v[:, 0] - x_mid) * scale
+        v[:, 1] = (v[:, 1] - y_min) * scale
+        v[:, 2] = (v[:, 2] - z_mid) * scale
+        m.vertices = v
+
+    # 2. Extract original 2048x2048 atlas and repaint to vibrant Sri Lankan taxi livery
+    orig_tex = None
+    for m in world_meshes.values():
+        mat = getattr(m.visual, "material", None)
+        if mat is not None and getattr(mat, "baseColorTexture", None) is not None:
+            orig_tex = mat.baseColorTexture
+            break
+    shared_tex = _repaint_user_tuktuk_albedo(orig_tex) if orig_tex is not None else None
+
+    mat_map: dict[str, PBRMaterial] = {
+        "body": PBRMaterial(
+            name="body",
+            baseColorTexture=shared_tex,
+            baseColorFactor=[1.0, 1.0, 1.0, 1.0],
+            metallicFactor=0.14,
+            roughnessFactor=0.30,
+            doubleSided=True,
+        ),
+        "tyre": PBRMaterial(
+            name="tyre",
+            baseColorTexture=shared_tex,
+            baseColorFactor=[1.0, 1.0, 1.0, 1.0],
+            metallicFactor=0.0,
+            roughnessFactor=0.86,
+            doubleSided=True,
+        ),
+        "cloth": PBRMaterial(
+            name="cloth",
+            baseColorTexture=shared_tex,
+            baseColorFactor=[1.0, 1.0, 1.0, 1.0],
+            metallicFactor=0.0,
+            roughnessFactor=0.95,
+            doubleSided=True,
+        ),
+        "glass": PBRMaterial(
+            name="glass",
+            baseColorFactor=[0.12, 0.18, 0.28, 0.20],
+            metallicFactor=0.05,
+            roughnessFactor=0.06,
+            alphaMode="BLEND",
+            doubleSided=True,
+        ),
+        "HeadlightEmissive": PBRMaterial(
+            name="HeadlightEmissive",
+            baseColorFactor=[0.98, 0.96, 0.88, 1.0],
+            metallicFactor=0.05,
+            roughnessFactor=0.10,
+            emissiveFactor=[0.98, 0.92, 0.72],
+            doubleSided=True,
+        ),
+        "RedTaillight": PBRMaterial(
+            name="RedTaillight",
+            baseColorFactor=[0.84, 0.10, 0.10, 1.0],
+            metallicFactor=0.05,
+            roughnessFactor=0.22,
+            emissiveFactor=[0.88, 0.08, 0.06],
+            doubleSided=True,
+        ),
+        "AmberLamp": PBRMaterial(
+            name="AmberLamp",
+            baseColorFactor=[0.96, 0.56, 0.08, 1.0],
+            metallicFactor=0.05,
+            roughnessFactor=0.22,
+            emissiveFactor=[0.88, 0.46, 0.04],
+            doubleSided=True,
+        ),
+    }
+
+    # New Sri Lankan detail materials
+    mat_visor = make_pbr_mat(
+        "VisorSticker",
+        image=visor_img,
+        metallic=0.04,
+        roughness=0.35,
+        emissive_image=visor_img,
+        emissive_factor=[0.30, 0.30, 0.30],
+        double_sided=False,
+    )
+    mat_visor_back = make_pbr_mat("VisorBacking", rgba=(14, 72, 42, 255), metallic=0.04, roughness=0.62, double_sided=True)
+    mat_plate_f = make_pbr_mat("LicensePlateFront", image=plate_f_img, metallic=0.08, roughness=0.34, double_sided=True)
+    mat_plate_r = make_pbr_mat("LicensePlateRear", image=plate_r_img, metallic=0.08, roughness=0.34, double_sided=True)
+    mat_meter = make_pbr_mat(
+        "DashboardFareMeter",
+        image=meter_img,
+        metallic=0.05,
+        roughness=0.24,
+        emissive_image=meter_img,
+        emissive_factor=[0.82, 0.98, 0.84],
+        double_sided=True,
+    )
+    mat_housing = make_pbr_mat("MeterHousing", rgba=(46, 52, 60, 255), metallic=0.22, roughness=0.48, double_sided=True)
+    mat_gold_trim = make_pbr_mat("MeterGoldTrim", rgba=(242, 194, 34, 255), metallic=0.35, roughness=0.32, double_sided=True)
+
+    for m in world_meshes.values():
+        old_mat = getattr(m.visual, "material", None)
+        mname = getattr(old_mat, "name", None)
+        if mname in mat_map:
+            if hasattr(m.visual, "uv") and m.visual.uv is not None:
+                m.visual = TextureVisuals(uv=m.visual.uv, material=mat_map[mname])
+            else:
+                m.visual = TextureVisuals(
+                    uv=np.zeros((len(m.vertices), 2), dtype=np.float32),
+                    material=mat_map[mname],
+                )
+
+    out_scene = trimesh.Scene()
+    wheel_centers: dict[str, tuple[float, float, float]] = {}
+
+    # 3. Split wheels (Object_5 = tires, Object_6 = rims) into Wheel_F, Wheel_RL, Wheel_RR
+    tire_mesh = world_meshes.pop("Object_5")
+    rim_mesh = world_meshes.pop("Object_6")
+    tire_fc = tire_mesh.triangles_center
+    rim_fc = rim_mesh.triangles_center
+
+    wheel_masks = [
+        ("Wheel_F",  tire_fc[:, 2] < 0.0,  rim_fc[:, 2] < 0.0),
+        ("Wheel_RL", (tire_fc[:, 2] >= 0.0) & (tire_fc[:, 0] < 0.0), (rim_fc[:, 2] >= 0.0) & (rim_fc[:, 0] < 0.0)),
+        ("Wheel_RR", (tire_fc[:, 2] >= 0.0) & (tire_fc[:, 0] >= 0.0), (rim_fc[:, 2] >= 0.0) & (rim_fc[:, 0] >= 0.0)),
+    ]
+    for w_name, t_mask, r_mask in wheel_masks:
+        t_sub = _extract_submesh_preserve_uv(tire_mesh, t_mask)
+        r_sub = _extract_submesh_preserve_uv(rim_mesh, r_mask)
+        w_center = 0.5 * (t_sub.bounds[0] + t_sub.bounds[1])
+        t_sub.vertices = t_sub.vertices - w_center
+        r_sub.vertices = r_sub.vertices - w_center
+        xf = trimesh.transformations.translation_matrix(w_center)
+        out_scene.add_geometry(t_sub, node_name=w_name, geom_name=f"{w_name}_Tire", transform=xf)
+        out_scene.add_geometry(r_sub, node_name=f"{w_name}_Rim", geom_name=f"{w_name}_Rim", parent_node_name=w_name)
+        wheel_centers[w_name] = (float(w_center[0]), float(w_center[1]), float(w_center[2]))
+        print(f"  -> {w_name}: center=({w_center[0]:+.3f}, {w_center[1]:+.3f}, {w_center[2]:+.3f}), ext={np.round(t_sub.extents, 3)}")
+
+    # 4. Name handlebar (Object_10) as SteeringWheel pivoted at its center
+    if "Object_10" in world_meshes:
+        hb_mesh = world_meshes.pop("Object_10")
+        hb_center = 0.5 * (hb_mesh.bounds[0] + hb_mesh.bounds[1])
+        hb_mesh.vertices = hb_mesh.vertices - hb_center
+        hb_xf = trimesh.transformations.translation_matrix(hb_center)
+        out_scene.add_geometry(hb_mesh, node_name="SteeringWheel", geom_name="SteeringWheel", transform=hb_xf)
+        print(f"  -> SteeringWheel: center=({hb_center[0]:+.3f}, {hb_center[1]:+.3f}, {hb_center[2]:+.3f})")
+
+    # 4b. Extract bindable Headlights lens disc from Object_8 (front lamp lens at z ~ -1.213)
+    if "Object_8" in world_meshes:
+        obj8 = world_meshes["Object_8"]
+        from scipy.sparse import csr_matrix
+        from scipy.sparse.csgraph import connected_components
+
+        edges8 = obj8.edges
+        n8 = len(obj8.vertices)
+        adj8 = csr_matrix((np.ones(len(edges8)), (edges8[:, 0], edges8[:, 1])), shape=(n8, n8))
+        nc8, labels8 = connected_components(adj8, directed=False)
+        hl_face_mask = np.zeros(len(obj8.faces), dtype=bool)
+        for comp_i in range(nc8):
+            v_mask = labels8 == comp_i
+            pts = obj8.vertices[v_mask]
+            if len(pts) < 3:
+                continue
+            bmin, bmax = pts.min(axis=0), pts.max(axis=0)
+            ctr = 0.5 * (bmin + bmax)
+            ext = bmax - bmin
+            if ctr[2] < -1.20 and ctr[1] > 0.50 and ext[2] < 0.02:
+                hl_face_mask |= v_mask[obj8.faces].all(axis=1)
+        if hl_face_mask.any():
+            hl_mesh = _extract_submesh_preserve_uv(obj8, hl_face_mask)
+            apply_solid_mat(hl_mesh, mat_map["HeadlightEmissive"])
+            out_scene.add_geometry(hl_mesh, node_name="Headlights", geom_name="Headlights")
+            world_meshes["Object_8"] = _extract_submesh_preserve_uv(obj8, ~hl_face_mask)
+            print(f"  -> Headlights: faces={int(hl_face_mask.sum())}, bounds={np.round(hl_mesh.bounds, 3).tolist()}")
+
+    # 4c. Extract bindable Rear_Taillights (red lower rear pods) & Amber_Indicators (front + upper rear amber pods) from Object_14
+    if "Object_14" in world_meshes:
+        obj14 = world_meshes["Object_14"]
+        fc14 = obj14.triangles_center
+        rear_red_mask = (fc14[:, 2] > 1.25) & (fc14[:, 1] <= 0.70)
+        amber_mask = (fc14[:, 2] < -0.75) | ((fc14[:, 2] > 1.25) & (fc14[:, 1] > 0.70))
+        if rear_red_mask.any():
+            tl_mesh = _extract_submesh_preserve_uv(obj14, rear_red_mask)
+            apply_solid_mat(tl_mesh, mat_map["RedTaillight"])
+            out_scene.add_geometry(tl_mesh, node_name="Rear_Taillights", geom_name="Rear_Taillights")
+            print(f"  -> Rear_Taillights: faces={int(rear_red_mask.sum())}")
+        if amber_mask.any():
+            amb_mesh = _extract_submesh_preserve_uv(obj14, amber_mask)
+            apply_solid_mat(amb_mesh, mat_map["AmberLamp"])
+            out_scene.add_geometry(amb_mesh, node_name="Amber_Indicators", geom_name="Amber_Indicators")
+            print(f"  -> Amber_Indicators: faces={int(amber_mask.sum())}")
+        rem14_mask = ~(rear_red_mask | amber_mask)
+        if rem14_mask.any():
+            world_meshes["Object_14"] = _extract_submesh_preserve_uv(obj14, rem14_mask)
+        else:
+            world_meshes.pop("Object_14")
+
+    # 4d. Remove the two obtrusive vertical black windshield bars from Object_19
+    if "Object_19" in world_meshes:
+        obj19 = world_meshes["Object_19"]
+        from scipy.sparse import csr_matrix
+        from scipy.sparse.csgraph import connected_components
+
+        edges19 = obj19.edges
+        n19 = len(obj19.vertices)
+        adj19 = csr_matrix((np.ones(len(edges19)), (edges19[:, 0], edges19[:, 1])), shape=(n19, n19))
+        nc19, labels19 = connected_components(adj19, directed=False)
+        bar_face_mask = np.zeros(len(obj19.faces), dtype=bool)
+        for comp_i in range(nc19):
+            v_mask = labels19 == comp_i
+            pts = obj19.vertices[v_mask]
+            if len(pts) < 3:
+                continue
+            bmin, bmax = pts.min(axis=0), pts.max(axis=0)
+            ctr = 0.5 * (bmin + bmax)
+            ext = bmax - bmin
+            # Vertical bars sit at |X| ~ 0.23, narrow in X (<0.12m), tall in Y (>0.35m)
+            if 0.14 < abs(ctr[0]) < 0.32 and ext[0] < 0.12 and ext[1] > 0.35:
+                bar_face_mask |= v_mask[obj19.faces].all(axis=1)
+        if bar_face_mask.any():
+            world_meshes["Object_19"] = _extract_submesh_preserve_uv(obj19, ~bar_face_mask)
+            print(f"  -> Removed {int(bar_face_mask.sum())} vertical windshield bar faces from Object_19")
+
+    # 4e. Attach sculpted Sri Lankan Western Province license plates ('WP AAE-7291')
+    # Front white plate mounted on front nose cowl just above headlight
+    pf_back = make_chamfered_box(0.0, 0.0, +0.006, 0.30, 0.082, 0.010, bevel=0.004)
+    apply_solid_mat(pf_back, mat_housing)
+    pf_face = make_box(0.0, 0.0, 0.0, 0.285, 0.072, 0.006)
+    apply_front_back_uv(pf_face, mat_plate_f, -0.1425, +0.1425, -0.036, +0.036, flip_u=True)
+    pf_xf = trimesh.transformations.translation_matrix([0.0, 0.80, -0.985]) @ trimesh.transformations.rotation_matrix(math.radians(-6.0), [1, 0, 0])
+    out_scene.add_geometry(pf_back, node_name="License_Plate_Front_Frame", geom_name="License_Plate_Front_Frame", transform=pf_xf)
+    out_scene.add_geometry(pf_face, node_name="License_Plate_Front", geom_name="License_Plate_Front", transform=pf_xf)
+
+    # Rear yellow plate mounted prominently centered above rear silver bumper
+    pr_back = make_chamfered_box(0.0, 0.0, -0.006, 0.355, 0.094, 0.010, bevel=0.004)
+    apply_solid_mat(pr_back, mat_housing)
+    pr_face = make_box(0.0, 0.0, 0.0, 0.34, 0.084, 0.006)
+    apply_front_back_uv(pr_face, mat_plate_r, -0.17, +0.17, -0.042, +0.042, flip_u=False)
+    pr_xf = trimesh.transformations.translation_matrix([0.0, 0.37, +1.282])
+    out_scene.add_geometry(pr_back, node_name="License_Plate_Rear_Frame", geom_name="License_Plate_Rear_Frame", transform=pr_xf)
+    out_scene.add_geometry(pr_face, node_name="License_Plate_Rear", geom_name="License_Plate_Rear", transform=pr_xf)
+
+    # 4f. Attach curved upper windshield visor banner ('METER TAXI - HIRE' on exterior -Z face,
+    #     clean dark-emerald sun-strip backing on interior +Z face so Cam 1 has no mirrored text)
+    n_vseg = 12
+    xs_v = np.linspace(-0.425, +0.425, n_vseg + 1)
+    visor_verts = []
+    visor_uvs = []
+    visor_faces = []
+    vback_verts = []
+    vback_faces = []
+    for i, vx in enumerate(xs_v):
+        u_val = 1.0 - (i / n_vseg)  # reads left-to-right from front (-Z)
+        curve_z = 0.028 * ((vx / 0.425) ** 2)
+        y_top = 1.535 - 0.016 * ((vx / 0.425) ** 2)
+        y_bot = y_top - 0.110
+        z_top = -0.732 + curve_z
+        z_bot = z_top - 0.042  # matches windshield ~22 deg rake, sits proud of glass & below roof brow
+        visor_verts.append([vx, y_bot, z_bot])
+        visor_verts.append([vx, y_top, z_top])
+        visor_uvs.append([u_val, 0.0])
+        visor_uvs.append([u_val, 1.0])
+        vback_verts.append([vx, y_bot, z_bot + 0.004])
+        vback_verts.append([vx, y_top, z_top + 0.004])
+        if i < n_vseg:
+            b = i * 2
+            # Outward (-Z) winding for exterior visor sticker
+            visor_faces.append([b, b + 3, b + 2])
+            visor_faces.append([b, b + 1, b + 3])
+            # Inward (+Z) backing strip
+            vback_faces.append([b, b + 2, b + 3])
+            vback_faces.append([b, b + 3, b + 1])
+    visor_mesh = trimesh.Trimesh(
+        vertices=np.array(visor_verts, dtype=np.float64),
+        faces=np.array(visor_faces, dtype=np.int64),
+        process=False,
+    )
+    visor_mesh.visual = TextureVisuals(uv=np.array(visor_uvs, dtype=np.float32), material=mat_visor)
+    out_scene.add_geometry(visor_mesh, node_name="Windshield_Visor_Banner", geom_name="Windshield_Visor_Banner")
+    vback_mesh = trimesh.Trimesh(
+        vertices=np.array(vback_verts, dtype=np.float64),
+        faces=np.array(vback_faces, dtype=np.int64),
+        process=False,
+    )
+    apply_solid_mat(vback_mesh, mat_visor_back)
+    out_scene.add_geometry(vback_mesh, node_name="Windshield_Visor_Backing", geom_name="Windshield_Visor_Backing")
+
+    # 4g. Attach sculpted raised dashboard digital fare-meter housing + glowing green meter face
+    # Positioned on the dash shelf right behind the handlebar (Z=-0.805, Y=1.095) tilted -14 deg toward Cam 1
+    meter_xf = trimesh.transformations.translation_matrix([0.0, 1.095, -0.805]) @ trimesh.transformations.rotation_matrix(math.radians(-14.0), [1, 0, 0])
+    meter_housing_parts = [
+        make_chamfered_box(0.0, 0.0, -0.042, 0.43, 0.175, 0.088, bevel=0.014),  # main meter console box
+        make_chamfered_box(0.0, +0.090, -0.025, 0.44, 0.018, 0.115, bevel=0.006),  # top anti-glare sun hood
+        make_chamfered_box(0.0, -0.098, -0.040, 0.24, 0.036, 0.060, bevel=0.008),  # dash mounting pedestal
+    ]
+    meter_housing = apply_solid_mat(trimesh.util.concatenate(meter_housing_parts), mat_housing)
+    out_scene.add_geometry(meter_housing, node_name="Dashboard_Console", geom_name="Dashboard_Console", transform=meter_xf)
+
+    # Gold bezel trim around the fare meter display
+    meter_bezel = apply_solid_mat(make_chamfered_box(0.0, 0.0, +0.001, 0.402, 0.154, 0.008, bevel=0.003), mat_gold_trim)
+    out_scene.add_geometry(meter_bezel, node_name="Dashboard_Meter_Bezel", geom_name="Dashboard_Meter_Bezel", transform=meter_xf)
+
+    # Glowing green digital fare meter + analog speedo face (+Z facing driver)
+    meter_face = make_box(0.0, 0.0, +0.006, 0.386, 0.142, 0.004)
+    apply_front_back_uv(meter_face, mat_meter, -0.193, +0.193, -0.071, +0.071, flip_u=False)
+    out_scene.add_geometry(meter_face, node_name="Dashboard_Fare_Meter", geom_name="Dashboard_Fare_Meter", transform=meter_xf)
+
+    # 5. Add all remaining body/canopy/windshield/interior meshes
+    for gname, m in world_meshes.items():
+        out_scene.add_geometry(m, node_name=gname, geom_name=gname)
+
+    print(f"[build_tuktuk] Exporting Sri-Lankanized GLB -> {MODEL_PATH} ...")
+    out_scene.export(str(MODEL_PATH), file_type="glb")
+
+    # 6. Deduplicate identical embedded PNG images in GLB if trimesh exported multiple copies
+    gltf = pygltflib.GLTF2().load(str(MODEL_PATH))
+    if len(gltf.images) > 1:
+        blob = gltf.binary_blob()
+        img_hashes: dict[bytes, int] = {}
+        remap: dict[int, int] = {}
+        for idx, img in enumerate(gltf.images):
+            bv = gltf.bufferViews[img.bufferView]
+            data = blob[bv.byteOffset : bv.byteOffset + bv.byteLength]
+            if data in img_hashes:
+                remap[idx] = img_hashes[data]
+            else:
+                img_hashes[data] = idx
+                remap[idx] = idx
+        if len(img_hashes) < len(gltf.images):
+            for tex in gltf.textures:
+                if tex.source in remap:
+                    tex.source = remap[tex.source]
+            for idx, img in enumerate(gltf.images):
+                target_idx = remap[idx]
+                if idx != target_idx:
+                    img.bufferView = gltf.images[target_idx].bufferView
+    for mat in gltf.materials:
+        mat.doubleSided = (mat.name != "VisorSticker")
+        if mat.name == "glass":
+            mat.alphaMode = "BLEND"
+        elif mat.name == "VisorSticker":
+            mat.emissiveFactor = [0.30, 0.30, 0.30]
+        elif mat.name == "DashboardFareMeter":
+            mat.emissiveFactor = [0.82, 0.98, 0.84]
+        elif mat.name == "HeadlightEmissive":
+            mat.emissiveFactor = [0.98, 0.92, 0.72]
+        elif mat.name == "RedTaillight":
+            mat.emissiveFactor = [0.88, 0.08, 0.06]
+        elif mat.name == "AmberLamp":
+            mat.emissiveFactor = [0.88, 0.46, 0.04]
+    gltf.save(str(MODEL_PATH))
+    print(f"[build_tuktuk] Done! Exported {MODEL_PATH.name} ({MODEL_PATH.stat().st_size / 1024:.1f} KB)")
+    return wheel_centers
+
+
 if __name__ == "__main__":
-    build_tuktuk()
+    if USER_TUKTUK_GLB.exists():
+        import_user_tuktuk_glb(USER_TUKTUK_GLB, scale=0.88)
+    else:
+        build_tuktuk()
