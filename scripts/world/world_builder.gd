@@ -67,11 +67,11 @@ func _setup_environment_and_lighting() -> void:
 		var env := Environment.new()
 		var sky := Sky.new()
 		var sky_mat := ProceduralSkyMaterial.new()
-		sky_mat.sky_top_color = Color(0.14, 0.45, 0.86)
-		sky_mat.sky_horizon_color = Color(0.68, 0.87, 0.96)
-		sky_mat.sky_curve = 0.22
-		sky_mat.ground_bottom_color = Color(0.18, 0.30, 0.22)
-		sky_mat.ground_horizon_color = Color(0.62, 0.80, 0.88)
+		sky_mat.sky_top_color = Color(0.12, 0.24, 0.46)
+		sky_mat.sky_horizon_color = Color(0.95, 0.58, 0.32)
+		sky_mat.sky_curve = 0.16
+		sky_mat.ground_bottom_color = Color(0.09, 0.15, 0.11)
+		sky_mat.ground_horizon_color = Color(0.64, 0.42, 0.26)
 		sky_mat.sun_angle_max = 28.0
 		sky_mat.sun_curve = 0.12
 		sky.sky_material = sky_mat
@@ -79,18 +79,18 @@ func _setup_environment_and_lighting() -> void:
 		env.background_mode = Environment.BG_SKY
 		env.sky = sky
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		env.ambient_light_sky_contribution = 0.65
-		env.ambient_light_energy = 0.58
+		env.ambient_light_sky_contribution = 0.48
+		env.ambient_light_energy = 0.44
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 1.04
-		env.tonemap_white = 1.15
+		env.tonemap_exposure = 0.98
+		env.tonemap_white = 1.05
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.72, 0.82, 0.92)
-		env.fog_light_energy = 0.95
-		env.fog_density = 0.00036
-		env.fog_sky_affect = 0.42
-		env.fog_height = 26.0
-		env.fog_height_density = 0.0035
+		env.fog_light_color = Color(0.86, 0.62, 0.45)
+		env.fog_light_energy = 0.98
+		env.fog_density = 0.00052
+		env.fog_sky_affect = 0.55
+		env.fog_height = 22.0
+		env.fog_height_density = 0.0048
 
 		# Phase 3 graphics bar: bloom for emissive LEDs/headlights, warm color grade,
 		# soft contrast+saturation for a premium driving-game look (GL Compatibility safe).
@@ -100,9 +100,9 @@ func _setup_environment_and_lighting() -> void:
 		env.glow_bloom = 0.08
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 		env.adjustment_enabled = true
-		env.adjustment_brightness = 1.02
-		env.adjustment_contrast = 1.09
-		env.adjustment_saturation = 1.12
+		env.adjustment_brightness = 0.98
+		env.adjustment_contrast = 1.13
+		env.adjustment_saturation = 1.08
 		env.volumetric_fog_enabled = false
 
 		world_env.environment = env
@@ -111,14 +111,14 @@ func _setup_environment_and_lighting() -> void:
 	if not has_node("SunLight"):
 		var sun := DirectionalLight3D.new()
 		sun.name = "SunLight"
-		sun.light_color = Color(1.0, 0.90, 0.74)
-		sun.light_energy = 1.38
+		sun.light_color = Color(1.0, 0.68, 0.42)
+		sun.light_energy = 1.58
 		sun.shadow_enabled = true
 		sun.shadow_bias = 0.05
 		sun.shadow_normal_bias = 1.1
-		sun.directional_shadow_max_distance = 220.0
+		sun.directional_shadow_max_distance = 320.0
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-		sun.rotation_degrees = Vector3(-38.0, 32.0, 0.0)
+		sun.rotation_degrees = Vector3(-15.0, -34.0, 0.0)
 		add_child(sun)
 
 
@@ -142,14 +142,14 @@ func _prepare_materials() -> void:
 		mat_asphalt.normal_enabled = true
 		mat_asphalt.normal_texture = asp_norm
 		mat_asphalt.normal_scale = 0.65
-	mat_asphalt.roughness = 0.84
-	mat_asphalt.metallic = 0.02
+	mat_asphalt.roughness = 0.58
+	mat_asphalt.metallic = 0.015
 	_mat_cache["asphalt"] = mat_asphalt
 
 	# Tropical grass (desaturated natural Sri Lankan olive-green, large UV scale to eliminate grid tiling)
 	var mat_grass := StandardMaterial3D.new()
 	mat_grass.albedo_texture = _load_tex("res://assets/textures/world/grass_tropical.png")
-	mat_grass.albedo_color = Color(0.78, 0.82, 0.70)
+	mat_grass.albedo_color = Color(0.52, 0.62, 0.42)
 	mat_grass.uv1_scale = Vector3(64.0, 130.0, 1.0)
 	mat_grass.roughness = 0.94
 	_mat_cache["grass"] = mat_grass
@@ -157,7 +157,7 @@ func _prepare_materials() -> void:
 	# Sri Lankan red-laterite (kabook) roadside soil shoulder
 	var mat_laterite := StandardMaterial3D.new()
 	mat_laterite.albedo_texture = _load_tex("res://assets/textures/world/laterite_soil.png")
-	mat_laterite.albedo_color = Color(0.88, 0.84, 0.80)
+	mat_laterite.albedo_color = Color(0.66, 0.48, 0.36)
 	mat_laterite.roughness = 0.95
 	_mat_cache["laterite"] = mat_laterite
 
@@ -1444,6 +1444,100 @@ func _build_tropical_vegetation() -> void:
 	_spawn_multimesh("CoconutPalms", _palm_mesh, palm_xforms)
 	_spawn_multimesh("TropicalRainTrees", _tree_mesh, tree_xforms)
 	_spawn_multimesh("TropicalBushes", _bush_mesh, bush_xforms)
+	_build_detailed_cc0_environment(rng, length, half_w)
+
+
+func _build_detailed_cc0_environment(rng: RandomNumberGenerator, length: float, half_w: float) -> void:
+	# Sparse-but-deliberate placement of high-detail CC0 tropical assets in the
+	# areas shown by the Phase 3 evidence: Colombo Fort opening drive, the first
+	# kilometre of A3, and the Ja-Ela railway crossing. Procedural palms remain
+	# as inexpensive background canopy; these assets provide close-up detail.
+	var large_assets: Array[String] = [
+		"res://assets/models/environment/banana_plant.glb",
+		"res://assets/models/environment/bamboo_clump.glb",
+		"res://assets/models/environment/tree_fern.glb",
+	]
+	var specimen_assets: Array[String] = [
+		"res://assets/models/environment/mangrove_tree.glb",
+		"res://assets/models/environment/strangler_fig.glb",
+	]
+	var undergrowth_assets: Array[String] = [
+		"res://assets/models/environment/bird_of_paradise.glb",
+		"res://assets/models/environment/tree_philodendron.glb",
+	]
+
+	var offsets: Array[float] = []
+	var d: float = 18.0
+	while d < minf(length - 20.0, 1080.0):
+		offsets.append(d)
+		d += 38.0
+
+	var rail_offset: float = road_curve.get_closest_offset(ColomboNegomboData.get_railway_crossing_pos())
+	for delta: float in [-165.0, -118.0, -72.0, -28.0, 32.0, 82.0, 136.0, 178.0]:
+		offsets.append(clampf(rail_offset + delta, 20.0, length - 20.0))
+
+	var index: int = 0
+	for off: float in offsets:
+		var xf: Transform3D = road_curve.sample_baked_with_rotation(off, true)
+		var right: Vector3 = xf.basis.x.normalized()
+		var near_rail: bool = absf(off - rail_offset) < 190.0
+		var coastal_side: float = -1.0 if (index % 3) != 2 else 1.0
+		var large_path: String = large_assets[index % large_assets.size()]
+		var large_dist: float = half_w + rng.randf_range(3.5, 8.0)
+		if coastal_side > 0.0:
+			large_dist += rng.randf_range(2.0, 6.0)
+		var large_pos: Vector3 = xf.origin + right * (coastal_side * large_dist)
+		large_pos.y = maxf(xf.origin.y - 0.16, -0.18)
+		_place_environment_asset(large_path, large_pos, rng.randf_range(0.0, TAU), rng.randf_range(0.88, 1.22))
+
+		# Dense low tropical undergrowth close enough to read in the driving shots,
+		# but outside the carriageway and pedestrian walking line.
+		if index % 2 == 0 or near_rail:
+			var low_path: String = undergrowth_assets[index % undergrowth_assets.size()]
+			for side: float in [-1.0, 1.0]:
+				var low_dist: float = half_w + rng.randf_range(4.0, 6.2)
+				var low_pos: Vector3 = xf.origin + right * (side * low_dist)
+				low_pos += (-xf.basis.z).normalized() * rng.randf_range(-5.0, 5.0)
+				low_pos.y = maxf(xf.origin.y - 0.12, -0.14)
+				_place_environment_asset(low_path, low_pos, rng.randf_range(0.0, TAU), rng.randf_range(0.82, 1.22))
+
+		# A few large specimen trees create the layered tropical canopy visible in
+		# the reference, while staying behind the detailed foreground plants.
+		if index % 3 == 1 or (near_rail and index % 2 == 0):
+			var specimen_path: String = specimen_assets[index % specimen_assets.size()]
+			var spec_side: float = -1.0 if index % 2 == 0 else 1.0
+			var spec_pos: Vector3 = xf.origin + right * (spec_side * (half_w + rng.randf_range(22.0, 42.0)))
+			spec_pos.y = maxf(xf.origin.y - 0.18, -0.20)
+			var spec_scale: float = rng.randf_range(0.72, 0.96) if specimen_path.contains("strangler") else rng.randf_range(0.86, 1.14)
+			_place_environment_asset(specimen_path, spec_pos, rng.randf_range(0.0, TAU), spec_scale)
+
+		# Rocky texture around the railway/coastal verge; small boulders also break
+		# up the otherwise empty grass and laterite planes.
+		if near_rail or index % 6 == 3:
+			var rock_path: String = "res://assets/models/environment/granite_boulder.glb"
+			if near_rail and index % 2 == 0:
+				rock_path = "res://assets/models/environment/rock_outcrop.glb"
+			var rock_side: float = -1.0 if index % 2 == 0 else 1.0
+			var rock_pos: Vector3 = xf.origin + right * (rock_side * (half_w + rng.randf_range(9.0, 20.0)))
+			rock_pos.y = maxf(xf.origin.y - 0.14, -0.16)
+			_place_environment_asset(rock_path, rock_pos, rng.randf_range(0.0, TAU), rng.randf_range(0.75, 1.25))
+		index += 1
+
+
+func _place_environment_asset(path: String, pos: Vector3, yaw: float, uniform_scale: float) -> void:
+	if not ResourceLoader.exists(path):
+		return
+	var packed: PackedScene = load(path) as PackedScene
+	if packed == null:
+		return
+	var inst: Node3D = packed.instantiate() as Node3D
+	if inst == null:
+		return
+	inst.name = "CC0_" + path.get_file().get_basename()
+	inst.position = pos
+	inst.rotation.y = yaw
+	inst.scale = Vector3.ONE * uniform_scale
+	add_child(inst)
 
 
 func _spawn_multimesh(node_name: String, mesh: Mesh, xforms: Array[Transform3D]) -> void:

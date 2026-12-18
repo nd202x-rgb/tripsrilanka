@@ -55,3 +55,18 @@ referenced; only the customized derivatives in `assets/models/traffic/` ship.
   builds; only the rendered original PNG artwork is used.
 - GNU Unifont / FreeFont / DejaVu (GPL-with-font-exception / OFL-compatible) — pre-existing system
   fonts used for Latin/Sinhala texture rasterization at build time.
+
+## Additional CC0 tropical environment bases staged for Round 5
+Downloaded 2026-12-18 from tevy.dev direct pinned-version GLB URLs; tevy.dev states all listed assets are CC0 1.0 / public domain, commercial use allowed. These are staged under `assets/models/cc0_bases/tropical/` for detailed roadside vegetation integration:
+
+- `mangrove-tree-lod1.norm.glb` — Mangrove Tree, https://tevy.dev/models/mangrove-tree/v1/lod1.glb
+- `strangler-fig-lod2.norm.glb` — Strangler Fig, https://tevy.dev/models/strangler-fig/v1/lod2.glb
+- `bird-of-paradise-plant-lod1.norm.glb` — Bird of Paradise Plant, https://tevy.dev/models/bird-of-paradise-plant/v1/lod1.glb
+- `tree-philodendron-lod1.norm.glb` — Tree Philodendron, https://tevy.dev/models/tree-philodendron/v1/lod1.glb
+- `banana-plant-lod1.norm.glb` — Banana Plant, https://tevy.dev/models/banana-plant/v1/lod1.glb
+- `bamboo-clump-lod1.norm.glb` — Bamboo Clump, https://tevy.dev/models/bamboo-clump/v1/lod1.glb
+- `tree-fern-lod1.norm.glb` — Tree Fern, https://tevy.dev/models/tree-fern/v1/lod1.glb
+- `granite-boulder-lod1.norm.glb` — Granite Boulder, https://tevy.dev/models/granite-boulder/v1/lod1.glb
+- `rock-outcrop-lod2.norm.glb` — Mossy Granite Outcrop, https://tevy.dev/models/rock-outcrop/v1/lod2.glb
+
+Runtime-ready derivatives in `assets/models/environment/` are dequantized copies of the above CC0 sources produced by `tools/build_tropical_environment_assets.py` using the MIT-licensed `@gltf-transform/cli`. No copyrighted game/reference assets are used.

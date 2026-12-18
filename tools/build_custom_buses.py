@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import pygltflib
 import trimesh
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from trimesh.visual.texture import TextureVisuals
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -104,8 +104,12 @@ THEMES = [
         accent2=(0, 78, 255),
         accent3=(250, 252, 255),
         roof=(196, 206, 216),
-        metallic=0.58,
-        roughness=0.30,
+        # Moderate metalness is deliberate: Godot GL Compatibility has weak
+        # environment reflections, and very high metallic factors read as
+        # charcoal rather than bright brushed silver.  The procedural striations
+        # and chrome trim carry the metallic read while preserving diffuse lift.
+        metallic=0.30,
+        roughness=0.26,
         led_colors=((0, 240, 255), (255, 204, 40)),
     ),
     BusTheme(
@@ -156,6 +160,27 @@ def tube_polyline(points: list[np.ndarray], radius: float, sections: int = 8) ->
     return trimesh.util.concatenate(pieces)
 
 
+def composite_airbrush_polygon(img: Image.Image, points: list[tuple[float, float]], color: tuple[int, ...]) -> Image.Image:
+    """Composite one glossy airbrush shape with a soft halo and gently feathered core.
+
+    The halo avoids the hard vector-decal look called out in graphics review while
+    retaining enough saturated core color for 720p gameplay legibility.  All art is
+    procedural geometry drawn at build time.
+    """
+    rgba = img.convert("RGBA")
+    col = color[:3] + ((color[3] if len(color) > 3 else 230),)
+    halo_src = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    hd = ImageDraw.Draw(halo_src)
+    hd.polygon(points, fill=col[:3] + (min(150, col[3] // 2),))
+    halo = halo_src.filter(ImageFilter.GaussianBlur(13))
+    core_src = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    cd = ImageDraw.Draw(core_src)
+    cd.polygon(points, fill=col)
+    core = core_src.filter(ImageFilter.GaussianBlur(1.6))
+    out = Image.alpha_composite(Image.alpha_composite(rgba, halo), core)
+    return out.convert("RGB")
+
+
 def shield_polygon(cx: float, cy: float, w: float, h: float) -> list[tuple[float, float]]:
     return [(cx - w / 2, cy + h * 0.36), (cx - w * 0.44, cy + h / 2), (cx + w * 0.44, cy + h / 2),
             (cx + w / 2, cy + h * 0.32), (cx + w * 0.34, cy - h * 0.18), (cx, cy - h / 2),
@@ -199,7 +224,8 @@ def generate_livery(theme: BusTheme, out_dir: Path) -> Image.Image:
         for scale, col, wd in [(1.16, (230, 242, 255, 210), 0), (1.0, theme.accent2 + (238,), 0), (0.78, theme.accent + (245,), 0)]:
             cx, cy = 1024, 665
             pts = [(cx + (px - cx) * scale, cy + (py - cy) * scale) for px, py in bolt]
-            draw.polygon(pts, fill=col)
+            img = composite_airbrush_polygon(img, pts, col)
+            draw = ImageDraw.Draw(img, "RGBA")
         # Cyan glow pinstripes following both upper and lower bolt edges.
         draw.line(bolt + [bolt[0]], fill=(95, 238, 255, 235), width=7, joint="curve")
         # Bold electric-blue chevrons near the texture edges so the front fascia
@@ -258,7 +284,8 @@ def generate_livery(theme: BusTheme, out_dir: Path) -> Image.Image:
                 tt = thick * (0.55 + 0.45 * math.sin(u * math.pi))
                 top.append((xx, yy - tt * 0.5))
                 bot.append((xx, yy + tt * 0.5))
-            draw.polygon(top + list(reversed(bot)), fill=col)
+            img = composite_airbrush_polygon(img, top + list(reversed(bot)), col)
+            draw = ImageDraw.Draw(img, "RGBA")
         # Halftone splatter dots clustered along the ribbons.
         for xx in range(170, 1970, 34):
             u = xx / w
@@ -285,7 +312,8 @@ def generate_livery(theme: BusTheme, out_dir: Path) -> Image.Image:
                     nx, ny = flame_bases[i + 1]
                     poly.append(((px + nx) / 2, min(py, ny) - 96 + inset * 0.55))
             poly += [(w, 930), (0, 930)]
-            draw.polygon(poly, fill=col)
+            img = composite_airbrush_polygon(img, poly, col)
+            draw = ImageDraw.Draw(img, "RGBA")
         # Gold pinstripe rails around windows and bottom edge.
         for yy in (230, 286, 878):
             draw.line([(0, yy), (w, yy)], fill=(255, 211, 70, 255), width=9)
@@ -996,9 +1024,16 @@ def _normalized_cc0_city_bus() -> tuple[trimesh.Scene, dict[str, object]]:
             # Wheels are cylinders whose axle runs along X: scaling Y/Z
             # uniformly enlarges the tire/rim radius without altering width,
             # and keeps the tire contact patch exactly at Y=0 once the group
-            # origin sits at the 0.50 m contract hub height.
-            mesh.vertices[:, 1] *= radial_scale
-            mesh.vertices[:, 2] *= radial_scale
+            # origin sits at the 0.50 m contract hub height.  Rim/hub detail is
+            # deliberately 12% smaller than the tire and stepped inboard.  That
+            # leaves a substantial black sidewall annulus/shoulder visible, so
+            # the wheel reads as a recessed rubber tire with a metal rim rather
+            # than a flat polished disc pasted onto the bus side.
+            detail_scale = radial_scale if idx == 0 else radial_scale * .88
+            mesh.vertices[:, 1] *= detail_scale
+            mesh.vertices[:, 2] *= detail_scale
+            if idx > 0:
+                mesh.vertices[:, 0] += -math.copysign(.038, tx)
             if idx == 0:
                 scene.add_geometry(mesh, node_name=wname, geom_name=f"{wname}_detailed_tire",
                                    transform=trimesh.transformations.translation_matrix(rig_center))
@@ -1077,16 +1112,17 @@ def _livery_skin_with_arch_cutouts(side: float, x: float, z_min: float, z_max: f
     uv: list[list[float]] = []
     default_bottom = .60
     # Arch openings follow the rig-contract 0.50 m wheel radius / 0.50 m hub
-    # height with generous mechanical clearance, so the detailed tire sits
-    # visibly inside a deep wheel well rather than behind a tight flat slit.
-    arch_radius = .705
+    # height.  Keep the opening close to the tire: real bus wheel arches leave
+    # only a narrow running clearance.  Oversized circular cutouts expose too
+    # much black inner closure and make the wheel read as a pasted-on disc.
+    arch_radius = .615
     wheel_center_y = .50
     for zz in zs:
         y_bottom = default_bottom
         for wz in wheel_zs:
             dz = abs(float(zz) - wz)
             if dz < arch_radius:
-                arch_y = wheel_center_y + math.sqrt(arch_radius * arch_radius - dz * dz) + .035
+                arch_y = wheel_center_y + math.sqrt(arch_radius * arch_radius - dz * dz) + .018
                 y_bottom = max(y_bottom, arch_y)
         for yy in (y_bottom, y_top):
             verts.append([side * x, yy, float(zz)])
@@ -1137,7 +1173,7 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
     # by the actual detailed 0.50 m tire/rim assembly, so a full circular black
     # backing plate read as a pasted-on disc and protruded below the ground
     # plane in the Round-4 critic inspection.
-    def well_tub(x_in: float, x_out: float, cz: float, radius: float = .68, hub_y: float = .50, seg: int = 16) -> trimesh.Trimesh:
+    def well_tub(x_in: float, x_out: float, cz: float, radius: float = .565, hub_y: float = .50, seg: int = 16) -> trimesh.Trimesh:
         verts: list[list[float]] = []
         faces: list[list[int]] = []
         for x in (x_in, x_out):
@@ -1150,7 +1186,7 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
             faces.append([a0, b0, b1]); faces.append([a0, b1, a1])
         return trimesh.Trimesh(np.array(verts), np.array(_double_sided_faces(faces)), process=False)
 
-    def well_disc(x: float, cz: float, radius: float = .68, hub_y: float = .50, seg: int = 24) -> trimesh.Trimesh:
+    def well_disc(x: float, cz: float, radius: float = .565, hub_y: float = .50, seg: int = 24) -> trimesh.Trimesh:
         """Upper-semicircular wheel-well closure aligned with the tub radius.
 
         Angles 0..pi keep every generated vertex at or above hub height.  The
@@ -1177,7 +1213,7 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
     # Substantial rubber arch eyebrows precisely tracking the rig-contract
     # wheel positions and the vinyl arch cutout contour.
     arch_parts = []
-    arch_r = .68
+    arch_r = .605
     for side in (-1.0, 1.0):
         x = side * (side_x + .008)
         for wz in arch_zs:
@@ -1300,8 +1336,8 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
         trim = []
         glow = []
         for side in (-1.0, 1.0):
-            trim.append(_side_band(side, side_x, path, .24))
-            glow.append(_side_band(side, side_x + .006, path, .105))
+            trim.append(_side_band(side, side_x, path, .38))
+            glow.append(_side_band(side, side_x + .006, path, .145))
             # forward arrowhead and a hot cyan edge tube
             trim.append(_side_triangle(side, side_x, (-4.76, 1.42), (-3.92, 1.77), (-3.92, 1.07)))
             pts = [np.array([side * (side_x + .012), y, z]) for z, y in path]
@@ -1331,9 +1367,9 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
     elif theme.key == "emerald_express_bus":
         bands1, bands2, bands3 = [], [], []
         for side in (-1.0, 1.0):
-            bands1.append(_sin_side_band(side, side_x, -4.62, 4.62, 1.16, .24, .15, .25))
-            bands2.append(_sin_side_band(side, side_x + .005, -4.58, 4.58, 1.18, .22, 1.25, .15))
-            bands3.append(_sin_side_band(side, side_x + .010, -4.54, 4.54, 1.22, .19, 2.40, .075))
+            bands1.append(_sin_side_band(side, side_x, -4.62, 4.62, 1.16, .24, .15, .42))
+            bands2.append(_sin_side_band(side, side_x + .005, -4.58, 4.58, 1.18, .22, 1.25, .26))
+            bands3.append(_sin_side_band(side, side_x + .010, -4.54, 4.54, 1.22, .19, 2.40, .12))
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands1), make_pbr_mat("EmeraldMagentaAirbrush", rgba=(198, 0, 255, 255), metallic=.30, roughness=.20, emissive_factor=[.16, 0, .20])), node_name="Purple_Airbrush_Swooshes")
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands2), make_pbr_mat("EmeraldPinkAirbrush", rgba=(255, 0, 145, 255), metallic=.28, roughness=.20, emissive_factor=[.20, 0, .10])), node_name="Magenta_Airbrush_Swooshes")
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands3), mats["neon2"]), node_name="Cyan_Airbrush_Pinstripes")
@@ -1379,8 +1415,8 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
         gold, black = [], []
         for side in (-1.0, 1.0):
             base_path = [(-4.55, 1.00), (-3.25, 1.30), (-1.85, 1.10), (-.35, 1.42), (1.15, 1.12), (2.75, 1.38), (4.50, 1.15)]
-            gold.append(_side_band(side, side_x, base_path, .32))
-            black.append(_side_band(side, side_x + .006, [(z, y + .025) for z, y in base_path], .145))
+            gold.append(_side_band(side, side_x, base_path, .46))
+            black.append(_side_band(side, side_x + .006, [(z, y + .025) for z, y in base_path], .20))
             # Large layered triangular flame tongues pointing rearward; these
             # are intentionally bold enough to read in a 720p gameplay shot.
             for z0, y0, scale in ((-3.82, 1.03, 1.0), (-1.78, 1.10, .92), (.24, 1.02, 1.08), (2.18, 1.08, .95)):
@@ -1428,13 +1464,25 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             # Silver Arrow reading as brushed metal rather than flat grey.
             # GL Compatibility has weaker reflection capture than a full PBR
             # viewport, so excessive metallicness can read black.  Silver uses
-            # a bright high-metal-but-not-mirror tuning; emerald/crimson use
-            # slightly lower metalness to preserve saturated diffuse paint.
+            # a bright diffuse-metal tuning; emerald/crimson use
+            # slightly higher metalness while preserving saturated diffuse paint.
             if theme.key == "silver_arrow_bus":
-                pbr.metallicFactor = .68; pbr.roughnessFactor = .24
+                pbr.metallicFactor = .32; pbr.roughnessFactor = .25
             else:
                 pbr.metallicFactor = min(.62, max(.34, theme.metallic + .12))
                 pbr.roughnessFactor = max(.15, theme.roughness - .03)
+        elif name in {"trim_matte_body", "trim_gloss_body"} and theme.key == "silver_arrow_bus":
+            # The city-bus donor uses large black exterior masks around the
+            # windshield and lower fascia.  In GL Compatibility those masks made
+            # Silver Arrow read as a charcoal bus despite its silver paint.
+            # Regrade exterior trim (not interior trim or panel gaps) to layered
+            # graphite/chrome silver, retaining black panel gaps for depth.
+            if name == "trim_matte_body":
+                pbr.baseColorFactor = [.34, .39, .44, 1.0]
+                pbr.metallicFactor = .24; pbr.roughnessFactor = .38
+            else:
+                pbr.baseColorFactor = [.58, .64, .70, 1.0]
+                pbr.metallicFactor = .38; pbr.roughnessFactor = .23
         elif name in {"roof_paint_body", "roof_paint"}:
             pbr.baseColorFactor = roof_rgb; pbr.metallicFactor = theme.metallic; pbr.roughnessFactor = theme.roughness + .05
         elif name == "glass":
@@ -1444,7 +1492,12 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
         elif name in {"light_front_body", "lamp_amber_body", "lamp_red_body", "light_rear_body"}:
             pbr.roughnessFactor = .08
             mat.emissiveFactor = {"light_front_body": [.85, .82, .62], "lamp_amber_body": [.9, .32, .02], "lamp_red_body": [.75, .015, .01], "light_rear_body": [.8, .02, .015]}[name]
-        elif name in {"rim_paint", "rim_machined", "reflector_body", "mirror_glass"}:
+        elif name in {"rim_paint", "rim_machined"}:
+            # Polished but not mirror-flat: moderate metalness/roughness plus
+            # the inset/scaled rim geometry preserves a readable rubber sidewall.
+            pbr.metallicFactor = .58
+            pbr.roughnessFactor = .32
+        elif name in {"reflector_body", "mirror_glass"}:
             pbr.metallicFactor = max(.75, pbr.metallicFactor or 0); pbr.roughnessFactor = min(.26, pbr.roughnessFactor or .3)
         elif name == "PrivacyTintedGlass":
             mat.alphaMode = "BLEND"; mat.doubleSided = True

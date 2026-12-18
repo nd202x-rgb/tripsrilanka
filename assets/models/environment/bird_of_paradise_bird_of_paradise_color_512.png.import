@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://d4mmqbthh4hue"
+path="res://.godot/imported/bird_of_paradise_bird_of_paradise_color_512.png-c3bc5480151e18449819b6d832218d0e.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "5257259b01bb9e4c7c3dbf64cb4bec98"
+}
+
+[deps]
+
+source_file="res://assets/models/environment/bird_of_paradise_bird_of_paradise_color_512.png"
+dest_files=["res://.godot/imported/bird_of_paradise_bird_of_paradise_color_512.png-c3bc5480151e18449819b6d832218d0e.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1
