@@ -6,6 +6,7 @@ extends VehicleBody3D
 ## genuine 3-wheel Bajaj RE Tuk-Tuk physics. Forward direction is -Z.
 
 signal telemetry_updated(data: Dictionary)
+signal vehicle_collision(body: Node, impact_speed_kmh: float)
 
 @export var vehicle_id: String = "ashok_leyland_viking"
 
@@ -100,7 +101,11 @@ func setup_vehicle(vid: String) -> void:
 	handbrake_engaged = false
 	horn_active = false
 
-	# Collision body
+	# Collision body / impact reporting for traffic interactions and challenge scoring
+	contact_monitor = true
+	max_contacts_reported = 8
+	if not body_entered.is_connected(_on_body_entered):
+		body_entered.connect(_on_body_entered)
 	var col_shape: CollisionShape3D = get_node_or_null("ChassisCollision") as CollisionShape3D
 	if col_shape == null:
 		col_shape = CollisionShape3D.new()
@@ -557,6 +562,11 @@ func _animate_visuals(delta: float, braking: bool) -> void:
 		var tmat: Material = taillight_mesh.get_active_material(0)
 		if tmat is StandardMaterial3D:
 			(tmat as StandardMaterial3D).emission_energy_multiplier = 3.5 if braking else (1.1 if headlights_on else 0.35)
+
+
+func _on_body_entered(body: Node) -> void:
+	if speed_kmh > 1.5:
+		vehicle_collision.emit(body, speed_kmh)
 
 
 func get_telemetry() -> Dictionary:

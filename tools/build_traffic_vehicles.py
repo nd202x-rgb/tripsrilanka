@@ -525,12 +525,50 @@ def patch_gltf_materials(path: Path) -> None:
     gltf.save(str(path))
 
 
+def add_cc0_identity_plates(kind: str, plate_text: str, front_y: float, rear_y: float) -> None:
+    """Add original Sri Lankan number plates to the normalized CC0 derivatives."""
+    path = OUT_DIR / f"{kind}.glb"
+    scene = trimesh.load(str(path))
+    pf = plate_texture(plate_text, False)
+    pr = plate_texture(plate_text, True)
+    pf.save(TEX_DIR / f"{kind}_plate_front.png")
+    pr.save(TEX_DIR / f"{kind}_plate_rear.png")
+    # Keep plates visually proud of the bumper while adding only about a
+    # millimetre to each extremity, preserving the exact vehicle size contract.
+    zf = scene.bounds[0][2] + .007
+    zr = scene.bounds[1][2] - .007
+    add_plate(scene, "License_Plate_Front", 0, front_y, zf, .43, .11,
+              make_pbr_mat("PlateFront", image=pf, roughness=.35), True)
+    add_plate(scene, "License_Plate_Rear", 0, rear_y, zr, .43, .11,
+              make_pbr_mat("PlateRear", image=pr, roughness=.35), False)
+    scene.export(str(path), file_type="glb")
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     TEX_DIR.mkdir(parents=True, exist_ok=True)
-    build_hatchback("toyota_prius")
-    build_hatchback("suzuki_alto")
-    build_hiace()
+
+    # Round-2 graphics escalation: use the verified CC0 high-detail bases for
+    # the three suitable road vehicles rather than replacing them with low-
+    # complexity procedural shells.  The normalization helper decodes quantized
+    # vertices correctly, rotates forward to -Z, grounds tires and matches the
+    # exact Sri Lankan traffic dimensions before glossy paint customization.
+    from build_cc0_traffic import customize_paint, normalize, verify  # local, permissive in-repo tooling
+
+    cc0_specs = [
+        ("toyota_prius", "family-sedan.lod1", (4.48, 1.76, 1.48), (232, 235, 240), .55, .22, "CB-2745", .48, .57),
+        ("suzuki_alto", "hatchback.lod1", (3.40, 1.48, 1.47), (16, 88, 232), .45, .25, "KY-5608", .45, .54),
+        ("toyota_hiace", "delivery-van.lod1", (4.70, 1.70, 1.98), (238, 238, 234), .35, .30, "PB-6317", .69, .86),
+    ]
+    for name, base, dims, rgb, metallic, roughness, plate, fy, ry in cc0_specs:
+        out = normalize(name, base, dims)
+        customize_paint(out, rgb, metallic, roughness)
+        add_cc0_identity_plates(name, plate, fy, ry)
+        verify(out, dims[0])
+
+    # No verified CC0 base provides the required painted wooden cargo bed +
+    # canvas arch or an articulated helmeted Sri Lankan rider; those two remain
+    # original sculpted multi-part procedural vehicles.
     build_lorry()
     build_motorcycle()
     for path in sorted(OUT_DIR.glob("*.glb")):

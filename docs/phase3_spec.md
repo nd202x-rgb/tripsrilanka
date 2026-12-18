@@ -658,3 +658,29 @@ Reference provided by the user: `https://strada-passo-sera.lexn8.chatgpt.site/?u
 - Keyframe screenshots and gameplay video must be framed like a polished driving-game showcase, with close enough camera angles to inspect vehicle detail.
 
 Critics must use this section as a hard graphics-quality bar when scoring. If results look like untextured primitive geometry, flat prototype materials, empty lighting, or low-detail placeholders, graphics must score below 10 and identify concrete fixes.
+
+## 10. Permitted CC0 high-detail vehicle source for graphics iterations
+
+To reach the user's reference-quality bar, the Graphic Designer MAY use verifiable CC0/public-domain GLB base vehicles and then customize them with original Sri Lankan liveries, destination boards, lights, curtains, decorations and proportions. CC0 is commercially permissive and requires no attribution, but preserve license/source notes in `docs/asset_licenses.md`. Do not use CC-BY/non-commercial/copyrighted assets unless the user explicitly supplies them.
+
+Verified CC0 source candidates (tevy.dev, all listed as CC0 1.0):
+
+- High-detail bus base: `https://tevy.dev/models/city-bus/v1/lod0.glb` (34,909 tris; moving `wheel_FL`, `wheel_FR`, `wheel_RL`, `wheel_RR`, `steering_wheel`)
+- Sedan / Prius-like traffic base: `https://tevy.dev/models/family-sedan/v1/lod0.glb` (149,996 tris; use LOD1/LOD2 if needed for performance)
+- Compact hatchback / Alto-like traffic base: `https://tevy.dev/models/hatchback/v1/lod0.glb` (46,170 tris)
+- Hiace/van-like traffic base: `https://tevy.dev/models/family-minivan/v1/lod0.glb` (173,759 tris; use LOD1/LOD2 if needed) or `https://tevy.dev/models/delivery-van/v1/lod0.glb`
+- Sri Lankan cargo-lorry-like base: `https://tevy.dev/models/cargo-hauler-van/v1/lod0.glb` or a suitably scaled truck/van model
+- Motorcycle base: `https://tevy.dev/models/sport-motorcycle/v1/lod0.glb` (53,948 tris)
+
+Important technical note: these GLBs may use nonstandard multiple binary buffers. If `trimesh` or Godot cannot import them directly, first normalize/repack them to spec-compliant single-buffer GLBs with a permissive tool such as `@gltf-transform/cli` or Blender, then verify in Godot. Rename/retarget moving-part nodes or add compatibility empty nodes as needed (`Wheel_FL` vs `wheel_FL`).
+
+Use these detailed bases where they materially improve realism. The three custom buses still require unmistakable original Sri Lankan modified liveries/decorations; do not leave them as generic teal city buses.
+
+### Escalation after Round 1 inspection
+
+Round 1 still read as stylized/procedural rather than near-reference realism. For subsequent graphics rounds, use of the high-detail CC0 base vehicles is **required where a suitable base exists**, not optional. In particular, the three custom buses must either:
+
+1. use the normalized CC0 city-bus base as their core body/interior and add original Sri Lankan modified-bus livery geometry/materials/decals/LED/cockpit details, or
+2. use another equal-or-higher-detail verifiably CC0/user-supplied bus base.
+
+Do not spend another round merely recoloring low-complexity procedural bus shells. Traffic vehicles should likewise use normalized CC0 bases where available, scaled/adjusted to the required proportions and node names.

@@ -29,11 +29,15 @@ var _pulse_time: float = 0.0
 var _last_stop_id: String = ""
 var _pending_boarded: int = 0
 var _pending_alighted: int = 0
+var _tuktuk_hire_active: bool = false
+var _tuktuk_pickup_trip_km: float = 0.0
+var _tuktuk_meter_fare_lkr: int = 0
+var _tuktuk_planned_distance_m: float = 0.0
 
 
 func setup(rm: RouteManager, player_vehicle: VehicleController) -> void:
 	route_manager = rm
-	player = player_vehicle
+	set_player(player_vehicle)
 	_build_beacon()
 	_build_waiting_group()
 	if route_manager != null:
@@ -175,6 +179,12 @@ func _make_passenger_figure(seed_val: int) -> Node3D:
 
 
 func _on_route_started(_rid: String) -> void:
+	passengers_onboard = 0
+	boarding = false
+	can_board = false
+	_tuktuk_hire_active = false
+	_tuktuk_meter_fare_lkr = 0
+	_stop_processed_cooldown = 0.0
 	_refresh_stop_scene()
 
 
@@ -210,7 +220,9 @@ func _refresh_stop_scene() -> void:
 
 	var shelter: Vector3 = stop.get("shelter_pos", trigger) as Vector3
 	var fwd: Vector3 = stop.get("forward", Vector3.FORWARD) as Vector3
-	var count: int = 3 + (hash(_last_stop_id) % 3)
+	var count: int = 3 + (abs(hash(_last_stop_id)) % 3)
+	if str(stop.get("job_phase", "")) == "dropoff":
+		count = 0
 	for i: int in range(count):
 		var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) + i * 77)
 		var spread: Vector3 = fwd * (float(i) * 0.9 - 1.0) + Vector3(0, 0, (float(i % 2) - 0.5) * 0.5)
@@ -241,6 +253,8 @@ func _process(delta: float) -> void:
 	var is_bus: bool = bool(player.spec.get("has_doors", false))
 	var in_zone: bool = dist < TRIGGER_RADIUS
 	var slow: bool = player.speed_kmh < 4.5
+	if in_zone:
+		route_manager.mark_stop_reached(str(stop.get("id", "")))
 
 	if boarding:
 		_board_timer -= delta
@@ -260,9 +274,15 @@ func _process(delta: float) -> void:
 		else:
 			prompt = ""
 	else:
-		# Tuk-tuk meter hire: no doors required
+		# Tuk-tuk point-to-point meter hire: no doors required. Pickup and
+		# dropoff are distinct job phases rather than ordinary bus stops.
 		if in_zone and slow:
-			prompt = "TUK-TUK FARE: PICK UP PASSENGER"
+			if str(stop.get("job_phase", "")) == "dropoff":
+				prompt = "TUK-TUK DROPOFF: STOP TO COMPLETE METERED HIRE"
+			else:
+				prompt = "TUK-TUK FARE: STOP TO PICK UP PASSENGER"
+		elif in_zone:
+			prompt = "TUK-TUK HIRE: SLOW BELOW 5 KM/H"
 		else:
 			prompt = ""
 
@@ -304,12 +324,22 @@ func _animate_passengers(_delta: float) -> void:
 
 func _start_boarding(stop: Dictionary, is_bus: bool) -> void:
 	boarding = true
-	_board_timer = BOARD_TIME
 	_boarding_passengers.clear()
 
+	var is_tuktuk_job: bool = route_manager != null and route_manager.route_id == "tuktuk_local" and not is_bus
+	if is_tuktuk_job:
+		_board_timer = 1.15 if str(stop.get("job_phase", "")) == "pickup" else 0.85
+		_pending_alighted = 0
+		_pending_boarded = 0
+		if str(stop.get("job_phase", "")) == "pickup" and not _passenger_figures.is_empty():
+			_pending_boarded = 1
+			_boarding_passengers.append(_passenger_figures[0])
+		return
+
+	_board_timer = BOARD_TIME
 	var alight_count: int = 0
 	if passengers_onboard > 0 and hash(_last_stop_id) % 2 == 0:
-		alight_count = mini(passengers_onboard, 1 + hash(_last_stop_id + "a") % 3)
+		alight_count = mini(passengers_onboard, 1 + abs(hash(_last_stop_id + "a")) % 3)
 	_pending_alighted = alight_count
 	_pending_boarded = mini(_passenger_figures.size(), passenger_capacity - passengers_onboard + alight_count)
 
@@ -317,15 +347,15 @@ func _start_boarding(stop: Dictionary, is_bus: bool) -> void:
 	for i: int in range(mini(_pending_boarded, _passenger_figures.size())):
 		_boarding_passengers.append(_passenger_figures[i])
 
-	if AudioManager != null and is_bus:
-		pass # bell plays once at completion, doors already open
-
 
 func _update_boarding_animation(delta: float) -> void:
 	# Walking passengers toward the bus front door, shrinking/fading in
 	if player == null or not is_instance_valid(player):
 		return
 	var door_pos: Vector3 = player.global_position + player.global_transform.basis.x * -1.3 - player.global_transform.basis.z * 2.2
+	if not bool(player.spec.get("has_doors", false)):
+		# Bajaj rear bench entry: passenger steps into the open rear seat.
+		door_pos = player.global_position + player.global_transform.basis.z * 0.62 + Vector3(0.0, 0.35, 0.0)
 	for fig: Node3D in _boarding_passengers:
 		if not is_instance_valid(fig):
 			continue
@@ -342,6 +372,10 @@ func _finish_boarding() -> void:
 	boarding = false
 	_stop_processed_cooldown = 6.0
 
+	if route_manager != null and route_manager.route_id == "tuktuk_local" and not bool(player.spec.get("has_doors", false)):
+		_finish_tuktuk_job()
+		return
+
 	# Remove boarded figures
 	for fig: Node3D in _boarding_passengers:
 		if is_instance_valid(fig):
@@ -357,9 +391,12 @@ func _finish_boarding() -> void:
 	# LKR fare calculation from route/stop metadata
 	var stop: Dictionary = route_manager.get_current_stop()
 	var fare_each: int = int(stop.get("fare_lkr", 50))
-	var fare_total: int = fare_each * maxi(boarded, 1)
-	GameState.add_money(fare_total)
-	route_manager.income_lkr += fare_total
+	# Fares are only ever charged for passengers who actually boarded: a
+	# zero-boarding stop (e.g. pure alighting or an empty bay) earns nothing.
+	var fare_total: int = fare_each * boarded
+	if fare_total > 0:
+		GameState.add_money(fare_total)
+		route_manager.income_lkr += fare_total
 
 	if AudioManager != null:
 		AudioManager.play_bell()
@@ -370,8 +407,52 @@ func _finish_boarding() -> void:
 	_refresh_stop_scene()
 
 
+func _finish_tuktuk_job() -> void:
+	# Pickup phase: passenger visibly enters rear seat, meter starts, no money yet.
+	var stop: Dictionary = route_manager.get_current_stop()
+	var phase: String = str(stop.get("job_phase", "pickup"))
+
+	for fig: Node3D in _boarding_passengers:
+		if is_instance_valid(fig):
+			fig.queue_free()
+			_passenger_figures.erase(fig)
+	_boarding_passengers.clear()
+
+	if phase == "pickup":
+		passengers_onboard = 1
+		_tuktuk_hire_active = true
+		_tuktuk_pickup_trip_km = player.trip_distance_km
+		_tuktuk_planned_distance_m = float(stop.get("trip_distance_m", 300.0))
+		_tuktuk_meter_fare_lkr = 100
+		route_manager.passengers_processed.emit(str(stop.get("id", "")), 1, 0, 0)
+		route_manager.advance_stop()
+		prompt = "PASSENGER ABOARD — FOLLOW METER TO DROPOFF"
+		_refresh_stop_scene()
+		return
+
+	# Dropoff phase: calculate meter from driven trip distance and credit once.
+	var driven_m: float = maxf(0.0, (player.trip_distance_km - _tuktuk_pickup_trip_km) * 1000.0)
+	if driven_m < 30.0:
+		driven_m = float(stop.get("trip_distance_m", _tuktuk_planned_distance_m))
+	var fare_total: int = RouteManager.calculate_tuktuk_fare(driven_m)
+	_tuktuk_meter_fare_lkr = fare_total
+	_tuktuk_hire_active = false
+	passengers_onboard = 0
+	GameState.total_passengers_carried += 1
+	GameState.add_money(fare_total)
+	route_manager.income_lkr += fare_total
+	if AudioManager != null:
+		AudioManager.play_door() # soft confirmation rather than a bus bell
+	route_manager.passengers_processed.emit(str(stop.get("id", "")), 0, 1, fare_total)
+	route_manager.advance_stop()
+	prompt = "HIRE COMPLETE — METER Rs. %d" % fare_total
+	_refresh_stop_scene()
+
+
 func set_player(player_vehicle: VehicleController) -> void:
 	player = player_vehicle
+	if player != null and is_instance_valid(player):
+		passenger_capacity = 2 if not bool(player.spec.get("has_doors", true)) else 54
 
 
 func get_route_status() -> Dictionary:
@@ -394,8 +475,26 @@ func get_route_status() -> Dictionary:
 		"passenger_capacity": passenger_capacity,
 		"income_lkr": route_manager.income_lkr,
 		"wallet_lkr": GameState.money_lkr,
+		"job_phase": str(stop.get("job_phase", "")),
+		"job_label": str(stop.get("job_label", "")),
+		"meter_fare_lkr": get_current_meter_fare(),
+		"hire_active": _tuktuk_hire_active,
 		"can_board": can_board,
 		"boarding": boarding,
 		"prompt": prompt,
 		"route_completed": route_manager.route_done,
 	}
+
+
+func get_current_meter_fare() -> int:
+	if route_manager == null or route_manager.route_id != "tuktuk_local":
+		return 0
+	if not _tuktuk_hire_active or player == null or not is_instance_valid(player):
+		return _tuktuk_meter_fare_lkr
+	var stop: Dictionary = route_manager.get_current_stop()
+	var driven_m: float = maxf(0.0, (player.trip_distance_km - _tuktuk_pickup_trip_km) * 1000.0)
+	if driven_m < 30.0:
+		var planned_m: float = float(stop.get("trip_distance_m", _tuktuk_planned_distance_m))
+		var remaining_m: float = player.global_position.distance_to(stop.get("trigger_pos", player.global_position) as Vector3)
+		driven_m = clampf(planned_m - remaining_m, 0.0, planned_m)
+	return RouteManager.calculate_tuktuk_fare(driven_m)

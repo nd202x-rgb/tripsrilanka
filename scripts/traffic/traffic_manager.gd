@@ -24,8 +24,8 @@ const SPAWN_TABLE: Array = [
 	["lorry", 1, 900.0], ["motorcycle", 1, 1010.0], ["prius", 1, 1250.0], ["tuktuk", 1, 1600.0],
 	["hiace", 1, 2000.0], ["lorry", 1, 2450.0], ["alto", 1, 2900.0], ["custom_bus", 1, 3300.0],
 	["prius", -1, 260.0], ["tuktuk", -1, 420.0], ["alto", -1, 520.0], ["hiace", -1, 640.0],
-	["motorcycle", -1, 760.0], ["sltb", -1, 880.0], ["lorry", -1, 1100.0], ["prius", -1, 1500.0],
-	["alto", -1, 2100.0], ["hiace", -1, 2600.0], ["motorcycle", -1, 3100.0], ["prius", -1, 3500.0],
+	["motorcycle", -1, 760.0], ["sltb", -1, 880.0], ["lorry", -1, 1100.0], ["prius", -1, 470.0],
+	["alto", -1, 2100.0], ["motorcycle", -1, 565.0], ["motorcycle", -1, 3100.0], ["hiace", -1, 690.0],
 ]
 
 var vehicles: Array[TrafficVehicle] = []
@@ -170,7 +170,8 @@ func red_light_stop_distance(tv: TrafficVehicle) -> float:
 	for tl: TrafficLight in traffic_lights:
 		if not tl.is_stop_required():
 			continue
-		var d: float = (tl.curve_offset - tv.curve_offset) * float(tv.direction_sign)
+		var stop_offset: float = tl.get_stop_curve_offset(tv.direction_sign)
+		var d: float = (stop_offset - tv.curve_offset) * float(tv.direction_sign)
 		if d > 1.0 and d < 60.0:
 			if best < 0.0 or d < best:
 				best = d
