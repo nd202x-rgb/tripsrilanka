@@ -1,0 +1,1453 @@
+class_name WorldBuilder
+extends Node3D
+
+## Builds the ~3.8km Colombo–Negombo A3 Highway open-world corridor in Godot 4.3.
+## Uses procedural PBR textures from res://assets/textures/world/ and sculpted
+## multi-part geometry for all 8 landmarks, coconut palms, street furniture, and bridges.
+
+const ROAD_SAMPLE_STEP: float = 4.0
+
+var road_curve: Curve3D
+var _mat_cache: Dictionary = {}
+var _palm_mesh: ArrayMesh
+var _tree_mesh: ArrayMesh
+var _bush_mesh: ArrayMesh
+var _lamp_pole_mesh: ArrayMesh
+var _lamp_bulb_mesh: ArrayMesh
+
+
+func _ready() -> void:
+	build_world()
+
+
+func build_world() -> void:
+	road_curve = ColomboNegomboData.build_road_curve()
+	_setup_environment_and_lighting()
+	_prepare_materials()
+	_prepare_reusable_meshes()
+
+	_build_terrain_and_ocean()
+	_build_road_ribbon_and_collision()
+	_build_road_markings()
+	_build_sidewalks_and_curbs()
+	_build_laterite_shoulders()
+	_build_gantries()
+	_build_bus_stop_shelters()
+	_build_street_lamps()
+	_build_landmarks()
+	_build_tropical_vegetation()
+
+
+func get_road_curve() -> Curve3D:
+	if road_curve == null:
+		road_curve = ColomboNegomboData.build_road_curve()
+	return road_curve
+
+
+func get_nearest_landmark(world_pos: Vector3) -> Dictionary:
+	var best: Dictionary = ColomboNegomboData.LANDMARK_WAYPOINTS[0]
+	var best_dist_sq: float = INF
+	for lm: Dictionary in ColomboNegomboData.LANDMARK_WAYPOINTS:
+		var p: Vector3 = lm["pos"] as Vector3
+		var d2: float = world_pos.distance_squared_to(p)
+		if d2 < best_dist_sq:
+			best_dist_sq = d2
+			best = lm
+	return best
+
+
+# =============================================================================
+# 1. ENVIRONMENT & LIGHTING
+# =============================================================================
+
+func _setup_environment_and_lighting() -> void:
+	if not has_node("WorldEnvironment"):
+		var world_env := WorldEnvironment.new()
+		world_env.name = "WorldEnvironment"
+		var env := Environment.new()
+		var sky := Sky.new()
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = Color(0.14, 0.45, 0.86)
+		sky_mat.sky_horizon_color = Color(0.68, 0.87, 0.96)
+		sky_mat.sky_curve = 0.22
+		sky_mat.ground_bottom_color = Color(0.18, 0.30, 0.22)
+		sky_mat.ground_horizon_color = Color(0.62, 0.80, 0.88)
+		sky_mat.sun_angle_max = 28.0
+		sky_mat.sun_curve = 0.12
+		sky.sky_material = sky_mat
+
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_sky_contribution = 0.65
+		env.ambient_light_energy = 0.58
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_exposure = 0.94
+		env.fog_enabled = true
+		env.fog_light_color = Color(0.66, 0.84, 0.94)
+		env.fog_light_energy = 0.85
+		env.fog_density = 0.00042
+		env.fog_sky_affect = 0.30
+
+		world_env.environment = env
+		add_child(world_env)
+
+	if not has_node("SunLight"):
+		var sun := DirectionalLight3D.new()
+		sun.name = "SunLight"
+		sun.light_color = Color(1.0, 0.95, 0.86)
+		sun.light_energy = 1.25
+		sun.shadow_enabled = true
+		sun.shadow_bias = 0.06
+		sun.directional_shadow_max_distance = 180.0
+		sun.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
+		add_child(sun)
+
+
+# =============================================================================
+# 2. PBR MATERIALS
+# =============================================================================
+
+func _load_tex(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
+
+
+func _prepare_materials() -> void:
+	# Asphalt road PBR
+	var mat_asphalt := StandardMaterial3D.new()
+	mat_asphalt.albedo_texture = _load_tex("res://assets/textures/world/asphalt_albedo.png")
+	mat_asphalt.roughness_texture = _load_tex("res://assets/textures/world/asphalt_roughness.png")
+	var asp_norm: Texture2D = _load_tex("res://assets/textures/world/asphalt_normal.png")
+	if asp_norm != null:
+		mat_asphalt.normal_enabled = true
+		mat_asphalt.normal_texture = asp_norm
+		mat_asphalt.normal_scale = 0.65
+	mat_asphalt.roughness = 0.84
+	mat_asphalt.metallic = 0.02
+	_mat_cache["asphalt"] = mat_asphalt
+
+	# Tropical grass (desaturated natural Sri Lankan olive-green, large UV scale to eliminate grid tiling)
+	var mat_grass := StandardMaterial3D.new()
+	mat_grass.albedo_texture = _load_tex("res://assets/textures/world/grass_tropical.png")
+	mat_grass.albedo_color = Color(0.78, 0.82, 0.70)
+	mat_grass.uv1_scale = Vector3(64.0, 130.0, 1.0)
+	mat_grass.roughness = 0.94
+	_mat_cache["grass"] = mat_grass
+
+	# Sri Lankan red-laterite (kabook) roadside soil shoulder
+	var mat_laterite := StandardMaterial3D.new()
+	mat_laterite.albedo_texture = _load_tex("res://assets/textures/world/laterite_soil.png")
+	mat_laterite.albedo_color = Color(0.88, 0.84, 0.80)
+	mat_laterite.roughness = 0.95
+	_mat_cache["laterite"] = mat_laterite
+
+	# Coastal sandy beach (rich golden tropical sand that won't clip bright under ACES sun)
+	var mat_sand := StandardMaterial3D.new()
+	mat_sand.albedo_texture = _load_tex("res://assets/textures/world/sand_beach.png")
+	mat_sand.albedo_color = Color(0.74, 0.66, 0.48)
+	mat_sand.uv1_scale = Vector3(14.0, 220.0, 1.0)
+	mat_sand.roughness = 0.92
+	_mat_cache["sand"] = mat_sand
+
+	# Indian Ocean & Kelani River water (rich tropical azure/turquoise with wave normal ripples)
+	var mat_ocean := StandardMaterial3D.new()
+	mat_ocean.albedo_texture = _load_tex("res://assets/textures/world/water_ocean.png")
+	var ocean_norm: Texture2D = _load_tex("res://assets/textures/world/water_ocean_normal.png")
+	if ocean_norm != null:
+		mat_ocean.normal_enabled = true
+		mat_ocean.normal_texture = ocean_norm
+		mat_ocean.normal_scale = 0.75
+	mat_ocean.albedo_color = Color(0.56, 0.82, 0.96)
+	mat_ocean.uv1_scale = Vector3(38.0, 120.0, 1.0)
+	mat_ocean.roughness = 0.24
+	mat_ocean.metallic = 0.08
+	_mat_cache["ocean"] = mat_ocean
+
+	var mat_river := StandardMaterial3D.new()
+	mat_river.albedo_texture = _load_tex("res://assets/textures/world/water_ocean.png")
+	if ocean_norm != null:
+		mat_river.normal_enabled = true
+		mat_river.normal_texture = ocean_norm
+		mat_river.normal_scale = 0.55
+	mat_river.albedo_color = Color(0.38, 0.58, 0.52)
+	mat_river.uv1_scale = Vector3(24.0, 8.0, 1.0)
+	mat_river.roughness = 0.26
+	mat_river.metallic = 0.08
+	_mat_cache["river"] = mat_river
+
+	# Concrete sidewalk & bridge
+	var mat_sidewalk := StandardMaterial3D.new()
+	mat_sidewalk.albedo_texture = _load_tex("res://assets/textures/world/concrete_sidewalk.png")
+	mat_sidewalk.roughness = 0.86
+	_mat_cache["sidewalk"] = mat_sidewalk
+
+	var mat_bridge := StandardMaterial3D.new()
+	mat_bridge.albedo_texture = _load_tex("res://assets/textures/world/bridge_concrete.png")
+	mat_bridge.roughness = 0.82
+	_mat_cache["bridge"] = mat_bridge
+
+	# Building facades
+	for i: int in [1, 2, 3]:
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = _load_tex("res://assets/textures/world/shop_facade_%d.png" % i)
+		m.roughness = 0.78
+		_mat_cache["shop_%d" % i] = m
+
+	var mat_colonial := StandardMaterial3D.new()
+	mat_colonial.albedo_texture = _load_tex("res://assets/textures/world/colonial_fort.png")
+	mat_colonial.roughness = 0.74
+	_mat_cache["colonial"] = mat_colonial
+
+	# Signs
+	var mat_sign_a3 := StandardMaterial3D.new()
+	mat_sign_a3.albedo_texture = _load_tex("res://assets/textures/world/road_sign_a3.png")
+	mat_sign_a3.roughness = 0.42
+	mat_sign_a3.metallic = 0.08
+	_mat_cache["sign_a3"] = mat_sign_a3
+
+	var mat_bus_sign := StandardMaterial3D.new()
+	mat_bus_sign.albedo_texture = _load_tex("res://assets/textures/world/bus_stop_sign.png")
+	mat_bus_sign.roughness = 0.42
+	_mat_cache["bus_sign"] = mat_bus_sign
+
+	# Road markings
+	_mat_cache["mark_white"] = _make_flat_mat(Color(0.95, 0.96, 0.97), 0.55)
+	_mat_cache["mark_yellow"] = _make_flat_mat(Color(0.96, 0.76, 0.14), 0.52)
+
+	# Architectural & natural solid PBR materials (warmer heritage tones that avoid ACES white blowout)
+	_mat_cache["terracotta"] = _make_flat_mat(Color(0.54, 0.22, 0.13), 0.84)
+	_mat_cache["cream_stone"] = _make_flat_mat(Color(0.80, 0.74, 0.62), 0.80)
+	_mat_cache["red_mosque"] = _make_flat_mat(Color(0.72, 0.14, 0.16), 0.68)
+	_mat_cache["white_trim"] = _make_flat_mat(Color(0.86, 0.84, 0.78), 0.68)
+	_mat_cache["bronze"] = _make_flat_mat(Color(0.24, 0.19, 0.14), 0.45, 0.55)
+	_mat_cache["steel"] = _make_flat_mat(Color(0.56, 0.60, 0.65), 0.34, 0.72)
+	_mat_cache["dark_steel"] = _make_flat_mat(Color(0.22, 0.25, 0.29), 0.42, 0.65)
+	_mat_cache["e03_blue"] = _make_flat_mat(Color(0.08, 0.36, 0.74), 0.36, 0.25)
+	_mat_cache["awning_red"] = _make_flat_mat(Color(0.78, 0.18, 0.18), 0.72)
+	_mat_cache["awning_blue"] = _make_flat_mat(Color(0.12, 0.42, 0.76), 0.72)
+	_mat_cache["awning_gold"] = _make_flat_mat(Color(0.86, 0.62, 0.12), 0.72)
+	_mat_cache["seawall"] = _make_flat_mat(Color(0.66, 0.63, 0.58), 0.86)
+	_mat_cache["wood"] = _make_flat_mat(Color(0.38, 0.24, 0.14), 0.86)
+
+	var mat_lamp_glow := StandardMaterial3D.new()
+	mat_lamp_glow.albedo_color = Color(1.0, 0.94, 0.78)
+	mat_lamp_glow.emission_enabled = true
+	mat_lamp_glow.emission = Color(1.0, 0.88, 0.60)
+	mat_lamp_glow.emission_energy_multiplier = 1.6
+	_mat_cache["lamp_glow"] = mat_lamp_glow
+
+	var mat_red_glow := StandardMaterial3D.new()
+	mat_red_glow.albedo_color = Color(0.95, 0.12, 0.12)
+	mat_red_glow.emission_enabled = true
+	mat_red_glow.emission = Color(1.0, 0.12, 0.08)
+	mat_red_glow.emission_energy_multiplier = 2.4
+	_mat_cache["red_glow"] = mat_red_glow
+
+	var mat_clock_face := StandardMaterial3D.new()
+	var clock_tex: Texture2D = _load_tex("res://assets/textures/world/clock_face_fort.png")
+	mat_clock_face.albedo_texture = clock_tex
+	mat_clock_face.albedo_color = Color(0.96, 0.94, 0.90)
+	mat_clock_face.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_clock_face.roughness = 0.55
+	if clock_tex != null:
+		mat_clock_face.emission_enabled = true
+		mat_clock_face.emission_texture = clock_tex
+		mat_clock_face.emission_energy_multiplier = 0.22
+	_mat_cache["clock_face"] = mat_clock_face
+
+	# Palm & tree materials (vertex colored, double-sided for fronds)
+	var mat_palm := StandardMaterial3D.new()
+	mat_palm.vertex_color_use_as_albedo = true
+	mat_palm.roughness = 0.78
+	mat_palm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat_cache["palm"] = mat_palm
+
+
+func _make_flat_mat(col: Color, rough: float = 0.75, metal: float = 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+
+# =============================================================================
+# 3. REUSABLE SCULPTED MESHES (COCONUT PALM, RAIN TREE, STREET LAMP)
+# =============================================================================
+
+func _prepare_reusable_meshes() -> void:
+	_palm_mesh = _create_coconut_palm_mesh()
+	_tree_mesh = _create_tropical_tree_mesh()
+	_bush_mesh = _create_bush_mesh()
+	_create_street_lamp_meshes()
+
+
+func _create_bush_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var clusters: Array[Array] = [
+		[Vector3(0.0, 0.65, 0.0), 1.15, Color(0.14, 0.36, 0.14)],
+		[Vector3(0.75, 0.50, 0.35), 0.85, Color(0.18, 0.42, 0.16)],
+		[Vector3(-0.70, 0.52, -0.30), 0.90, Color(0.12, 0.33, 0.13)],
+		[Vector3(0.15, 0.55, -0.68), 0.80, Color(0.20, 0.44, 0.17)],
+	]
+	for cl: Array in clusters:
+		_add_foliage_cluster(st, cl[0] as Vector3, float(cl[1]), cl[2] as Color)
+	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
+	mesh.surface_set_material(0, _mat_cache["palm"])
+	return mesh
+
+
+func _create_coconut_palm_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	# Curved 8-segment ringed coconut palm trunk (11.2m tall, gentle lean along +X)
+	var segs: int = 8
+	var sides: int = 7
+	var total_h: float = 11.2
+	var lean_x: float = 1.65
+	var centers: Array[Vector3] = []
+	var radii: Array[float] = []
+	for i: int in range(segs + 1):
+		var t: float = float(i) / float(segs)
+		var cx: float = lean_x * pow(t, 1.55)
+		var cy: float = total_h * t
+		var r: float = lerpf(0.25, 0.11, t) * (1.0 + 0.05 * sin(t * TAU * 8.0))
+		centers.append(Vector3(cx, cy, 0.0))
+		radii.append(r)
+
+	for i: int in range(segs):
+		var c0: Vector3 = centers[i]
+		var c1: Vector3 = centers[i + 1]
+		var r0: float = radii[i]
+		var r1: float = radii[i + 1]
+		var col0 := Color(0.42, 0.33, 0.24).lerp(Color(0.54, 0.45, 0.34), float(i % 2))
+		var col1 := Color(0.42, 0.33, 0.24).lerp(Color(0.54, 0.45, 0.34), float((i + 1) % 2))
+		for s: int in range(sides):
+			var a0: float = TAU * float(s) / float(sides)
+			var a1: float = TAU * float(s + 1) / float(sides)
+			var v00 := c0 + Vector3(cos(a0) * r0, 0.0, sin(a0) * r0)
+			var v10 := c0 + Vector3(cos(a1) * r0, 0.0, sin(a1) * r0)
+			var v01 := c1 + Vector3(cos(a0) * r1, 0.0, sin(a0) * r1)
+			var v11 := c1 + Vector3(cos(a1) * r1, 0.0, sin(a1) * r1)
+			_add_quad(st, v00, v10, v11, v01, col0, col1)
+
+	var crown: Vector3 = centers[segs]
+
+	# Cluster of 5 golden-green coconuts below the crown
+	for ci: int in range(5):
+		var ang: float = TAU * float(ci) / 5.0
+		var nut_c: Vector3 = crown + Vector3(cos(ang) * 0.24, -0.22, sin(ang) * 0.24)
+		var nut_col := Color(0.55, 0.62, 0.16) if ci % 2 == 0 else Color(0.78, 0.54, 0.14)
+		_add_octahedron(st, nut_c, 0.16, nut_col)
+
+	# 12 radiating arched serrated coconut palm fronds
+	var frond_count: int = 12
+	for fi: int in range(frond_count):
+		var yaw: float = TAU * float(fi) / float(frond_count) + (0.14 if fi % 2 == 0 else 0.0)
+		var dir_h := Vector3(cos(yaw), 0.0, sin(yaw))
+		var side_h := Vector3(-sin(yaw), 0.0, cos(yaw))
+		var frond_len: float = 3.8 if fi % 2 == 0 else 3.2
+		var lift: float = 1.15 if fi % 2 == 0 else 1.55
+		var droop: float = 2.05 if fi % 2 == 0 else 1.45
+		var steps: int = 7
+
+		for k: int in range(steps):
+			var t0: float = float(k) / float(steps)
+			var t1: float = float(k + 1) / float(steps)
+			var p0: Vector3 = crown + dir_h * (frond_len * t0) + Vector3(0.0, lift * sin(t0 * PI) - droop * t0 * t0, 0.0)
+			var p1: Vector3 = crown + dir_h * (frond_len * t1) + Vector3(0.0, lift * sin(t1 * PI) - droop * t1 * t1, 0.0)
+			var w0: float = 0.62 * sin(clampf(t0 * 1.05, 0.08, 0.96) * PI)
+			var w1: float = 0.62 * sin(clampf(t1 * 1.05, 0.08, 0.96) * PI)
+			var drop0: float = 0.16 * w0
+			var drop1: float = 0.16 * w1
+			var c_base := Color(0.14, 0.44, 0.15).lerp(Color(0.28, 0.62, 0.18), t0)
+			var c_tip := Color(0.14, 0.44, 0.15).lerp(Color(0.32, 0.66, 0.20), t1)
+
+			# Left V-blade & Right V-blade (gives authentic arched coconut leaflet silhouette)
+			var l0: Vector3 = p0 - side_h * w0 - Vector3(0.0, drop0, 0.0)
+			var l1: Vector3 = p1 - side_h * w1 - Vector3(0.0, drop1, 0.0)
+			var r0_v: Vector3 = p0 + side_h * w0 - Vector3(0.0, drop0, 0.0)
+			var r1_v: Vector3 = p1 + side_h * w1 - Vector3(0.0, drop1, 0.0)
+			_add_quad(st, p0, l0, l1, p1, c_base, c_tip)
+			_add_quad(st, p0, p1, r1_v, r0_v, c_base, c_tip)
+
+	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
+	mesh.surface_set_material(0, _mat_cache["palm"])
+	return mesh
+
+
+func _create_tropical_tree_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	# Flared trunk + 3 forked main branches
+	_add_tapered_cylinder(st, Vector3.ZERO, Vector3(0.0, 3.6, 0.0), 0.42, 0.24, 7, Color(0.36, 0.26, 0.18))
+	var branch_tips: Array[Vector3] = [
+		Vector3(1.8, 5.8, 0.9),
+		Vector3(-1.7, 6.0, 0.8),
+		Vector3(0.1, 6.2, -1.9),
+		Vector3(0.0, 6.8, 0.0),
+	]
+	for tip: Vector3 in branch_tips:
+		_add_tapered_cylinder(st, Vector3(0.0, 3.3, 0.0), tip, 0.18, 0.09, 5, Color(0.34, 0.24, 0.16))
+
+	# Multi-cluster layered tropical rain-tree canopy
+	var clusters: Array[Array] = [
+		[Vector3(0.0, 7.1, 0.0), 2.5, Color(0.14, 0.42, 0.16)],
+		[Vector3(2.0, 6.1, 1.0), 2.0, Color(0.18, 0.48, 0.18)],
+		[Vector3(-1.9, 6.3, 0.9), 2.1, Color(0.12, 0.39, 0.15)],
+		[Vector3(0.1, 6.4, -2.0), 2.0, Color(0.16, 0.46, 0.17)],
+		[Vector3(1.2, 6.8, -1.1), 1.8, Color(0.22, 0.52, 0.20)],
+		[Vector3(-1.1, 6.7, -1.2), 1.8, Color(0.15, 0.44, 0.16)],
+	]
+	for cl: Array in clusters:
+		_add_foliage_cluster(st, cl[0] as Vector3, float(cl[1]), cl[2] as Color)
+
+	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
+	mesh.surface_set_material(0, _mat_cache["palm"])
+	return mesh
+
+
+func _create_street_lamp_meshes() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Pole + curved swan-neck arm + luminaire hood
+	_add_tapered_cylinder(st, Vector3.ZERO, Vector3(0.0, 7.4, 0.0), 0.11, 0.065, 6, Color(0.62, 0.66, 0.70))
+	_add_tapered_cylinder(st, Vector3(0.0, 7.3, 0.0), Vector3(1.45, 8.15, 0.0), 0.055, 0.042, 6, Color(0.62, 0.66, 0.70))
+	_add_tapered_cylinder(st, Vector3(1.45, 8.15, 0.0), Vector3(2.25, 8.10, 0.0), 0.042, 0.036, 6, Color(0.62, 0.66, 0.70))
+	st.generate_normals()
+	_lamp_pole_mesh = st.commit()
+	_lamp_pole_mesh.surface_set_material(0, _mat_cache["steel"])
+
+	var bulb := BoxMesh.new()
+	bulb.size = Vector3(0.62, 0.14, 0.28)
+	var st_b := SurfaceTool.new()
+	st_b.create_from(bulb, 0)
+	_lamp_bulb_mesh = st_b.commit()
+	_lamp_bulb_mesh.surface_set_material(0, _mat_cache["lamp_glow"])
+
+
+func _add_quad(st: SurfaceTool, v0: Vector3, v1: Vector3, v2: Vector3, v3: Vector3, c0: Color, c1: Color) -> void:
+	st.set_color(c0); st.add_vertex(v0)
+	st.set_color(c0); st.add_vertex(v1)
+	st.set_color(c1); st.add_vertex(v2)
+	st.set_color(c0); st.add_vertex(v0)
+	st.set_color(c1); st.add_vertex(v2)
+	st.set_color(c1); st.add_vertex(v3)
+
+
+func _add_octahedron(st: SurfaceTool, c: Vector3, r: float, col: Color) -> void:
+	var pts: Array[Vector3] = [
+		c + Vector3(0, r, 0), c + Vector3(0, -r, 0),
+		c + Vector3(r, 0, 0), c + Vector3(-r, 0, 0),
+		c + Vector3(0, 0, r), c + Vector3(0, 0, -r),
+	]
+	var faces: Array[Array] = [
+		[0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2],
+		[1, 4, 2], [1, 3, 4], [1, 5, 3], [1, 2, 5],
+	]
+	for f: Array in faces:
+		st.set_color(col); st.add_vertex(pts[f[0]])
+		st.set_color(col); st.add_vertex(pts[f[1]])
+		st.set_color(col); st.add_vertex(pts[f[2]])
+
+
+func _add_foliage_cluster(st: SurfaceTool, c: Vector3, r: float, col: Color) -> void:
+	# Flattened diamond-dome tropical canopy cluster
+	var rx: float = r
+	var ry: float = r * 0.56
+	var top := c + Vector3(0.0, ry, 0.0)
+	var bot := c + Vector3(0.0, -ry * 0.72, 0.0)
+	var sides: int = 8
+	var ring: Array[Vector3] = []
+	for i: int in range(sides):
+		var a: float = TAU * float(i) / float(sides)
+		var jitter: float = 0.88 + 0.22 * float((i * 3) % 3) / 2.0
+		ring.append(c + Vector3(cos(a) * rx * jitter, 0.0, sin(a) * rx * jitter))
+	var col_top := col.lightened(0.14)
+	var col_bot := col.darkened(0.18)
+	for i: int in range(sides):
+		var p0: Vector3 = ring[i]
+		var p1: Vector3 = ring[(i + 1) % sides]
+		st.set_color(col_top); st.add_vertex(top)
+		st.set_color(col); st.add_vertex(p0)
+		st.set_color(col); st.add_vertex(p1)
+		st.set_color(col_bot); st.add_vertex(bot)
+		st.set_color(col); st.add_vertex(p1)
+		st.set_color(col); st.add_vertex(p0)
+
+
+func _add_tapered_cylinder(st: SurfaceTool, p0: Vector3, p1: Vector3, r0: float, r1: float, sides: int, col: Color) -> void:
+	var axis: Vector3 = (p1 - p0)
+	var length: float = axis.length()
+	if length < 0.001:
+		return
+	var up: Vector3 = axis / length
+	var ref: Vector3 = Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
+	var u: Vector3 = up.cross(ref).normalized()
+	var v: Vector3 = up.cross(u).normalized()
+	for i: int in range(sides):
+		var a0: float = TAU * float(i) / float(sides)
+		var a1: float = TAU * float(i + 1) / float(sides)
+		var d0: Vector3 = u * cos(a0) + v * sin(a0)
+		var d1: Vector3 = u * cos(a1) + v * sin(a1)
+		_add_quad(st, p0 + d0 * r0, p0 + d1 * r0, p1 + d1 * r1, p1 + d0 * r1, col, col.lightened(0.06))
+
+
+# =============================================================================
+# 4. TERRAIN, BEACHES, INDIAN OCEAN & BACKUP GROUND COLLISION
+# =============================================================================
+
+func _build_terrain_and_ocean() -> void:
+	var env_root := Node3D.new()
+	env_root.name = "TerrainAndOcean"
+	add_child(env_root)
+
+	# Inland tropical grass ground plane (starts cleanly east of Galle Face seawall X >= -78 so coastal beach is exposed!)
+	var grass_mi := MeshInstance3D.new()
+	grass_mi.name = "TropicalGrassTerrain"
+	var grass_plane := PlaneMesh.new()
+	grass_plane.size = Vector2(2200.0, 4800.0)
+	grass_mi.mesh = grass_plane
+	grass_mi.material_override = _mat_cache["grass"]
+	grass_mi.position = Vector3(1022.0, -0.18, -1900.0)
+	env_root.add_child(grass_mi)
+
+	# Galle Face Green lush oceanfront promenade grass strip (-X west of A3 from Z=+120 to Z=-420)
+	var gf_grass := MeshInstance3D.new()
+	gf_grass.name = "GalleFacePromenadeLawn"
+	var gf_plane := PlaneMesh.new()
+	gf_plane.size = Vector2(72.0, 560.0)
+	gf_grass.mesh = gf_plane
+	var gf_mat: StandardMaterial3D = (_mat_cache["grass"] as StandardMaterial3D).duplicate()
+	gf_mat.uv1_scale = Vector3(6.0, 36.0, 1.0)
+	gf_grass.material_override = gf_mat
+	gf_grass.position = Vector3(-43.0, -0.06, -150.0)
+	env_root.add_child(gf_grass)
+
+	# Coastal golden sandy beach strip clearly visible between Galle Face seawall (X=-78) and Indian Ocean (X=-155)
+	var beach_mi := MeshInstance3D.new()
+	beach_mi.name = "CoastalSandyBeach"
+	var beach_plane := PlaneMesh.new()
+	beach_plane.size = Vector2(96.0, 4800.0)
+	beach_mi.mesh = beach_plane
+	beach_mi.material_override = _mat_cache["sand"]
+	beach_mi.position = Vector3(-118.0, -0.30, -1900.0)
+	env_root.add_child(beach_mi)
+
+	# Vast Indian Ocean extending to the western horizon (shoreline at X = -155)
+	var ocean_mi := MeshInstance3D.new()
+	ocean_mi.name = "IndianOcean"
+	var ocean_plane := PlaneMesh.new()
+	ocean_plane.size = Vector2(1800.0, 5600.0)
+	ocean_mi.mesh = ocean_plane
+	ocean_mi.material_override = _mat_cache["ocean"]
+	ocean_mi.position = Vector3(-1055.0, -0.48, -1900.0)
+	env_root.add_child(ocean_mi)
+
+	# Solid backup ground collision slightly below road level so vehicles never fall through off-road
+	var ground_body := StaticBody3D.new()
+	ground_body.name = "BackupGroundCollision"
+	var ground_col := CollisionShape3D.new()
+	var ground_box := BoxShape3D.new()
+	ground_box.size = Vector3(3600.0, 1.0, 5600.0)
+	ground_col.shape = ground_box
+	ground_body.position = Vector3(0.0, -0.72, -1900.0)
+	ground_body.add_child(ground_col)
+	env_root.add_child(ground_body)
+
+
+# =============================================================================
+# 5. A3 HIGHWAY RIBBON MESH + SOLID COLLISION
+# =============================================================================
+
+func _build_road_ribbon_and_collision() -> void:
+	var length: float = road_curve.get_baked_length()
+	var half_w: float = ColomboNegomboData.ROAD_WIDTH * 0.5
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var offsets: Array[float] = []
+	var d: float = 0.0
+	while d < length:
+		offsets.append(d)
+		d += ROAD_SAMPLE_STEP
+	offsets.append(length)
+
+	for i: int in range(offsets.size() - 1):
+		var d0: float = offsets[i]
+		var d1: float = offsets[i + 1]
+		var xf0: Transform3D = road_curve.sample_baked_with_rotation(d0, true)
+		var xf1: Transform3D = road_curve.sample_baked_with_rotation(d1, true)
+		var r0: Vector3 = xf0.basis.x.normalized()
+		var r1: Vector3 = xf1.basis.x.normalized()
+
+		var p0l: Vector3 = xf0.origin - r0 * half_w
+		var p0r: Vector3 = xf0.origin + r0 * half_w
+		var p1l: Vector3 = xf1.origin - r1 * half_w
+		var p1r: Vector3 = xf1.origin + r1 * half_w
+
+		var v0: float = d0 / 8.0
+		var v1: float = d1 / 8.0
+
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(0.0, v0)); st.add_vertex(p0l)
+		st.set_uv(Vector2(1.0, v1)); st.add_vertex(p1r)
+		st.set_uv(Vector2(1.0, v0)); st.add_vertex(p0r)
+
+		st.set_uv(Vector2(0.0, v0)); st.add_vertex(p0l)
+		st.set_uv(Vector2(0.0, v1)); st.add_vertex(p1l)
+		st.set_uv(Vector2(1.0, v1)); st.add_vertex(p1r)
+
+	st.generate_normals()
+	st.generate_tangents()
+	var road_mesh: ArrayMesh = st.commit()
+	road_mesh.surface_set_material(0, _mat_cache["asphalt"])
+
+	var road_body := StaticBody3D.new()
+	road_body.name = "A3HighwayRoad"
+	var road_mi := MeshInstance3D.new()
+	road_mi.name = "RoadMesh"
+	road_mi.mesh = road_mesh
+	road_body.add_child(road_mi)
+
+	var road_col := CollisionShape3D.new()
+	road_col.name = "RoadCollision"
+	road_col.shape = road_mesh.create_trimesh_shape()
+	road_body.add_child(road_col)
+	add_child(road_body)
+
+
+func _build_road_markings() -> void:
+	var length: float = road_curve.get_baked_length()
+	var half_w: float = ColomboNegomboData.ROAD_WIDTH * 0.5
+	var y_off: float = 0.025
+
+	# White dashed centerlines & zebra crossings
+	var st_w := SurfaceTool.new()
+	st_w.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	# Yellow solid road-edge lines along both shoulders
+	var st_y := SurfaceTool.new()
+	st_y.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var step: float = 4.0
+	var d: float = 0.0
+	while d < length - step:
+		var d1: float = minf(d + step, length)
+		var xf0: Transform3D = road_curve.sample_baked_with_rotation(d, true)
+		var xf1: Transform3D = road_curve.sample_baked_with_rotation(d1, true)
+		var r0: Vector3 = xf0.basis.x.normalized()
+		var r1: Vector3 = xf1.basis.x.normalized()
+
+		# Yellow left & right shoulder lines
+		for side: float in [-1.0, 1.0]:
+			var edge_c: float = side * (half_w - 0.36)
+			_emit_strip_quad(st_y, xf0.origin, r0, xf1.origin, r1, edge_c - 0.10, edge_c + 0.10, y_off)
+
+		# Centerline: double solid near bridge/junctions, dashed white elsewhere
+		var is_bridge_or_town: bool = (xf0.origin.z < -1300.0 and xf0.origin.z > -1620.0) or (xf0.origin.z < -400.0 and xf0.origin.z > -520.0)
+		if is_bridge_or_town:
+			_emit_strip_quad(st_w, xf0.origin, r0, xf1.origin, r1, -0.22, -0.07, y_off)
+			_emit_strip_quad(st_w, xf0.origin, r0, xf1.origin, r1, 0.07, 0.22, y_off)
+		else:
+			if int(d / 8.0) % 2 == 0:
+				_emit_strip_quad(st_w, xf0.origin, r0, xf1.origin, r1, -0.11, 0.11, y_off)
+
+		d += step
+
+	# Zebra pedestrian crossings at major urban junctions
+	var zebra_zs: Array[float] = [-110.0, -430.0, -880.0, -1980.0, -2515.0, -3080.0, -3660.0]
+	for zz: float in zebra_zs:
+		var approx_off: float = _find_offset_near_z(zz)
+		var xf0: Transform3D = road_curve.sample_baked_with_rotation(approx_off, true)
+		var xf1: Transform3D = road_curve.sample_baked_with_rotation(minf(approx_off + 3.2, length), true)
+		var r0: Vector3 = xf0.basis.x.normalized()
+		var r1: Vector3 = xf1.basis.x.normalized()
+		for stripe_i: int in range(-5, 6):
+			var sc: float = float(stripe_i) * 1.1
+			_emit_strip_quad(st_w, xf0.origin, r0, xf1.origin, r1, sc - 0.28, sc + 0.28, y_off + 0.008)
+
+	st_w.generate_normals()
+	var w_mi := MeshInstance3D.new()
+	w_mi.name = "WhiteRoadMarkings"
+	w_mi.mesh = st_w.commit()
+	w_mi.material_override = _mat_cache["mark_white"]
+	add_child(w_mi)
+
+	st_y.generate_normals()
+	var y_mi := MeshInstance3D.new()
+	y_mi.name = "YellowEdgeMarkings"
+	y_mi.mesh = st_y.commit()
+	y_mi.material_override = _mat_cache["mark_yellow"]
+	add_child(y_mi)
+
+
+func _emit_strip_quad(st: SurfaceTool, o0: Vector3, r0: Vector3, o1: Vector3, r1: Vector3, x_a: float, x_b: float, y_off: float) -> void:
+	var up := Vector3(0.0, y_off, 0.0)
+	var a0: Vector3 = o0 + r0 * x_a + up
+	var b0: Vector3 = o0 + r0 * x_b + up
+	var a1: Vector3 = o1 + r1 * x_a + up
+	var b1: Vector3 = o1 + r1 * x_b + up
+	st.set_normal(Vector3.UP)
+	st.add_vertex(a0); st.add_vertex(b1); st.add_vertex(b0)
+	st.add_vertex(a0); st.add_vertex(a1); st.add_vertex(b1)
+
+
+func _build_sidewalks_and_curbs() -> void:
+	var length: float = road_curve.get_baked_length()
+	var half_w: float = ColomboNegomboData.ROAD_WIDTH * 0.5
+	var sw_w: float = ColomboNegomboData.SIDEWALK_WIDTH
+	var curb_h: float = 0.16
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var step: float = 8.0
+	var d: float = 0.0
+	while d < length - step:
+		var d1: float = minf(d + step, length)
+		var xf0: Transform3D = road_curve.sample_baked_with_rotation(d, true)
+		var xf1: Transform3D = road_curve.sample_baked_with_rotation(d1, true)
+		var r0: Vector3 = xf0.basis.x.normalized()
+		var r1: Vector3 = xf1.basis.x.normalized()
+		var v0: float = d / 4.0
+		var v1: float = d1 / 4.0
+
+		for side: float in [-1.0, 1.0]:
+			var inner: float = side * half_w
+			var outer: float = side * (half_w + sw_w)
+			var x_lo: float = minf(inner, outer)
+			var x_hi: float = maxf(inner, outer)
+			var a0: Vector3 = xf0.origin + r0 * x_lo + Vector3(0.0, curb_h, 0.0)
+			var b0: Vector3 = xf0.origin + r0 * x_hi + Vector3(0.0, curb_h, 0.0)
+			var a1: Vector3 = xf1.origin + r1 * x_lo + Vector3(0.0, curb_h, 0.0)
+			var b1: Vector3 = xf1.origin + r1 * x_hi + Vector3(0.0, curb_h, 0.0)
+
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(0.0, v0)); st.add_vertex(a0)
+			st.set_uv(Vector2(1.0, v1)); st.add_vertex(b1)
+			st.set_uv(Vector2(1.0, v0)); st.add_vertex(b0)
+			st.set_uv(Vector2(0.0, v0)); st.add_vertex(a0)
+			st.set_uv(Vector2(0.0, v1)); st.add_vertex(a1)
+			st.set_uv(Vector2(1.0, v1)); st.add_vertex(b1)
+
+			# Curb riser face
+			var cb0: Vector3 = xf0.origin + r0 * inner
+			var cb1: Vector3 = xf1.origin + r1 * inner
+			var ct0: Vector3 = cb0 + Vector3(0.0, curb_h, 0.0)
+			var ct1: Vector3 = cb1 + Vector3(0.0, curb_h, 0.0)
+			if side > 0.0:
+				st.set_uv(Vector2(0.0, v0)); st.add_vertex(cb0)
+				st.set_uv(Vector2(0.0, v1)); st.add_vertex(cb1)
+				st.set_uv(Vector2(0.2, v1)); st.add_vertex(ct1)
+				st.set_uv(Vector2(0.0, v0)); st.add_vertex(cb0)
+				st.set_uv(Vector2(0.2, v1)); st.add_vertex(ct1)
+				st.set_uv(Vector2(0.2, v0)); st.add_vertex(ct0)
+			else:
+				st.set_uv(Vector2(0.0, v0)); st.add_vertex(cb0)
+				st.set_uv(Vector2(0.2, v0)); st.add_vertex(ct0)
+				st.set_uv(Vector2(0.2, v1)); st.add_vertex(ct1)
+				st.set_uv(Vector2(0.0, v0)); st.add_vertex(cb0)
+				st.set_uv(Vector2(0.2, v1)); st.add_vertex(ct1)
+				st.set_uv(Vector2(0.0, v1)); st.add_vertex(cb1)
+
+		d += step
+
+	st.generate_normals()
+	var sw_mi := MeshInstance3D.new()
+	sw_mi.name = "ConcreteSidewalks"
+	sw_mi.mesh = st.commit()
+	sw_mi.material_override = _mat_cache["sidewalk"]
+	add_child(sw_mi)
+
+
+func _build_laterite_shoulders() -> void:
+	## Authentic Sri Lankan red-laterite (kabook) soil shoulders flanking both sidewalks
+	var length: float = road_curve.get_baked_length()
+	var start_off: float = ColomboNegomboData.ROAD_WIDTH * 0.5 + ColomboNegomboData.SIDEWALK_WIDTH
+	var sh_w: float = 3.6
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var step: float = 8.0
+	var d: float = 0.0
+	while d < length - step:
+		var d1: float = minf(d + step, length)
+		var xf0: Transform3D = road_curve.sample_baked_with_rotation(d, true)
+		var xf1: Transform3D = road_curve.sample_baked_with_rotation(d1, true)
+		if xf0.origin.y < 1.2:
+			var r0: Vector3 = xf0.basis.x.normalized()
+			var r1: Vector3 = xf1.basis.x.normalized()
+			var v0: float = d / 6.0
+			var v1: float = d1 / 6.0
+			for side: float in [-1.0, 1.0]:
+				var inner: float = side * start_off
+				var outer: float = side * (start_off + sh_w)
+				var x_lo: float = minf(inner, outer)
+				var x_hi: float = maxf(inner, outer)
+				var a0: Vector3 = xf0.origin + r0 * x_lo + Vector3(0.0, 0.02, 0.0)
+				var b0: Vector3 = xf0.origin + r0 * x_hi + Vector3(0.0, -0.05, 0.0)
+				var a1: Vector3 = xf1.origin + r1 * x_lo + Vector3(0.0, 0.02, 0.0)
+				var b1: Vector3 = xf1.origin + r1 * x_hi + Vector3(0.0, -0.05, 0.0)
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(0.0, v0)); st.add_vertex(a0)
+				st.set_uv(Vector2(1.0, v1)); st.add_vertex(b1)
+				st.set_uv(Vector2(1.0, v0)); st.add_vertex(b0)
+				st.set_uv(Vector2(0.0, v0)); st.add_vertex(a0)
+				st.set_uv(Vector2(0.0, v1)); st.add_vertex(a1)
+				st.set_uv(Vector2(1.0, v1)); st.add_vertex(b1)
+		d += step
+
+	st.generate_normals()
+	var sh_mi := MeshInstance3D.new()
+	sh_mi.name = "LateriteRoadsideShoulders"
+	sh_mi.mesh = st.commit()
+	sh_mi.material_override = _mat_cache["laterite"]
+	add_child(sh_mi)
+
+
+# =============================================================================
+# 6. OVERHEAD A3 HIGHWAY GANTRIES, BUS STOPS & STREET LAMPS
+# =============================================================================
+
+func _build_gantries() -> void:
+	var root := Node3D.new()
+	root.name = "HighwayGantries"
+	add_child(root)
+
+	var gantry_zs: Array[float] = [-165.0, -720.0, -1780.0, -2880.0, -3480.0]
+	for zz: float in gantry_zs:
+		var off: float = _find_offset_near_z(zz)
+		var xf: Transform3D = road_curve.sample_baked_with_rotation(off, true)
+		var g := Node3D.new()
+		g.global_transform = xf
+		root.add_child(g)
+
+		var span_half: float = ColomboNegomboData.ROAD_WIDTH * 0.5 + 1.8
+		# Twin steel portal columns
+		for side: float in [-1.0, 1.0]:
+			_add_box_mesh(g, Vector3(side * span_half, 3.8, 0.0), Vector3(0.42, 7.6, 0.42), _mat_cache["steel"])
+			_add_box_mesh(g, Vector3(side * span_half, 0.45, 0.0), Vector3(0.95, 0.9, 0.95), _mat_cache["bridge"])
+		# Horizontal overhead truss beam
+		_add_box_mesh(g, Vector3(0.0, 7.2, 0.0), Vector3(span_half * 2.0 + 0.6, 0.45, 0.45), _mat_cache["steel"])
+		_add_box_mesh(g, Vector3(0.0, 7.85, 0.0), Vector3(span_half * 2.0 + 0.6, 0.25, 0.35), _mat_cache["steel"])
+
+		# Trilingual A3 Road Sign Board facing oncoming northbound traffic (+Z)
+		var sign_mi := MeshInstance3D.new()
+		var sign_quad := QuadMesh.new()
+		sign_quad.size = Vector2(9.6, 2.5)
+		sign_mi.mesh = sign_quad
+		sign_mi.material_override = _mat_cache["sign_a3"]
+		sign_mi.position = Vector3(0.0, 7.45, 0.28)
+		g.add_child(sign_mi)
+
+		# Backplate
+		_add_box_mesh(g, Vector3(0.0, 7.45, 0.14), Vector3(9.8, 2.65, 0.14), _mat_cache["dark_steel"])
+
+
+func _build_bus_stop_shelters() -> void:
+	var root := Node3D.new()
+	root.name = "BusStopShelters"
+	add_child(root)
+
+	for stop: Dictionary in ColomboNegomboData.get_bus_stops():
+		var shelter := Node3D.new()
+		shelter.name = str(stop["id"])
+		var pos: Vector3 = stop["shelter_pos"] as Vector3
+		var fwd: Vector3 = stop["forward"] as Vector3
+		var basis := Basis.looking_at(fwd, Vector3.UP)
+		shelter.global_transform = Transform3D(basis, pos)
+		root.add_child(shelter)
+
+		# Concrete plinth
+		_add_box_mesh(shelter, Vector3(-1.2, 0.12, 0.0), Vector3(2.4, 0.24, 6.2), _mat_cache["sidewalk"])
+		# 4 steel pillars
+		for px: float in [-2.1, -0.3]:
+			for pz: float in [-2.5, 2.5]:
+				_add_box_mesh(shelter, Vector3(px, 1.55, pz), Vector3(0.11, 2.9, 0.11), _mat_cache["steel"])
+		# Angled curved-look corrugated shelter canopy
+		var roof := _add_box_mesh(shelter, Vector3(-1.1, 3.05, 0.0), Vector3(2.8, 0.14, 6.6), _mat_cache["e03_blue"])
+		roof.rotation_degrees.z = -8.0
+		# Back windbreak panel + passenger bench
+		_add_box_mesh(shelter, Vector3(-2.15, 1.45, 0.0), Vector3(0.08, 1.9, 5.1), _mat_cache["white_trim"])
+		_add_box_mesh(shelter, Vector3(-1.65, 0.62, 0.0), Vector3(0.55, 0.10, 4.2), _mat_cache["wood"])
+		# Yellow/blue Sri Lankan bus stop signpost
+		_add_box_mesh(shelter, Vector3(-0.2, 1.8, 3.2), Vector3(0.08, 3.6, 0.08), _mat_cache["steel"])
+		var sign_mi := MeshInstance3D.new()
+		var sq := QuadMesh.new()
+		sq.size = Vector2(0.85, 1.15)
+		sign_mi.mesh = sq
+		sign_mi.material_override = _mat_cache["bus_sign"]
+		sign_mi.position = Vector3(-0.2, 3.2, 3.26)
+		shelter.add_child(sign_mi)
+
+
+func _build_street_lamps() -> void:
+	var length: float = road_curve.get_baked_length()
+	var half_w: float = ColomboNegomboData.ROAD_WIDTH * 0.5 + 1.0
+
+	var transforms_pole: Array[Transform3D] = []
+	var transforms_bulb: Array[Transform3D] = []
+
+	var d: float = 16.0
+	var idx: int = 0
+	while d < length - 20.0:
+		var xf: Transform3D = road_curve.sample_baked_with_rotation(d, true)
+		var r: Vector3 = xf.basis.x.normalized()
+		var f: Vector3 = (-xf.basis.z).normalized()
+		var side: float = -1.0 if idx % 2 == 0 else 1.0
+		var base_pos: Vector3 = xf.origin + r * (side * half_w)
+		# Point arm inward toward the road centerline
+		var arm_dir: Vector3 = -r * side
+		var b := Basis(arm_dir, Vector3.UP, arm_dir.cross(Vector3.UP).normalized())
+		if b.determinant() < 0.0:
+			b = Basis(arm_dir, Vector3.UP, -f)
+		var lamp_xf := Transform3D(b, base_pos)
+		transforms_pole.append(lamp_xf)
+		transforms_bulb.append(lamp_xf * Transform3D(Basis.IDENTITY, Vector3(2.1, 8.02, 0.0)))
+
+		# Register lightweight node in group "street_lights" for day/night toggles
+		if idx % 4 == 0:
+			var marker := Node3D.new()
+			marker.name = "StreetLamp_%d" % idx
+			marker.global_transform = lamp_xf
+			marker.add_to_group("street_lights")
+			add_child(marker)
+
+		d += 46.0
+		idx += 1
+
+	_spawn_multimesh("StreetLampPoles", _lamp_pole_mesh, transforms_pole)
+	_spawn_multimesh("StreetLampBulbs", _lamp_bulb_mesh, transforms_bulb)
+
+
+# =============================================================================
+# 7. ALL 8 ICONIC SRI LANKAN LANDMARKS & BUILDINGS
+# =============================================================================
+
+func _build_landmarks() -> void:
+	var root := Node3D.new()
+	root.name = "Landmarks"
+	add_child(root)
+
+	_build_galle_face_green(root)
+	_build_colombo_fort(root)
+	_build_pettah_hub_and_red_mosque(root)
+	_build_kelaniya_river_bridge(root)
+	_build_wattala_town(root)
+	_build_ja_ela_railway_crossing(root)
+	_build_katunayake_e03_toll_and_bia(root)
+	_build_negombo_beach_and_stand(root)
+
+
+func _build_galle_face_green(root: Node3D) -> void:
+	var gf := Node3D.new()
+	gf.name = "GalleFaceGreen"
+	root.add_child(gf)
+
+	# Stone oceanfront seawall & balustrade pillars along west promenade edge (X = -78)
+	_add_box_mesh(gf, Vector3(-78.0, 0.45, -140.0), Vector3(1.4, 1.3, 520.0), _mat_cache["seawall"])
+	for z: int in range(80, -390, -16):
+		_add_box_mesh(gf, Vector3(-78.0, 1.35, float(z)), Vector3(0.55, 0.65, 0.55), _mat_cache["cream_stone"])
+
+	# Colorful Galle Face coastal street-food vendor stalls with striped awnings
+	var stall_mats: Array = [_mat_cache["awning_red"], _mat_cache["awning_gold"], _mat_cache["awning_blue"]]
+	for i: int in range(9):
+		var sz: float = 15.0 - float(i) * 38.0
+		var st_n := Node3D.new()
+		st_n.position = Vector3(-16.5, 0.0, sz)
+		gf.add_child(st_n)
+		_add_box_mesh(st_n, Vector3(0.0, 0.55, 0.0), Vector3(2.8, 1.1, 4.2), _mat_cache["cream_stone"])
+		for px: float in [-1.2, 1.2]:
+			for pz: float in [-1.9, 1.9]:
+				_add_box_mesh(st_n, Vector3(px, 1.5, pz), Vector3(0.10, 2.8, 0.10), _mat_cache["wood"])
+		var awning := _add_box_mesh(st_n, Vector3(0.0, 2.95, 0.0), Vector3(3.4, 0.14, 4.8), stall_mats[i % 3])
+		awning.rotation_degrees.z = 10.0
+
+	# Dense Galle Face Heritage Colonial Hotels, Sri Lankan Shops & Urban Skyline on east (+X) side
+	_add_colonial_building(gf, Vector3(23.0, 0.0, 26.0), Vector3(16.0, 11.5, 28.0), 0.0)
+	_add_colonial_building(gf, Vector3(24.0, 0.0, -18.0), Vector3(18.0, 13.0, 38.0), 0.0)
+	_add_shop_building(gf, Vector3(21.0, 0.0, -56.0), Vector3(13.0, 9.0, 22.0), 1, 0.0)
+	_add_shop_building(gf, Vector3(21.0, 0.0, -82.0), Vector3(13.0, 10.0, 22.0), 2, 0.0)
+	_add_colonial_building(gf, Vector3(25.0, 0.0, -122.0), Vector3(18.0, 15.0, 36.0), 0.0)
+	_add_shop_building(gf, Vector3(21.0, 0.0, -162.0), Vector3(13.0, 9.5, 24.0), 3, 0.0)
+	_add_colonial_building(gf, Vector3(24.0, 0.0, -204.0), Vector3(16.0, 12.0, 32.0), 0.0)
+	_add_shop_building(gf, Vector3(21.5, 0.0, -242.0), Vector3(13.0, 9.0, 22.0), 1, 0.0)
+	_add_shop_building(gf, Vector3(21.5, 0.0, -270.0), Vector3(13.0, 10.5, 24.0), 2, 0.0)
+	_add_colonial_building(gf, Vector3(24.0, 0.0, -310.0), Vector3(16.0, 12.5, 30.0), 0.0)
+	_add_shop_building(gf, Vector3(21.5, 0.0, -348.0), Vector3(14.0, 10.5, 24.0), 3, 0.0)
+	_add_shop_building(gf, Vector3(21.5, 0.0, -378.0), Vector3(14.0, 9.5, 24.0), 1, 0.0)
+
+	# Second-row Colombo urban skyline buildings behind Galle Face frontage (gives authentic city depth)
+	for bi: int in range(9):
+		var bz: float = 10.0 - float(bi) * 46.0
+		var bh: float = 15.0 + float((bi * 7) % 12)
+		if bi % 2 == 0:
+			_add_colonial_building(gf, Vector3(52.0, 0.0, bz), Vector3(18.0, bh, 32.0), 0.0)
+		else:
+			_add_shop_building(gf, Vector3(50.0, 0.0, bz), Vector3(16.0, bh, 28.0), (bi % 3) + 1, 0.0)
+
+
+func _build_colombo_fort(root: Node3D) -> void:
+	var fort := Node3D.new()
+	fort.name = "ColomboFort"
+	root.add_child(fort)
+
+	# Iconic Colombo Fort Clock Tower (multi-tiered masonry shaft, arched belfry, 4 clock faces, turret)
+	var ct := Node3D.new()
+	ct.name = "ColomboFortClockTower"
+	ct.position = Vector3(18.5, 0.0, -445.0)
+	fort.add_child(ct)
+
+	# Stepped plinth & main masonry shaft
+	_add_box_mesh(ct, Vector3(0.0, 1.5, 0.0), Vector3(6.8, 3.0, 6.8), _mat_cache["seawall"])
+	_add_box_mesh(ct, Vector3(0.0, 8.5, 0.0), Vector3(5.2, 11.5, 5.2), _mat_cache["colonial"])
+	# Cornice ledges
+	_add_box_mesh(ct, Vector3(0.0, 14.4, 0.0), Vector3(6.0, 0.6, 6.0), _mat_cache["cream_stone"])
+	# Clock chamber
+	_add_box_mesh(ct, Vector3(0.0, 17.5, 0.0), Vector3(4.8, 5.6, 4.8), _mat_cache["cream_stone"])
+	# 4 high-contrast illuminated clock faces with bronze bezels, Roman numerals & 10:10 hands
+	var face_dirs: Array[Array] = [
+		[Vector3(0.0, 17.8, 2.44), Vector3(0.0, 17.8, 2.53), 0.0],
+		[Vector3(0.0, 17.8, -2.44), Vector3(0.0, 17.8, -2.53), 180.0],
+		[Vector3(2.44, 17.8, 0.0), Vector3(2.53, 17.8, 0.0), 90.0],
+		[Vector3(-2.44, 17.8, 0.0), Vector3(-2.53, 17.8, 0.0), -90.0],
+	]
+	for fd: Array in face_dirs:
+		var yaw_deg: float = float(fd[2])
+		# Dark bronze circular bezel frame
+		var bezel := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 1.54
+		cyl.bottom_radius = 1.54
+		cyl.height = 0.14
+		bezel.mesh = cyl
+		bezel.material_override = _mat_cache["bronze"]
+		bezel.position = fd[0] as Vector3
+		bezel.rotation_degrees = Vector3(90.0, yaw_deg, 0.0)
+		ct.add_child(bezel)
+		# Crisp upright textured clock dial quad with Roman numerals & hands
+		var dial := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(2.88, 2.88)
+		dial.mesh = qm
+		dial.material_override = _mat_cache["clock_face"]
+		dial.position = fd[1] as Vector3
+		dial.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+		ct.add_child(dial)
+	# Crowned belfry & terracotta spire roof
+	_add_box_mesh(ct, Vector3(0.0, 20.6, 0.0), Vector3(5.4, 0.55, 5.4), _mat_cache["cream_stone"])
+	var spire := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.12
+	cone.bottom_radius = 2.6
+	cone.height = 4.6
+	cone.radial_segments = 8
+	spire.mesh = cone
+	spire.material_override = _mat_cache["terracotta"]
+	spire.position = Vector3(0.0, 23.1, 0.0)
+	ct.add_child(spire)
+
+	# Dense Colombo Fort heritage colonial arcade & commercial streetscape on both sides
+	_add_colonial_building(fort, Vector3(-25.0, 0.0, -372.0), Vector3(16.0, 12.0, 28.0), PI)
+	_add_colonial_building(fort, Vector3(-22.0, 0.0, -432.0), Vector3(16.0, 13.0, 32.0), PI)
+	_add_shop_building(fort, Vector3(-20.0, 0.0, -468.0), Vector3(13.0, 9.5, 24.0), 1, PI)
+	_add_colonial_building(fort, Vector3(-22.0, 0.0, -502.0), Vector3(16.0, 12.0, 30.0), PI)
+	_add_shop_building(fort, Vector3(-20.0, 0.0, -540.0), Vector3(13.0, 10.5, 26.0), 2, PI)
+	_add_colonial_building(fort, Vector3(-21.0, 0.0, -582.0), Vector3(15.0, 11.5, 30.0), PI)
+
+	_add_colonial_building(fort, Vector3(23.0, 0.0, -408.0), Vector3(16.0, 12.5, 28.0), 0.0)
+	_add_colonial_building(fort, Vector3(23.0, 0.0, -488.0), Vector3(16.0, 13.5, 34.0), 0.0)
+	_add_shop_building(fort, Vector3(21.0, 0.0, -530.0), Vector3(14.0, 10.0, 24.0), 3, 0.0)
+	_add_shop_building(fort, Vector3(21.0, 0.0, -562.0), Vector3(14.0, 11.0, 24.0), 1, 0.0)
+	_add_colonial_building(fort, Vector3(23.0, 0.0, -604.0), Vector3(16.0, 13.0, 32.0), 0.0)
+	_add_shop_building(fort, Vector3(21.0, 0.0, -644.0), Vector3(14.0, 9.5, 24.0), 2, 0.0)
+
+	# Second-row Fort heritage & commercial blocks behind Clock Tower so east skyline feels genuinely urban
+	for fi: int in range(6):
+		var fz: float = -395.0 - float(fi) * 46.0
+		_add_colonial_building(fort, Vector3(50.0, 0.0, fz), Vector3(18.0, 14.0 + float(fi % 3) * 3.0, 32.0), 0.0)
+		_add_shop_building(fort, Vector3(-48.0, 0.0, fz), Vector3(15.0, 12.0 + float((fi + 1) % 3) * 2.5, 28.0), (fi % 3) + 1, PI)
+
+
+func _build_pettah_hub_and_red_mosque(root: Node3D) -> void:
+	var pettah := Node3D.new()
+	pettah.name = "PettahCentralHub"
+	root.add_child(pettah)
+
+	var off: float = _find_offset_near_z(-900.0)
+	var xf: Transform3D = road_curve.sample_baked_with_rotation(off, true)
+	var r: Vector3 = xf.basis.x.normalized()
+
+	# Multi-bay Pettah Central Bus Stand cantilevered terminal on west (-X)
+	var term := Node3D.new()
+	term.global_transform = Transform3D(xf.basis, xf.origin - r * 22.0)
+	pettah.add_child(term)
+	_add_box_mesh(term, Vector3(0.0, 0.2, 0.0), Vector3(16.0, 0.4, 48.0), _mat_cache["sidewalk"])
+	for bz: float in [-18.0, -6.0, 6.0, 18.0]:
+		_add_box_mesh(term, Vector3(-3.5, 2.8, bz), Vector3(0.55, 5.2, 0.55), _mat_cache["bridge"])
+		_add_box_mesh(term, Vector3(3.5, 2.8, bz), Vector3(0.55, 5.2, 0.55), _mat_cache["bridge"])
+	var canopy := _add_box_mesh(term, Vector3(0.0, 5.6, 0.0), Vector3(17.5, 0.45, 50.0), _mat_cache["e03_blue"])
+	canopy.rotation_degrees.z = -5.0
+
+	# Stylized Jami Ul-Alfar (Red Mosque) with red-and-white striped tiers & domes on east (+X)
+	var mosque := Node3D.new()
+	mosque.name = "JamiUlAlfarRedMosque"
+	mosque.position = xf.origin + r * 36.0
+	pettah.add_child(mosque)
+	for tier: int in range(6):
+		var col_mat: Material = _mat_cache["red_mosque"] if tier % 2 == 0 else _mat_cache["white_trim"]
+		_add_box_mesh(mosque, Vector3(0.0, 1.3 + float(tier) * 2.4, 0.0), Vector3(22.0, 2.4, 28.0), col_mat)
+	# Twin minarets + central onion domes
+	for mz: float in [-11.5, 11.5]:
+		_add_box_mesh(mosque, Vector3(-9.5, 11.5, mz), Vector3(3.2, 23.0, 3.2), _mat_cache["red_mosque"])
+		var dome := MeshInstance3D.new()
+		var sph := SphereMesh.new()
+		sph.radius = 2.1
+		sph.height = 4.2
+		dome.mesh = sph
+		dome.material_override = _mat_cache["white_trim"]
+		dome.position = Vector3(-9.5, 23.5, mz)
+		mosque.add_child(dome)
+	var main_dome := MeshInstance3D.new()
+	var msph := SphereMesh.new()
+	msph.radius = 4.5
+	msph.height = 8.4
+	main_dome.mesh = msph
+	main_dome.material_override = _mat_cache["red_mosque"]
+	main_dome.position = Vector3(0.0, 18.2, 0.0)
+	mosque.add_child(main_dome)
+
+	# Dense Pettah market shophouse rows along both sides of the corridor
+	for i: int in range(12):
+		var so: float = _find_offset_near_z(-690.0 - float(i) * 32.0)
+		var sxf: Transform3D = road_curve.sample_baked_with_rotation(so, true)
+		var sr: Vector3 = sxf.basis.x.normalized()
+		_add_shop_building(pettah, sxf.origin + sr * 18.0, Vector3(12.0, 8.5 + float(i % 3) * 2.2, 24.0), (i % 3) + 1, 0.0)
+		# West side shophouses except directly at Pettah Central Bus Stand (-865..-935)
+		if sxf.origin.z > -855.0 or sxf.origin.z < -945.0:
+			_add_shop_building(pettah, sxf.origin - sr * 18.5, Vector3(12.0, 8.0 + float((i + 1) % 3) * 2.0, 22.0), ((i + 1) % 3) + 1, PI)
+
+
+func _build_kelaniya_river_bridge(root: Node3D) -> void:
+	var br := Node3D.new()
+	br.name = "KelaniyaRiverBridge"
+	root.add_child(br)
+
+	# Wide Kelani River water channel flowing beneath the bridge at Z = -1450
+	var river_mi := MeshInstance3D.new()
+	var r_plane := PlaneMesh.new()
+	r_plane.size = Vector2(950.0, 135.0)
+	river_mi.mesh = r_plane
+	river_mi.material_override = _mat_cache["river"]
+	river_mi.position = Vector3(280.0, -0.42, -1450.0)
+	br.add_child(river_mi)
+
+	# Bridge concrete piers & steel guardrails along the elevated bridge span
+	for bz: float in range(-1350, -1560, -24):
+		var off: float = _find_offset_near_z(float(bz))
+		var xf: Transform3D = road_curve.sample_baked_with_rotation(off, true)
+		var r: Vector3 = xf.basis.x.normalized()
+		# Concrete side parapet & steel guardrail
+		for side: float in [-1.0, 1.0]:
+			var rail_pos: Vector3 = xf.origin + r * (side * (ColomboNegomboData.ROAD_WIDTH * 0.5 + 0.35)) + Vector3(0.0, 0.65, 0.0)
+			var rail := _add_box_mesh(br, rail_pos, Vector3(0.32, 1.15, 24.5), _mat_cache["bridge"])
+			rail.global_transform = Transform3D(xf.basis, rail_pos)
+			# Piers descending into the river
+			var pier_pos: Vector3 = xf.origin + r * (side * 5.2) + Vector3(0.0, -1.8, 0.0)
+			_add_box_mesh(br, pier_pos, Vector3(1.6, 4.2, 1.8), _mat_cache["bridge"])
+
+
+func _build_wattala_town(root: Node3D) -> void:
+	var wat := Node3D.new()
+	wat.name = "WattalaTown"
+	root.add_child(wat)
+
+	for i: int in range(8):
+		var zz: float = -1840.0 - float(i) * 42.0
+		var off: float = _find_offset_near_z(zz)
+		var xf: Transform3D = road_curve.sample_baked_with_rotation(off, true)
+		var r: Vector3 = xf.basis.x.normalized()
+		_add_shop_building(wat, xf.origin + r * 18.5, Vector3(12.0, 8.0 + float(i % 3) * 1.8, 22.0), (i % 3) + 1, 0.0)
+		_add_shop_building(wat, xf.origin - r * 18.5, Vector3(12.0, 7.5 + float((i + 1) % 3) * 1.8, 22.0), ((i + 1) % 3) + 1, PI)
+
+
+func _build_ja_ela_railway_crossing(root: Node3D) -> void:
+	var je := Node3D.new()
+	je.name = "JaElaJunctionAndRailCrossing"
+	root.add_child(je)
+
+	var rail_pos: Vector3 = ColomboNegomboData.get_railway_crossing_pos()
+	var off: float = road_curve.get_closest_offset(rail_pos)
+	var xf: Transform3D = road_curve.sample_baked_with_rotation(off, true)
+
+	var rc := Node3D.new()
+	rc.global_transform = xf
+	je.add_child(rc)
+
+	# Dual steel rails on timber sleepers embedded across the A3 asphalt
+	for rz: float in [-0.75, 0.75]:
+		_add_box_mesh(rc, Vector3(0.0, 0.04, rz), Vector3(70.0, 0.06, 0.12), _mat_cache["steel"])
+	for sx: int in range(-32, 34, 2):
+		_add_box_mesh(rc, Vector3(float(sx), 0.015, 0.0), Vector3(0.32, 0.04, 2.3), _mat_cache["wood"])
+
+	# Red-and-white boom barrier posts & St. Andrew's cross warning lights on both sides
+	for side: float in [-1.0, 1.0]:
+		var px: float = side * (ColomboNegomboData.ROAD_WIDTH * 0.5 + 1.4)
+		_add_box_mesh(rc, Vector3(px, 1.8, 3.2 * side), Vector3(0.24, 3.6, 0.24), _mat_cache["red_mosque"])
+		# Raised boom arm (open so bus passes smoothly)
+		var boom := _add_box_mesh(rc, Vector3(px, 4.2, 3.2 * side), Vector3(0.14, 4.5, 0.14), _mat_cache["white_trim"])
+		boom.rotation_degrees.z = -12.0 * side
+		# Glowing red crossing warning lights
+		_add_box_mesh(rc, Vector3(px - 0.35 * side, 3.1, 3.2 * side), Vector3(0.26, 0.26, 0.26), _mat_cache["red_glow"])
+
+	# Ja-Ela town shophouses nearby
+	for i: int in range(5):
+		var so: float = _find_offset_near_z(-2440.0 - float(i) * 46.0)
+		var sxf: Transform3D = road_curve.sample_baked_with_rotation(so, true)
+		var sr: Vector3 = sxf.basis.x.normalized()
+		_add_shop_building(je, sxf.origin + sr * 19.0, Vector3(12.0, 8.5, 22.0), (i % 3) + 1, 0.0)
+
+
+func _build_katunayake_e03_toll_and_bia(root: Node3D) -> void:
+	var kat := Node3D.new()
+	kat.name = "KatunayakeE03TollAndBIA"
+	root.add_child(kat)
+
+	var off: float = _find_offset_near_z(-3100.0)
+	var xf: Transform3D = road_curve.sample_baked_with_rotation(off, true)
+
+	# Wide-span curved blue-and-white E03 Expressway Toll Plaza canopy
+	var plaza := Node3D.new()
+	plaza.global_transform = xf
+	kat.add_child(plaza)
+
+	var span_half: float = ColomboNegomboData.ROAD_WIDTH * 0.5 + 3.2
+	for side: float in [-1.0, 1.0]:
+		_add_box_mesh(plaza, Vector3(side * span_half, 3.5, 0.0), Vector3(1.6, 7.0, 5.2), _mat_cache["cream_stone"])
+		# Toll booth cabins on shoulders
+		_add_box_mesh(plaza, Vector3(side * (span_half - 1.2), 1.6, 0.0), Vector3(1.8, 3.2, 3.6), _mat_cache["white_trim"])
+	# Sweeping blue-and-white canopy roof
+	_add_box_mesh(plaza, Vector3(0.0, 7.2, 0.0), Vector3(span_half * 2.0 + 4.0, 0.85, 8.2), _mat_cache["e03_blue"])
+	_add_box_mesh(plaza, Vector3(0.0, 7.85, 0.0), Vector3(span_half * 2.0 + 3.2, 0.45, 7.2), _mat_cache["white_trim"])
+
+	# Stylized BIA Airport Control Tower visible on the east (+X) side
+	var r: Vector3 = xf.basis.x.normalized()
+	var atc := Node3D.new()
+	atc.position = xf.origin + r * 46.0 + Vector3(0.0, 0.0, -25.0)
+	kat.add_child(atc)
+	_add_box_mesh(atc, Vector3(0.0, 11.0, 0.0), Vector3(4.2, 22.0, 4.2), _mat_cache["white_trim"])
+	_add_box_mesh(atc, Vector3(0.0, 23.5, 0.0), Vector3(8.5, 3.4, 8.5), _mat_cache["e03_blue"])
+	_add_box_mesh(atc, Vector3(0.0, 26.2, 0.0), Vector3(9.4, 0.9, 9.4), _mat_cache["white_trim"])
+
+
+func _build_negombo_beach_and_stand(root: Node3D) -> void:
+	var neg := Node3D.new()
+	neg.name = "NegomboBeachAndStand"
+	root.add_child(neg)
+
+	var off: float = _find_offset_near_z(-3700.0)
+	var xf: Transform3D = road_curve.sample_baked_with_rotation(off, true)
+	var r: Vector3 = xf.basis.x.normalized()
+
+	# Negombo Bus Terminal canopy on east (+X)
+	var term := Node3D.new()
+	term.global_transform = Transform3D(xf.basis, xf.origin + r * 21.0)
+	neg.add_child(term)
+	_add_box_mesh(term, Vector3(0.0, 0.2, 0.0), Vector3(14.0, 0.4, 36.0), _mat_cache["sidewalk"])
+	for bz: float in [-14.0, 0.0, 14.0]:
+		_add_box_mesh(term, Vector3(-3.0, 2.7, bz), Vector3(0.45, 5.0, 0.45), _mat_cache["steel"])
+		_add_box_mesh(term, Vector3(3.0, 2.7, bz), Vector3(0.45, 5.0, 0.45), _mat_cache["steel"])
+	_add_box_mesh(term, Vector3(0.0, 5.4, 0.0), Vector3(15.0, 0.4, 38.0), _mat_cache["terracotta"])
+
+	# Coastal guesthouses along Negombo
+	for i: int in range(4):
+		var so: float = _find_offset_near_z(-3540.0 - float(i) * 48.0)
+		var sxf: Transform3D = road_curve.sample_baked_with_rotation(so, true)
+		var sr: Vector3 = sxf.basis.x.normalized()
+		_add_colonial_building(neg, sxf.origin + sr * 20.0, Vector3(13.0, 8.5, 22.0), 0.0)
+
+
+# =============================================================================
+# 8. SCULPTED BUILDING HELPERS (MULTI-PART WITH ROOFS, AWNINGS & COLONNADES)
+# =============================================================================
+
+func _add_colonial_building(parent: Node3D, pos: Vector3, size: Vector3, yaw: float) -> void:
+	var b := Node3D.new()
+	b.position = pos
+	b.rotation.y = yaw
+	parent.add_child(b)
+
+	# Main heritage facade with multi-bay UV tiling proportional to facade length so windows never look oversized
+	var col_mat: StandardMaterial3D = (_mat_cache["colonial"] as StandardMaterial3D).duplicate()
+	var bays: float = maxf(1.0, roundf(size.z / 13.0))
+	col_mat.uv1_scale = Vector3(bays, 1.0, 1.0)
+	_add_box_mesh(b, Vector3(0.0, size.y * 0.5, 0.0), size, col_mat)
+
+	# Mid-floor architectural balcony ledge & stone corner pilasters
+	_add_box_mesh(b, Vector3(0.0, size.y * 0.50, 0.0), Vector3(size.x + 0.55, 0.34, size.z + 0.55), _mat_cache["cream_stone"])
+	for cx: float in [-size.x * 0.5, size.x * 0.5]:
+		for cz: float in [-size.z * 0.5, size.z * 0.5]:
+			_add_box_mesh(b, Vector3(cx, size.y * 0.5, cz), Vector3(0.65, size.y, 0.65), _mat_cache["cream_stone"])
+
+	# Ground-floor veranda colonnade pillars facing road (-X)
+	var col_x: float = -size.x * 0.5 - 1.2
+	_add_box_mesh(b, Vector3(col_x, 3.8, 0.0), Vector3(2.4, 0.35, size.z + 0.4), _mat_cache["cream_stone"])
+	var pillar_count: int = max(3, int(size.z / 5.5))
+	for pi: int in range(pillar_count):
+		var pz: float = lerpf(-size.z * 0.46, size.z * 0.46, float(pi) / float(pillar_count - 1))
+		_add_box_mesh(b, Vector3(col_x - 0.8, 1.9, pz), Vector3(0.45, 3.8, 0.45), _mat_cache["cream_stone"])
+	# Cornice & pitched weathered terracotta tile roof with overhanging eaves
+	_add_box_mesh(b, Vector3(0.0, size.y + 0.25, 0.0), Vector3(size.x + 1.1, 0.5, size.z + 1.1), _mat_cache["cream_stone"])
+	var roof_prism := MeshInstance3D.new()
+	var prism := PrismMesh.new()
+	prism.size = Vector3(size.x + 2.0, 3.4, size.z + 1.6)
+	roof_prism.mesh = prism
+	roof_prism.material_override = _mat_cache["terracotta"]
+	roof_prism.position = Vector3(0.0, size.y + 2.1, 0.0)
+	b.add_child(roof_prism)
+
+
+func _add_shop_building(parent: Node3D, pos: Vector3, size: Vector3, facade_idx: int, yaw: float) -> void:
+	var b := Node3D.new()
+	b.position = pos
+	b.rotation.y = yaw
+	parent.add_child(b)
+
+	var mat_key: String = "shop_%d" % clampi(facade_idx, 1, 3)
+	_add_box_mesh(b, Vector3(0.0, size.y * 0.5, 0.0), size, _mat_cache[mat_key])
+	# Parapet roof trim
+	_add_box_mesh(b, Vector3(0.0, size.y + 0.4, 0.0), Vector3(size.x + 0.5, 0.8, size.z + 0.5), _mat_cache["cream_stone"])
+	# Sloped corrugated Sri Lankan shopfront awning facing road (-X)
+	var awning_mats: Array = [_mat_cache["awning_red"], _mat_cache["awning_blue"], _mat_cache["awning_gold"]]
+	var awning := _add_box_mesh(b, Vector3(-size.x * 0.5 - 1.3, 3.3, 0.0), Vector3(2.8, 0.16, size.z * 0.94), awning_mats[facade_idx % 3])
+	awning.rotation_degrees.z = 16.0
+
+
+func _add_box_mesh(parent: Node3D, local_pos: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = local_pos
+	parent.add_child(mi)
+	return mi
+
+
+# =============================================================================
+# 9. TROPICAL VEGETATION (MULTIMESH COCONUT PALMS & RAIN TREES)
+# =============================================================================
+
+func _build_tropical_vegetation() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1872025
+
+	var palm_xforms: Array[Transform3D] = []
+	var tree_xforms: Array[Transform3D] = []
+	var bush_xforms: Array[Transform3D] = []
+
+	var length: float = road_curve.get_baked_length()
+	var half_w: float = ColomboNegomboData.ROAD_WIDTH * 0.5
+
+	# Dense Sri Lankan coconut palm groves, tropical rain trees, and roadside bushes along the A3 corridor
+	var d: float = 10.0
+	while d < length - 10.0:
+		var xf: Transform3D = road_curve.sample_baked_with_rotation(d, true)
+		var r: Vector3 = xf.basis.x.normalized()
+		var z_val: float = xf.origin.z
+
+		# Skip placing trees directly on the Kelaniya River water channel
+		var in_river: bool = (z_val < -1380.0 and z_val > -1520.0)
+		if not in_river:
+			# Left (-X) coastal palm grove & promenade foliage
+			var left_dist: float = half_w + rng.randf_range(5.5, 16.0)
+			if z_val > -380.0:
+				left_dist = rng.randf_range(12.0, 68.0)
+			var lp: Vector3 = xf.origin - r * left_dist
+			lp.y = maxf(xf.origin.y - 0.15, -0.15)
+			var l_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.28))
+			palm_xforms.append(Transform3D(l_basis, lp))
+
+			# Second coastal row near seawall/beach at Galle Face & Negombo
+			if z_val > -420.0 or z_val < -3350.0:
+				var bp: Vector3 = xf.origin - r * rng.randf_range(24.0, 74.0)
+				bp.y = -0.12
+				var b_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.88, 1.32))
+				palm_xforms.append(Transform3D(b_basis, bp))
+
+			# Roadside tropical bushes along verges (adds ground-level foliage richness)
+			for side_b: float in [-1.0, 1.0]:
+				if rng.randf() < 0.72:
+					var b_dist: float = half_w + rng.randf_range(3.8, 10.5)
+					var bush_p: Vector3 = xf.origin + r * (side_b * b_dist)
+					bush_p.y = maxf(xf.origin.y - 0.10, -0.14)
+					var bush_s: float = rng.randf_range(0.75, 1.45)
+					var bush_b := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(bush_s, bush_s * rng.randf_range(0.75, 1.15), bush_s))
+					bush_xforms.append(Transform3D(bush_b, bush_p))
+
+			# Right (+X) mid-distance tropical trees & palms between/behind buildings
+			var right_dist: float = half_w + rng.randf_range(26.0, 52.0)
+			var rp: Vector3 = xf.origin + r * right_dist
+			rp.y = maxf(xf.origin.y - 0.15, -0.15)
+			var r_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.88, 1.30))
+			if rng.randf() < 0.52:
+				palm_xforms.append(Transform3D(r_basis, rp))
+			else:
+				tree_xforms.append(Transform3D(r_basis, rp))
+
+			# Deep inland tropical rain-tree & palm canopy groves (breaks up eastern horizon grass plain!)
+			for g_idx: int in range(2):
+				var far_dist: float = rng.randf_range(66.0, 165.0)
+				var fp: Vector3 = xf.origin + r * far_dist
+				fp.y = -0.16
+				var f_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(1.10, 1.65))
+				if g_idx == 0:
+					tree_xforms.append(Transform3D(f_basis, fp))
+				else:
+					palm_xforms.append(Transform3D(f_basis, fp))
+
+		d += 14.0
+
+	_spawn_multimesh("CoconutPalms", _palm_mesh, palm_xforms)
+	_spawn_multimesh("TropicalRainTrees", _tree_mesh, tree_xforms)
+	_spawn_multimesh("TropicalBushes", _bush_mesh, bush_xforms)
+
+
+func _spawn_multimesh(node_name: String, mesh: Mesh, xforms: Array[Transform3D]) -> void:
+	if xforms.is_empty():
+		return
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	for i: int in range(xforms.size()):
+		mm.set_instance_transform(i, xforms[i])
+	mmi.multimesh = mm
+	add_child(mmi)
+
+
+func _find_offset_near_z(target_z: float) -> float:
+	var best_off: float = 0.0
+	var best_dz: float = INF
+	var length: float = road_curve.get_baked_length()
+	var d: float = 0.0
+	while d <= length:
+		var p: Vector3 = road_curve.sample_baked(d)
+		var dz: float = absf(p.z - target_z)
+		if dz < best_dz:
+			best_dz = dz
+			best_off = d
+		d += 8.0
+	return best_off

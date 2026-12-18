@@ -1,0 +1,868 @@
+#!/usr/bin/env python3
+"""Procedural PBR World & Architectural Texture Generator for Sri Lanka Driving Simulator (Phase 1).
+
+Generates crisp, high-resolution, commercially permissive PNG textures in:
+    assets/textures/world/
+
+Dependencies: numpy (BSD-3), Pillow (HPND/MIT-CMU), Python 3 stdlib (PSF).
+"""
+
+from __future__ import annotations
+
+import math
+import os
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+OUT_DIR = REPO_ROOT / "assets" / "textures" / "world"
+
+FONT_SANS_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONT_SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+FONT_INDIC_BOLD = "/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf"
+FONT_INDIC = "/usr/share/fonts/truetype/freefont/FreeSerif.ttf"
+
+
+def load_font(path: str, size: int) -> ImageFont.FreeTypeFont:
+    try:
+        return ImageFont.truetype(path, size)
+    except OSError:
+        return ImageFont.load_default()
+
+
+def tileable_noise(
+    size: int,
+    grid: int,
+    seed: int,
+) -> np.ndarray:
+    """Fast tileable 2D value noise using periodic bilinear/smoothstep interpolation."""
+    rng = np.random.default_rng(seed)
+    lattice = rng.random((grid, grid), dtype=np.float32)
+
+    coords = np.linspace(0.0, grid, size, endpoint=False, dtype=np.float32)
+    ix = np.floor(coords).astype(np.int32)
+    fx = coords - ix
+    # Quintic smoothstep for C2 continuity
+    ux = fx * fx * fx * (fx * (fx * 6.0 - 15.0) + 10.0)
+    ix0 = ix % grid
+    ix1 = (ix + 1) % grid
+
+    # Broadcast 2D
+    v00 = lattice[np.ix_(ix0, ix0)]
+    v10 = lattice[np.ix_(ix0, ix1)]
+    v01 = lattice[np.ix_(ix1, ix0)]
+    v11 = lattice[np.ix_(ix1, ix1)]
+
+    vx0 = v00 * (1.0 - ux[None, :]) + v10 * ux[None, :]
+    vx1 = v01 * (1.0 - ux[None, :]) + v11 * ux[None, :]
+    out = vx0 * (1.0 - ux[:, None]) + vx1 * ux[:, None]
+    return out
+
+
+def tileable_fbm(
+    size: int,
+    octaves: list[tuple[int, float]],
+    seed: int = 42,
+) -> np.ndarray:
+    """Multi-octave tileable fBM normalized to [0, 1]."""
+    acc = np.zeros((size, size), dtype=np.float32)
+    total_w = 0.0
+    for idx, (grid, weight) in enumerate(octaves):
+        acc += tileable_noise(size, grid, seed + idx * 97) * weight
+        total_w += weight
+    acc /= max(total_w, 1e-6)
+    mn, mx = float(acc.min()), float(acc.max())
+    if mx - mn > 1e-6:
+        acc = (acc - mn) / (mx - mn)
+    return acc
+
+
+def height_to_normal(height: np.ndarray, strength: float = 3.0) -> np.ndarray:
+    """Convert a tileable [0,1] heightmap to an RGB tangent-space normal map."""
+    # Periodic central differences
+    dx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * strength
+    dy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * strength
+    nz = np.ones_like(height, dtype=np.float32)
+    nx = -dx
+    ny = -dy
+    norm = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-8
+    nx /= norm
+    ny /= norm
+    nz /= norm
+    rgb = np.stack([(nx * 0.5 + 0.5), (ny * 0.5 + 0.5), (nz * 0.5 + 0.5)], axis=-1)
+    return np.clip(rgb * 255.0, 0, 255).astype(np.uint8)
+
+
+def save_rgb(arr: np.ndarray, filename: str) -> None:
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
+    img.save(OUT_DIR / filename, format="PNG", optimize=True)
+
+
+def save_gray(arr: np.ndarray, filename: str) -> None:
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="L")
+    img.save(OUT_DIR / filename, format="PNG", optimize=True)
+
+
+def generate_asphalt_set(size: int = 1024) -> None:
+    """Generate worn Sri Lankan A3 dark asphalt albedo, roughness, and normal maps."""
+    rng = np.random.default_rng(101)
+
+    # Multi-scale aggregate + broad tar patching
+    macro = tileable_fbm(size, [(4, 0.5), (8, 0.35), (16, 0.15)], seed=11)
+    med = tileable_fbm(size, [(32, 0.55), (64, 0.45)], seed=23)
+    fine = rng.normal(0.5, 0.18, (size, size)).astype(np.float32)
+    fine = np.clip(fine, 0.0, 1.0)
+
+    # Subtle longitudinal tire wear tracks (left-hand traffic: 2 lanes left, 2 lanes right)
+    xs = np.linspace(0.0, 1.0, size, dtype=np.float32)
+    ys = np.linspace(0.0, 1.0, size, dtype=np.float32)
+    tire_centers = [0.18, 0.32, 0.68, 0.82]
+    wear = np.zeros(size, dtype=np.float32)
+    for c in tire_centers:
+        wear += np.exp(-0.5 * ((xs - c) / 0.045) ** 2)
+    wear = np.clip(wear, 0.0, 1.0)[None, :]  # (1, W)
+
+    # Slight shoulder dust near extreme left/right road edges
+    shoulder_dust = np.exp(-0.5 * (xs / 0.032) ** 2) + np.exp(-0.5 * ((1.0 - xs) / 0.032) ** 2)
+    shoulder_dust = np.clip(shoulder_dust, 0.0, 1.0)[None, :]
+
+    # Base dark asphalt color
+    base_val = 48.0 + macro * 18.0 + med * 14.0 + (fine - 0.5) * 26.0
+    # Darken slightly in tire ruts (oil + polished bitumen)
+    base_val -= wear * 9.0
+    r = base_val * 0.99
+    g = base_val * 1.00
+    b = base_val * 1.04
+
+    # Add occasional bright granite/quartz mineral flecks
+    flecks = (rng.random((size, size)) > 0.965).astype(np.float32) * rng.uniform(18.0, 42.0, (size, size))
+    r += flecks
+    g += flecks
+    b += flecks * 0.95
+
+    # Warm Sri Lankan tropical shoulder grit/dust along outer road edges
+    r = r * (1.0 - shoulder_dust * 0.32) + 128.0 * (shoulder_dust * 0.32)
+    g = g * (1.0 - shoulder_dust * 0.32) + 112.0 * (shoulder_dust * 0.32)
+    b = b * (1.0 - shoulder_dust * 0.32) + 92.0 * (shoulder_dust * 0.32)
+
+    # Subtle micro-cracks
+    crack_noise = tileable_fbm(size, [(8, 0.6), (16, 0.3), (32, 0.1)], seed=77)
+    cracks = np.clip(1.0 - np.abs(crack_noise - 0.5) * 38.0, 0.0, 1.0)
+    cracks *= (macro > 0.48).astype(np.float32)
+    r -= cracks * 18.0
+    g -= cracks * 18.0
+    b -= cracks * 18.0
+
+    # Road markings mask (paint slightly weathered by fine aggregate)
+    paint_wear = np.clip(0.84 + fine * 0.22 - wear * 0.08, 0.68, 1.0)
+
+    # 1) Solid golden-yellow edge lines (Sri Lanka A-class highway standard)
+    edge_l = (xs >= 0.036) & (xs <= 0.052)
+    edge_r = (xs >= 0.948) & (xs <= 0.964)
+    yellow_mask = (edge_l | edge_r)[None, :].astype(np.float32) * paint_wear
+
+    # 2) Crisp white dashed centerline (2 dashes per tile for seamless tiling)
+    center_x = (xs >= 0.491) & (xs <= 0.509)
+    dash_y = ((ys >= 0.05) & (ys <= 0.42)) | ((ys >= 0.55) & (ys <= 0.92))
+    white_mask = (center_x[None, :] & dash_y[:, None]).astype(np.float32) * paint_wear
+
+    # Blend yellow edge lines (#EAB924)
+    r = r * (1.0 - yellow_mask) + 234.0 * yellow_mask
+    g = g * (1.0 - yellow_mask) + 185.0 * yellow_mask
+    b = b * (1.0 - yellow_mask) + 36.0 * yellow_mask
+
+    # Blend crisp white dashed centerline (#EAECEB)
+    r = r * (1.0 - white_mask) + 238.0 * white_mask
+    g = g * (1.0 - white_mask) + 240.0 * white_mask
+    b = b * (1.0 - white_mask) + 236.0 * white_mask
+
+    albedo = np.stack([r, g, b], axis=-1)
+    save_rgb(albedo, "asphalt_albedo.png")
+
+    # Roughness map (0.64 in polished tire tracks, 0.85 on coarse aggregate, 0.72 on paint)
+    rough = 0.82 + (med - 0.5) * 0.14 + (fine - 0.5) * 0.08 - wear * 0.16 + shoulder_dust * 0.08
+    paint_any = np.clip(yellow_mask + white_mask, 0.0, 1.0)
+    rough = rough * (1.0 - paint_any * 0.5) + 0.70 * (paint_any * 0.5)
+    save_gray(np.clip(rough, 0.55, 0.95) * 255.0, "asphalt_roughness.png")
+
+    # Heightmap -> Normal map
+    height = med * 0.45 + fine * 0.35 + macro * 0.20 - cracks * 0.40 - wear * 0.08
+    height += paint_any * 0.04
+    normal = height_to_normal(height, strength=3.6)
+    save_rgb(normal, "asphalt_normal.png")
+
+
+def generate_grass_tropical(size: int = 1024) -> None:
+    """Natural, desaturated seamless tropical Sri Lankan grass texture without tiling artifacts."""
+    rng = np.random.default_rng(202)
+    # Very gentle low-contrast macro variation so large expanses show zero grid/polka-dot seams
+    macro = tileable_fbm(size, [(2, 0.45), (4, 0.35), (8, 0.20)], seed=31)
+    med = tileable_fbm(size, [(16, 0.45), (32, 0.35), (64, 0.20)], seed=47)
+    fine = rng.normal(0.5, 0.15, (size, size)).astype(np.float32)
+
+    # Multi-directional soft grass blade micro-texture (tileable via periodic roll averaging)
+    blades_a = np.zeros((size, size), dtype=np.float32)
+    blades_b = np.zeros((size, size), dtype=np.float32)
+    base_a = rng.random((size, size)).astype(np.float32)
+    base_b = rng.random((size, size)).astype(np.float32)
+    for step in range(5):
+        blades_a += np.roll(base_a, shift=(step, step // 2), axis=(0, 1))
+        blades_b += np.roll(base_b, shift=(-step // 2, step), axis=(0, 1))
+    blades = (blades_a + blades_b) / 10.0
+
+    # Natural earthy tropical olive-green lawn & coastal meadow palette (avoids neon-green saturation)
+    r = 76.0 + (macro - 0.5) * 12.0 + (med - 0.5) * 12.0 + (blades - 0.5) * 18.0 + (fine - 0.5) * 10.0
+    g = 104.0 + (macro - 0.5) * 14.0 + (med - 0.5) * 14.0 + (blades - 0.5) * 20.0 + (fine - 0.5) * 12.0
+    b = 54.0 + (macro - 0.5) * 8.0 + (med - 0.5) * 8.0 + (blades - 0.5) * 10.0 + (fine - 0.5) * 6.0
+
+    # Subtle dry sunlit straw/soil micro-flecks for realistic Sri Lankan coastal turf
+    dry_mask = np.clip((med - 0.62) * 2.2, 0.0, 0.35)
+    r = r + dry_mask * 34.0
+    g = g + dry_mask * 22.0
+    b = b + dry_mask * 4.0
+
+    save_rgb(np.stack([r, g, b], axis=-1), "grass_tropical.png")
+
+
+def generate_sand_beach(size: int = 1024) -> None:
+    """Warm golden Sri Lankan coastal beach sand with subtle wind ripples & mineral grains."""
+    rng = np.random.default_rng(303)
+    macro = tileable_fbm(size, [(4, 0.5), (8, 0.5)], seed=59)
+    med = tileable_fbm(size, [(16, 0.5), (32, 0.5)], seed=67)
+    fine = rng.normal(0.0, 1.0, (size, size)).astype(np.float32)
+
+    # Periodic gentle wind ripples
+    y_grid, x_grid = np.mgrid[0:size, 0:size].astype(np.float32)
+    phase = 2.0 * math.pi * (y_grid / size * 10.0 + x_grid / size * 2.0) + macro * 2.6
+    ripples = np.sin(phase) * 0.5 + 0.5
+
+    # Rich golden coastal sand that contrasts clearly against tropical grass and deep blue ocean
+    r = 220.0 + (ripples - 0.5) * 14.0 + (med - 0.5) * 12.0 + fine * 7.5
+    g = 188.0 + (ripples - 0.5) * 12.0 + (med - 0.5) * 10.0 + fine * 6.5
+    b = 122.0 + (ripples - 0.5) * 10.0 + (med - 0.5) * 8.0 + fine * 5.5
+
+    # Tiny crushed white shell flecks & dark coastal mineral specks
+    shells = (rng.random((size, size)) > 0.992).astype(np.float32) * 32.0
+    dark_grains = (rng.random((size, size)) > 0.986).astype(np.float32) * 30.0
+    r = r + shells - dark_grains
+    g = g + shells - dark_grains
+    b = b + shells * 0.9 - dark_grains * 0.8
+
+    save_rgb(np.stack([r, g, b], axis=-1), "sand_beach.png")
+
+
+def generate_water_ocean(size: int = 1024) -> None:
+    """Rich deep tropical Indian Ocean water albedo & wave normal map (azure-sapphire to turquoise)."""
+    macro = tileable_fbm(size, [(4, 0.50), (8, 0.35), (16, 0.15)], seed=83)
+    swell1 = tileable_fbm(size, [(12, 0.6), (24, 0.4)], seed=89)
+    swell2 = tileable_fbm(size, [(24, 0.5), (48, 0.5)], seed=97)
+
+    y_grid, x_grid = np.mgrid[0:size, 0:size].astype(np.float32)
+    wave_a = np.sin(2.0 * math.pi * (y_grid / size * 6.0 + x_grid / size * 1.0) + swell1 * 3.8)
+    wave_b = np.sin(2.0 * math.pi * (y_grid / size * 13.0 - x_grid / size * 3.0) + swell2 * 3.2)
+    waves = (wave_a * 0.58 + wave_b * 0.42) * 0.5 + 0.5
+
+    # Subtle sunlit turquoise crests (deep saturated ocean, zero white blowout under ACES sun)
+    crest = np.clip((waves - 0.76) / 0.24, 0.0, 1.0) ** 2.4
+    shimmer = np.clip((waves * swell1 - 0.66) * 3.0, 0.0, 1.0)
+
+    r = 4.0 + (macro - 0.5) * 6.0 + waves * 6.0 + crest * 18.0 + shimmer * 20.0
+    g = 52.0 + (macro - 0.5) * 16.0 + waves * 24.0 + crest * 42.0 + shimmer * 36.0
+    b = 112.0 + (macro - 0.5) * 22.0 + waves * 30.0 + crest * 44.0 + shimmer * 34.0
+
+    save_rgb(np.stack([r, g, b], axis=-1), "water_ocean.png")
+
+    # Matching wave ripple normal map for crisp water specular highlights
+    wave_height = waves * 0.55 + swell1 * 0.25 + swell2 * 0.20
+    normal = height_to_normal(wave_height, strength=4.2)
+    save_rgb(normal, "water_ocean_normal.png")
+
+
+def generate_concrete_sidewalk(size: int = 1024) -> None:
+    """Sri Lankan tiled precast concrete sidewalk texture (4x4 slabs)."""
+    rng = np.random.default_rng(404)
+    macro = tileable_fbm(size, [(4, 0.5), (8, 0.35), (16, 0.15)], seed=107)
+    fine = rng.normal(0.0, 1.0, (size, size)).astype(np.float32)
+
+    base = 162.0 + (macro - 0.5) * 28.0 + fine * 7.5
+    r = base * 1.02
+    g = base * 1.00
+    b = base * 0.94
+
+    # 4x4 concrete paving slab joints with chamfered bevels
+    tile = size // 4
+    idx = np.arange(size)
+    dist_x = np.minimum(idx % tile, tile - (idx % tile))
+    dist_y = np.minimum(idx % tile, tile - (idx % tile))
+    seam = ((dist_x[None, :] < 5) | (dist_y[:, None] < 5)).astype(np.float32)
+    bevel = (((dist_x[None, :] >= 5) & (dist_x[None, :] < 9)) | ((dist_y[:, None] >= 5) & (dist_y[:, None] < 9))).astype(np.float32)
+
+    # Subtle per-slab tonal variation
+    slab_x = (idx // tile)[None, :]
+    slab_y = (idx // tile)[:, None]
+    slab_tones = rng.uniform(-9.0, 9.0, (4, 4)).astype(np.float32)
+    tone_map = slab_tones[slab_y, slab_x]
+    r += tone_map
+    g += tone_map
+    b += tone_map * 0.95
+
+    # Darken joints + subtle tropical moss/dust inside seams
+    r = r * (1.0 - seam * 0.48) + 64.0 * (seam * 0.48) + bevel * 8.0
+    g = g * (1.0 - seam * 0.46) + 70.0 * (seam * 0.46) + bevel * 8.0
+    b = b * (1.0 - seam * 0.52) + 54.0 * (seam * 0.52) + bevel * 7.0
+
+    save_rgb(np.stack([r, g, b], axis=-1), "concrete_sidewalk.png")
+
+
+def generate_bridge_concrete(size: int = 1024) -> None:
+    """Weathered cast-in-place highway bridge concrete with formwork seams & streaks."""
+    rng = np.random.default_rng(505)
+    macro = tileable_fbm(size, [(4, 0.5), (8, 0.35), (16, 0.15)], seed=131)
+    med = tileable_fbm(size, [(24, 0.6), (48, 0.4)], seed=139)
+    fine = rng.normal(0.0, 1.0, (size, size)).astype(np.float32)
+
+    # Vertical tropical rain staining streaks
+    streak_x = tileable_fbm(size, [(16, 0.6), (32, 0.4)], seed=149)[0:1, :]
+    y_grad = np.linspace(0.0, 1.0, size, dtype=np.float32)[:, None]
+    rain_stain = np.clip((streak_x - 0.52) * 2.2, 0.0, 1.0) * (0.35 + 0.65 * np.sin(y_grad * math.pi))
+
+    base = 148.0 + (macro - 0.5) * 30.0 + (med - 0.5) * 18.0 + fine * 8.0 - rain_stain * 28.0
+    r = base * 1.01
+    g = base * 1.00
+    b = base * 0.96
+
+    # Horizontal formwork seams every 128px + vertical expansion joint every 512px
+    y_idx = np.arange(size)[:, None]
+    x_idx = np.arange(size)[None, :]
+    h_seam = ((y_idx % 128) < 4).astype(np.float32)
+    v_seam = ((x_idx % 512) < 6).astype(np.float32)
+    seams = np.clip(h_seam * 0.7 + v_seam, 0.0, 1.0)
+
+    r -= seams * 36.0
+    g -= seams * 36.0
+    b -= seams * 34.0
+
+    # Formwork tie-rod holes
+    img = Image.fromarray(np.clip(np.stack([r, g, b], axis=-1), 0, 255).astype(np.uint8), mode="RGB")
+    draw = ImageDraw.Draw(img)
+    for row in range(64, size, 128):
+        for col in range(128, size, 256):
+            draw.ellipse([col - 6, row - 6, col + 6, row + 6], fill=(78, 78, 74), outline=(105, 104, 100))
+    img.save(OUT_DIR / "bridge_concrete.png", format="PNG", optimize=True)
+
+
+def _add_plaster_grain(img: Image.Image, strength: float = 10.0, seed: int = 10) -> Image.Image:
+    rng = np.random.default_rng(seed)
+    arr = np.asarray(img, dtype=np.float32)
+    h, w, _ = arr.shape
+    noise = rng.normal(0.0, strength, (h, w, 1)).astype(np.float32)
+    arr = np.clip(arr + noise, 0, 255).astype(np.uint8)
+    return Image.fromarray(arr, mode="RGB")
+
+
+def _draw_striped_awning(
+    draw: ImageDraw.ImageDraw,
+    x0: int,
+    y0: int,
+    x1: int,
+    y1: int,
+    c1: tuple[int, int, int],
+    c2: tuple[int, int, int],
+    stripe_w: int = 40,
+) -> None:
+    # Cast shadow below awning
+    draw.rectangle([x0, y1, x1, y1 + 22], fill=(28, 24, 24))
+    idx = 0
+    for x in range(x0, x1, stripe_w):
+        col = c1 if (idx % 2 == 0) else c2
+        rx1 = min(x + stripe_w, x1)
+        draw.rectangle([x, y0, rx1, y1 - 12], fill=col)
+        # Scalloped valance edge
+        draw.pieslice([x, y1 - 24, rx1, y1 + 2], start=0, end=180, fill=col)
+        idx += 1
+    draw.line([x0, y0, x1, y0], fill=(40, 40, 40), width=4)
+
+
+def _draw_rolling_shutter(
+    draw: ImageDraw.ImageDraw,
+    x0: int,
+    y0: int,
+    x1: int,
+    y1: int,
+    base_col: tuple[int, int, int],
+) -> None:
+    draw.rectangle([x0, y0, x1, y1], fill=base_col, outline=(36, 42, 48), width=4)
+    dark = tuple(max(0, c - 26) for c in base_col)
+    light = tuple(min(255, c + 18) for c in base_col)
+    for y in range(y0 + 10, y1 - 4, 14):
+        draw.line([x0 + 4, y, x1 - 4, y], fill=dark, width=3)
+        draw.line([x0 + 4, y + 3, x1 - 4, y + 3], fill=light, width=2)
+    # Handle & lock bar
+    mid_x = (x0 + x1) // 2
+    draw.rectangle([mid_x - 36, y1 - 36, mid_x + 36, y1 - 22], fill=(38, 42, 46))
+
+
+def _draw_centered_text(
+    draw: ImageDraw.ImageDraw,
+    cx: int,
+    cy: int,
+    text: str,
+    font: ImageFont.FreeTypeFont,
+    fill: tuple[int, int, int],
+    stroke_width: int = 0,
+    stroke_fill: tuple[int, int, int] = (0, 0, 0),
+) -> None:
+    bbox = draw.textbbox((0, 0), text, font=font, stroke_width=stroke_width)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    draw.text(
+        (cx - tw // 2, cy - th // 2 - bbox[1]),
+        text,
+        font=font,
+        fill=fill,
+        stroke_width=stroke_width,
+        stroke_fill=stroke_fill,
+    )
+
+
+def generate_shop_facade_1(size: int = 1024) -> None:
+    """Authentic Sri Lankan 'NEW LANKA BAKERY & HOTEL' colorful shopfront."""
+    img = Image.new("RGB", (size, size), (218, 122, 86))
+    draw = ImageDraw.Draw(img)
+
+    # Roof parapet trim
+    draw.rectangle([0, 0, size, 34], fill=(168, 56, 44))
+    draw.rectangle([0, 34, size, 52], fill=(242, 224, 186))
+
+    # Upper story coral-terracotta plaster with pilasters
+    draw.rectangle([0, 52, size, 415], fill=(222, 134, 94))
+    for px in (0, 330, 678, size - 24):
+        draw.rectangle([px, 52, px + 24, 415], fill=(242, 228, 198))
+
+    # Three upper story recessed tropical louvered windows with iron grilles
+    for wx in (66, 396, 738):
+        draw.rectangle([wx - 10, 108, wx + 220, 326], fill=(244, 232, 206))  # frame
+        draw.rectangle([wx, 118, wx + 210, 316], fill=(32, 46, 56))  # dark interior
+        # Louvered teal wooden shutters
+        draw.rectangle([wx + 6, 124, wx + 98, 310], fill=(28, 118, 124))
+        draw.rectangle([wx + 112, 124, wx + 204, 310], fill=(28, 118, 124))
+        for ly in range(134, 306, 14):
+            draw.line([wx + 12, ly, wx + 92, ly], fill=(18, 84, 90), width=4)
+            draw.line([wx + 118, ly, wx + 198, ly], fill=(18, 84, 90), width=4)
+        # Window sill + concrete chajja sunshade
+        draw.rectangle([wx - 18, 92, wx + 228, 108], fill=(214, 198, 174))
+        draw.rectangle([wx - 14, 326, wx + 224, 342], fill=(214, 198, 174))
+
+    # Balcony railing band
+    draw.rectangle([0, 368, size, 415], fill=(238, 224, 196))
+    for bx in range(18, size, 28):
+        draw.rectangle([bx, 374, bx + 10, 410], fill=(180, 90, 68))
+
+    # Vibrant Sri Lankan crimson & gold shop signboard (trilingual)
+    draw.rectangle([14, 420, size - 14, 562], fill=(176, 18, 28), outline=(246, 198, 34), width=8)
+    draw.rectangle([28, 434, size - 28, 548], outline=(255, 240, 185), width=3)
+
+    f_en = load_font(FONT_SANS_BOLD, 48)
+    f_si = load_font(FONT_INDIC_BOLD, 34)
+    f_ta = load_font(FONT_INDIC, 26)
+    _draw_centered_text(draw, size // 2, 464, "NEW LANKA BAKERY & HOTEL", f_en, (255, 226, 72), 2, (82, 8, 12))
+    _draw_centered_text(draw, size // 2, 508, "නව ලංකා බේකරිය සහ හෝටලය", f_si, (255, 255, 255))
+    _draw_centered_text(draw, size // 2, 536, "புதிய லங்கா பேக்கரி & ஹோட்டல்  •  FRESH SHORT EATS & TEA", f_ta, (255, 232, 168))
+
+    # Striped red & yellow awning
+    _draw_striped_awning(draw, 0, 564, size, 646, (206, 28, 36), (246, 198, 34), stripe_w=42)
+
+    # Ground floor tiled facade
+    draw.rectangle([0, 668, size, size], fill=(232, 222, 204))
+    for ty in range(668, size, 32):
+        draw.line([0, ty, size, ty], fill=(208, 198, 182), width=2)
+    for tx in range(0, size, 48):
+        draw.line([tx, 668, tx, size], fill=(208, 198, 182), width=2)
+
+    # Left bay: Glass bakery showcase counter with golden pastry trays
+    draw.rectangle([38, 690, 590, 965], fill=(42, 34, 30), outline=(168, 174, 182), width=8)
+    # Warm interior light & shelves
+    draw.rectangle([50, 702, 578, 804], fill=(96, 68, 42))
+    draw.rectangle([50, 814, 578, 954], fill=(214, 166, 98))
+    # Pastry trays
+    for sy in (840, 895):
+        draw.rectangle([62, sy, 566, sy + 10], fill=(182, 188, 194))
+        for px in range(74, 540, 44):
+            draw.ellipse([px, sy - 22, px + 34, sy], fill=(218, 134, 48), outline=(156, 84, 24), width=2)
+    # Glass diagonal reflection sheen
+    draw.polygon([(80, 702), (160, 702), (90, 954), (50, 954)], fill=(195, 220, 232))
+
+    # Right bay: Teal metal rolling shutter
+    _draw_rolling_shutter(draw, 634, 690, 980, 986, (38, 128, 138))
+
+    # Concrete plinth curb
+    draw.rectangle([0, 986, size, size], fill=(136, 132, 126))
+
+    img = _add_plaster_grain(img, strength=7.0, seed=601)
+    img.save(OUT_DIR / "shop_facade_1.png", format="PNG", optimize=True)
+
+
+def generate_shop_facade_2(size: int = 1024) -> None:
+    """Authentic Sri Lankan 'SUPER KADE' vibrant grocery/mini-mart facade."""
+    img = Image.new("RGB", (size, size), (234, 198, 92))
+    draw = ImageDraw.Draw(img)
+
+    # Top parapet green & yellow
+    draw.rectangle([0, 0, size, 38], fill=(22, 112, 58))
+    draw.rectangle([0, 38, size, 56], fill=(246, 214, 72))
+
+    # Upper story warm mustard ochre wall
+    draw.rectangle([0, 56, size, 415], fill=(236, 198, 96))
+    for px in (0, 496, size - 28):
+        draw.rectangle([px, 56, px + 28, 415], fill=(28, 118, 62))
+
+    # Two wide upper windows with timber frames & AC unit
+    for wx in (86, 580):
+        draw.rectangle([wx - 12, 112, wx + 332, 320], fill=(244, 240, 226))
+        draw.rectangle([wx, 124, wx + 320, 308], fill=(42, 66, 84))
+        for pane_x in (wx + 106, wx + 214):
+            draw.line([pane_x, 124, pane_x, 308], fill=(236, 232, 216), width=8)
+        draw.line([wx, 216, wx + 320, 216], fill=(236, 232, 216), width=8)
+        draw.rectangle([wx - 22, 94, wx + 342, 112], fill=(198, 194, 184))
+
+    # Vibrant green/yellow/red SUPER KADE signboard
+    draw.rectangle([14, 420, size - 14, 564], fill=(248, 208, 28), outline=(18, 116, 54), width=10)
+    draw.rectangle([28, 434, size - 28, 498], fill=(18, 116, 54))
+    # Trilingual signboard line (FreeSerif.ttf has both Sinhala and Tamil glyphs)
+    f_en = load_font(FONT_SANS_BOLD, 50)
+    f_si = load_font(FONT_INDIC, 32)
+    _draw_centered_text(draw, size // 2, 466, "LANKA SUPER KADE", f_en, (255, 246, 120), 2, (8, 52, 24))
+    _draw_centered_text(draw, size // 2, 526, "සුපර් කඩේ  •  சூப்பர் கடை  •  GROCERY & STORES", f_si, (176, 18, 26), 1, (176, 18, 26))
+
+    # Green & white striped awning
+    _draw_striped_awning(draw, 0, 566, size, 646, (22, 126, 62), (242, 244, 240), stripe_w=46)
+
+    # Ground floor bright ochre wall + open grocery storefront
+    draw.rectangle([0, 668, size, size], fill=(242, 232, 196))
+
+    # Left side: Blue metal rolling shutter half-open / closed
+    _draw_rolling_shutter(draw, 36, 690, 356, 984, (36, 92, 164))
+
+    # Center-right: Open brightly lit grocery shelves
+    draw.rectangle([392, 690, 986, 984], fill=(48, 44, 40), outline=(22, 116, 56), width=8)
+    shelf_colors = [(222, 52, 44), (246, 196, 36), (38, 142, 212), (48, 166, 78), (236, 122, 34)]
+    rng = np.random.default_rng(602)
+    for row_idx, sy in enumerate(range(718, 956, 58)):
+        draw.rectangle([404, sy + 36, 974, sy + 46], fill=(196, 192, 182))
+        for bx in range(414, 956, 36):
+            c = shelf_colors[(row_idx * 7 + bx // 36) % len(shelf_colors)]
+            bh = int(rng.integers(22, 36))
+            draw.rectangle([bx, sy + 36 - bh, bx + 28, sy + 36], fill=c, outline=(36, 36, 36), width=1)
+
+    draw.rectangle([0, 984, size, size], fill=(128, 124, 118))
+    img = _add_plaster_grain(img, strength=7.0, seed=602)
+    img.save(OUT_DIR / "shop_facade_2.png", format="PNG", optimize=True)
+
+
+def generate_shop_facade_3(size: int = 1024) -> None:
+    """Authentic Sri Lankan 'CITY PHARMACY' clean blue/white/green facade."""
+    img = Image.new("RGB", (size, size), (226, 240, 238))
+    draw = ImageDraw.Draw(img)
+
+    # Roof parapet blue accent
+    draw.rectangle([0, 0, size, 36], fill=(14, 96, 164))
+    draw.rectangle([0, 36, size, 52], fill=(24, 168, 112))
+
+    # Upper story mint-cream stucco with modern windows
+    draw.rectangle([0, 52, size, 415], fill=(228, 242, 238))
+    for wx in (76, 386, 696):
+        draw.rectangle([wx - 8, 114, wx + 258, 326], fill=(184, 198, 206))
+        draw.rectangle([wx, 122, wx + 250, 318], fill=(48, 86, 116))
+        # Diagonal glass reflection
+        draw.polygon([(wx + 12, 122), (wx + 88, 122), (wx + 42, 318), (wx, 318)], fill=(124, 168, 198))
+        draw.line([wx + 125, 122, wx + 125, 318], fill=(214, 224, 230), width=6)
+
+    # Pharmacy signboard with green medical cross
+    draw.rectangle([14, 420, size - 14, 566], fill=(248, 252, 255), outline=(14, 98, 168), width=10)
+    # Green cross emblem on left & right
+    for cx in (88, size - 88):
+        draw.rectangle([cx - 14, 452, cx + 14, 534], fill=(20, 158, 76))
+        draw.rectangle([cx - 40, 478, cx + 40, 508], fill=(20, 158, 76))
+
+    f_en = load_font(FONT_SANS_BOLD, 48)
+    f_si = load_font(FONT_INDIC, 30)
+    _draw_centered_text(draw, size // 2, 466, "CITY PHARMACY", f_en, (12, 86, 156))
+    _draw_centered_text(draw, size // 2, 514, "සිටි ෆාමසිය  •  சிட்டி மருந்தகம்  •  24 HRS", f_si, (20, 138, 74), 1, (20, 138, 74))
+
+    # Crisp blue & white awning
+    _draw_striped_awning(draw, 0, 568, size, 642, (16, 102, 172), (244, 248, 252), stripe_w=48)
+
+    # Ground floor tiled white & sky-blue pharmacy storefront
+    draw.rectangle([0, 664, size, size], fill=(238, 246, 250))
+    for ty in range(664, size, 36):
+        draw.line([0, ty, size, ty], fill=(206, 222, 232), width=2)
+
+    # Glass entrance + display windows
+    draw.rectangle([48, 690, 976, 982], fill=(214, 236, 244), outline=(16, 96, 164), width=8)
+    # Interior medicine shelves silhouette
+    for sy in (742, 804, 866, 928):
+        draw.line([60, sy, 660, sy], fill=(156, 184, 198), width=6)
+        for bx in range(72, 640, 32):
+            c = (24, 156, 92) if (bx // 32) % 3 == 0 else (38, 118, 184)
+            draw.rectangle([bx, sy - 24, bx + 22, sy], fill=c)
+    # Glass double door on right
+    draw.rectangle([684, 698, 966, 976], fill=(168, 212, 232), outline=(120, 136, 148), width=6)
+    draw.line([825, 698, 825, 976], fill=(120, 136, 148), width=6)
+    draw.rectangle([796, 822, 810, 886], fill=(210, 218, 224))
+    draw.rectangle([840, 822, 854, 886], fill=(210, 218, 224))
+    # "OPEN" badge
+    draw.rectangle([768, 744, 882, 786], fill=(20, 152, 74), outline=(255, 255, 255), width=3)
+    _draw_centered_text(draw, 825, 765, "OPEN", load_font(FONT_SANS_BOLD, 26), (255, 255, 255))
+
+    draw.rectangle([0, 982, size, size], fill=(138, 144, 148))
+    img = _add_plaster_grain(img, strength=5.5, seed=603)
+    img.save(OUT_DIR / "shop_facade_3.png", format="PNG", optimize=True)
+
+
+def generate_colonial_fort(size: int = 1024) -> None:
+    """Colombo Fort heritage British/Dutch colonial warm ochre-cream stucco & multi-bay arched arcade."""
+    # Warmer heritage cream/ochre masonry base (avoids ACES white blowout under tropical sun)
+    img = Image.new("RGB", (size, size), (206, 186, 148))
+    draw = ImageDraw.Draw(img)
+
+    # Ornate roof cornice & dentil molding
+    draw.rectangle([0, 0, size, 34], fill=(224, 208, 174))
+    draw.rectangle([0, 34, size, 58], fill=(176, 156, 122))
+    for dx in range(12, size, 36):
+        draw.rectangle([dx, 40, dx + 18, 56], fill=(220, 204, 170))
+    draw.rectangle([0, 58, size, 78], fill=(224, 208, 174))
+
+    # Upper story colonial arched veranda windows with dark teak louvered shutters & balconies
+    for cx in (176, 512, 848):
+        # Classical fluted pilasters flanking each bay
+        draw.rectangle([cx - 156, 78, cx - 120, 518], fill=(220, 204, 170), outline=(168, 150, 118), width=3)
+        draw.rectangle([cx + 120, 78, cx + 156, 518], fill=(220, 204, 170), outline=(168, 150, 118), width=3)
+
+        # Arched window recess
+        draw.pieslice([cx - 88, 124, cx + 88, 300], start=180, end=360, fill=(46, 36, 28))
+        draw.rectangle([cx - 88, 212, cx + 88, 434], fill=(46, 36, 28))
+        # Cream colonial architrave & fanlight spokes
+        draw.arc([cx - 94, 118, cx + 94, 306], start=180, end=360, fill=(226, 212, 180), width=10)
+        for angle in range(200, 341, 28):
+            rad = math.radians(angle)
+            draw.line([cx, 212, cx + int(84 * math.cos(rad)), 212 + int(84 * math.sin(rad))], fill=(214, 198, 166), width=3)
+
+        # Dark teak louvered shutters
+        draw.rectangle([cx - 80, 216, cx - 6, 428], fill=(78, 50, 32))
+        draw.rectangle([cx + 6, 216, cx + 80, 428], fill=(78, 50, 32))
+        for ly in range(228, 422, 12):
+            draw.line([cx - 74, ly, cx - 12, ly], fill=(48, 28, 18), width=4)
+            draw.line([cx + 12, ly, cx + 74, ly], fill=(48, 28, 18), width=4)
+
+        # Stone balustrade beneath upper window
+        draw.rectangle([cx - 102, 434, cx + 102, 496], fill=(218, 202, 168), outline=(162, 144, 112), width=3)
+        for bx in range(cx - 88, cx + 90, 24):
+            draw.rectangle([bx, 444, bx + 10, 488], fill=(142, 126, 98))
+
+    # Mid-floor classical stringcourse cornice with cast shadow
+    draw.rectangle([0, 506, size, 544], fill=(224, 208, 174))
+    draw.rectangle([0, 544, size, 562], fill=(156, 138, 108))
+
+    # Ground floor grand semicircular colonial colonnade arches
+    for cx in (176, 512, 848):
+        # Deep shadowed arcade arch
+        draw.pieslice([cx - 122, 594, cx + 122, 838], start=180, end=360, fill=(38, 32, 28))
+        draw.rectangle([cx - 122, 716, cx + 122, 976], fill=(38, 32, 28))
+        # Inner warm lit colonial gallery wall
+        draw.rectangle([cx - 94, 738, cx + 94, 976], fill=(122, 104, 80))
+        draw.rectangle([cx - 52, 768, cx + 52, 976], fill=(64, 42, 26))
+        # Molded arch surround & keystone
+        draw.arc([cx - 128, 588, cx + 128, 844], start=180, end=360, fill=(224, 208, 174), width=12)
+        draw.polygon([(cx - 16, 584), (cx + 16, 584), (cx + 10, 616), (cx - 10, 616)], fill=(230, 214, 182))
+
+    # Rusticated stone base plinth
+    draw.rectangle([0, 974, size, size], fill=(138, 128, 112))
+    for rx in range(0, size, 96):
+        draw.line([rx, 974, rx, size], fill=(104, 96, 84), width=3)
+
+    img = _add_plaster_grain(img, strength=8.0, seed=604)
+    img.save(OUT_DIR / "colonial_fort.png", format="PNG", optimize=True)
+
+
+def generate_clock_face_fort(size: int = 512) -> None:
+    """High-contrast Colombo Fort Clock Tower dial with bronze rim, Roman numerals & hands (RGBA)."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    cx = cy = size // 2
+    r_outer = size // 2 - 6
+    r_dial = r_outer - 22
+
+    # Dark bronze outer bezel ring & warm antique cream dial face (non-blown-out under ACES)
+    draw.ellipse([cx - r_outer, cy - r_outer, cx + r_outer, cy + r_outer], fill=(54, 42, 30, 255), outline=(28, 22, 16, 255), width=6)
+    draw.ellipse([cx - r_dial, cy - r_dial, cx + r_dial, cy + r_dial], fill=(228, 218, 192, 255), outline=(92, 72, 46, 255), width=5)
+    # Inner chapter ring
+    r_chap = int(r_dial * 0.72)
+    draw.ellipse([cx - r_chap, cy - r_chap, cx + r_chap, cy + r_chap], outline=(62, 50, 36, 255), width=3)
+
+    # 60 minute ticks + 12 bold hour ticks
+    for m in range(60):
+        ang = math.radians(m * 6.0 - 90.0)
+        is_hr = (m % 5 == 0)
+        r0 = r_dial - (20 if is_hr else 11)
+        r1 = r_dial - 4
+        w = 5 if is_hr else 2
+        draw.line(
+            [cx + r0 * math.cos(ang), cy + r0 * math.sin(ang), cx + r1 * math.cos(ang), cy + r1 * math.sin(ang)],
+            fill=(26, 22, 18, 255),
+            width=w,
+        )
+
+    # Crisp dark Roman numerals
+    numerals = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
+    f_num = load_font(FONT_SANS_BOLD, 34)
+    r_num = int(r_dial * 0.82)
+    for idx, label in enumerate(numerals):
+        ang = math.radians(idx * 30.0 - 90.0)
+        nx = int(cx + r_num * math.cos(ang))
+        ny = int(cy + r_num * math.sin(ang))
+        _draw_centered_text(draw, nx, ny, label, f_num, (22, 18, 16))
+
+    # Classic 10:10 clock hands (bold dark iron-black with crisp silhouette)
+    def draw_hand(deg_from_12: float, length: float, width_base: float) -> None:
+        ang = math.radians(deg_from_12 - 90.0)
+        perp = ang + math.pi * 0.5
+        tip = (cx + length * math.cos(ang), cy + length * math.sin(ang))
+        tail = (cx - length * 0.18 * math.cos(ang), cy - length * 0.18 * math.sin(ang))
+        p_l = (cx + width_base * math.cos(perp), cy + width_base * math.sin(perp))
+        p_r = (cx - width_base * math.cos(perp), cy - width_base * math.sin(perp))
+        draw.polygon([tail, p_l, tip, p_r], fill=(18, 16, 16, 255))
+
+    draw_hand(305.0, r_dial * 0.52, 11.0)  # Hour hand (~10:10)
+    draw_hand(60.0, r_dial * 0.74, 8.0)    # Minute hand (10 min)
+
+    # Central brass boss
+    draw.ellipse([cx - 16, cy - 16, cx + 16, cy + 16], fill=(164, 126, 48, 255), outline=(24, 20, 16, 255), width=4)
+    img.save(OUT_DIR / "clock_face_fort.png", format="PNG", optimize=True)
+
+
+def generate_laterite_soil(size: int = 512) -> None:
+    """Authentic Sri Lankan red-brown laterite (kabook) roadside shoulder soil texture."""
+    rng = np.random.default_rng(709)
+    macro = tileable_fbm(size, [(4, 0.5), (8, 0.35), (16, 0.15)], seed=211)
+    med = tileable_fbm(size, [(24, 0.55), (48, 0.45)], seed=223)
+    fine = rng.normal(0.0, 1.0, (size, size)).astype(np.float32)
+
+    r = 138.0 + (macro - 0.5) * 26.0 + (med - 0.5) * 18.0 + fine * 9.0
+    g = 84.0 + (macro - 0.5) * 18.0 + (med - 0.5) * 14.0 + fine * 7.0
+    b = 54.0 + (macro - 0.5) * 14.0 + (med - 0.5) * 10.0 + fine * 5.0
+
+    # Small gravel pebbles
+    pebbles = (rng.random((size, size)) > 0.985).astype(np.float32) * 32.0
+    r += pebbles
+    g += pebbles * 0.9
+    b += pebbles * 0.8
+
+    save_rgb(np.stack([r, g, b], axis=-1), "laterite_soil.png")
+
+
+def generate_road_sign_a3(width: int = 1024, height: int = 512) -> None:
+    """Authentic Sri Lankan RDA A3 Highway overhead/roadside trilingual sign."""
+    img = Image.new("RGB", (width, height), (11, 74, 138))
+    draw = ImageDraw.Draw(img)
+
+    # Outer metallic edge + crisp white rounded border
+    draw.rounded_rectangle([12, 12, width - 12, height - 12], radius=28, fill=(11, 74, 138), outline=(246, 248, 250), width=12)
+    draw.rounded_rectangle([32, 32, width - 32, height - 32], radius=18, outline=(196, 218, 242), width=3)
+
+    # Top-left golden A3 Highway shield
+    draw.rounded_rectangle([54, 52, 198, 146], radius=14, fill=(242, 194, 28), outline=(255, 255, 255), width=5)
+    _draw_centered_text(draw, 126, 99, "A3", load_font(FONT_SANS_BOLD, 66), (18, 22, 28))
+
+    # Top-right green E03 Expressway / BIA Airport badge
+    draw.rounded_rectangle([684, 54, 968, 142], radius=14, fill=(14, 114, 58), outline=(255, 255, 255), width=4)
+    _draw_centered_text(draw, 826, 82, "E03 EXPRESSWAY", load_font(FONT_SANS_BOLD, 24), (255, 255, 255))
+    _draw_centered_text(draw, 826, 116, "BIA AIRPORT", load_font(FONT_SANS_BOLD, 24), (246, 214, 62))
+
+    # Upward highway directional arrow (top center)
+    ax = 440
+    draw.polygon([(ax, 54), (ax + 42, 102), (ax + 18, 102), (ax + 18, 146), (ax - 18, 146), (ax - 18, 102), (ax - 42, 102)], fill=(255, 255, 255))
+
+    # Horizontal divider line
+    draw.line([54, 166, width - 54, 166], fill=(224, 236, 248), width=4)
+
+    # Trilingual destination lines (Sinhala, Tamil, English)
+    f_si = load_font(FONT_INDIC_BOLD, 52)
+    f_ta = load_font(FONT_INDIC, 40)
+    f_en = load_font(FONT_SANS_BOLD, 34)
+
+    _draw_centered_text(draw, width // 2, 224, "කොළඹ  -  කටුනායක  -  මීගමුව", f_si, (255, 255, 255))
+    _draw_centered_text(draw, width // 2, 306, "கொழும்பு  -  கட்டுநாயக்க  -  நீர்கொழும்பு", f_ta, (238, 246, 255), 1, (238, 246, 255))
+    _draw_centered_text(draw, width // 2, 396, "A3  COLOMBO - KATUNAYAKE - NEGOMBO", f_en, (255, 226, 74))
+
+    # Subtle mounting rivets in corners
+    for rx, ry in [(46, 46), (width - 46, 46), (46, height - 46), (width - 46, height - 46)]:
+        draw.ellipse([rx - 7, ry - 7, rx + 7, ry + 7], fill=(198, 208, 218), outline=(72, 84, 96), width=2)
+
+    img = _add_plaster_grain(img, strength=3.0, seed=605)
+    img.save(OUT_DIR / "road_sign_a3.png", format="PNG", optimize=True)
+
+
+def generate_bus_stop_sign(width: int = 512, height: int = 1024) -> None:
+    """Authentic Sri Lankan blue & yellow trilingual Bus Halt sign."""
+    img = Image.new("RGB", (width, height), (242, 194, 24))
+    draw = ImageDraw.Draw(img)
+
+    # Outer yellow border + deep Sri Lankan transit blue field
+    draw.rounded_rectangle([14, 14, width - 14, height - 14], radius=34, fill=(10, 66, 136), outline=(242, 194, 24), width=18)
+    draw.rounded_rectangle([38, 38, width - 38, height - 38], radius=22, outline=(255, 255, 255), width=4)
+
+    # White circular emblem at top with clean front-view bus pictogram
+    cx, cy = width // 2, 240
+    draw.ellipse([cx - 146, cy - 146, cx + 146, cy + 146], fill=(250, 252, 255), outline=(242, 194, 24), width=8)
+    # Bus silhouette inside circle
+    draw.rounded_rectangle([cx - 76, cy - 92, cx + 76, cy + 68], radius=18, fill=(10, 66, 136))
+    draw.rounded_rectangle([cx - 60, cy - 64, cx + 60, cy + 2], radius=8, fill=(250, 252, 255))
+    draw.rectangle([cx - 38, cy - 82, cx + 38, cy - 70], fill=(242, 194, 24))
+    # Headlights
+    draw.ellipse([cx - 58, cy + 22, cx - 34, cy + 46], fill=(242, 194, 24))
+    draw.ellipse([cx + 34, cy + 22, cx + 58, cy + 46], fill=(242, 194, 24))
+    # Wheels
+    draw.rounded_rectangle([cx - 64, cy + 66, cx - 32, cy + 96], radius=6, fill=(10, 66, 136))
+    draw.rounded_rectangle([cx + 32, cy + 66, cx + 64, cy + 96], radius=6, fill=(10, 66, 136))
+
+    # Yellow banner strip
+    draw.rectangle([42, 434, width - 42, 540], fill=(242, 194, 24))
+    _draw_centered_text(draw, width // 2, 487, "BUS STOP", load_font(FONT_SANS_BOLD, 68), (12, 34, 72))
+
+    # Sinhala & Tamil lines
+    _draw_centered_text(draw, width // 2, 622, "බස් නැවතුම", load_font(FONT_INDIC_BOLD, 56), (255, 255, 255))
+    _draw_centered_text(draw, width // 2, 718, "பேருந்து நிறுத்தம்", load_font(FONT_INDIC, 38), (234, 244, 255), 1, (234, 244, 255))
+
+    # Route info footer
+    draw.line([68, 790, width - 68, 790], fill=(242, 194, 24), width=4)
+    _draw_centered_text(draw, width // 2, 846, "A3 HIGHWAY", load_font(FONT_SANS_BOLD, 34), (242, 194, 24))
+    _draw_centered_text(draw, width // 2, 906, "187 • 240 • SLTB 01", load_font(FONT_SANS_BOLD, 30), (255, 255, 255))
+
+    img = _add_plaster_grain(img, strength=3.0, seed=606)
+    img.save(OUT_DIR / "bus_stop_sign.png", format="PNG", optimize=True)
+
+
+def main() -> None:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    print(f"[texture_gen] Generating PBR world textures into {OUT_DIR} ...")
+    generate_asphalt_set(1024)
+    generate_grass_tropical(1024)
+    generate_sand_beach(1024)
+    generate_water_ocean(1024)
+    generate_concrete_sidewalk(1024)
+    generate_bridge_concrete(1024)
+    generate_shop_facade_1(1024)
+    generate_shop_facade_2(1024)
+    generate_shop_facade_3(1024)
+    generate_colonial_fort(1024)
+    generate_clock_face_fort(512)
+    generate_laterite_soil(512)
+    generate_road_sign_a3(1024, 512)
+    generate_bus_stop_sign(512, 1024)
+    print("[texture_gen] Done! Generated 17 world textures.")
+
+
+if __name__ == "__main__":
+    main()

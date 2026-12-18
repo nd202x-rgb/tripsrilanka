@@ -1,0 +1,20 @@
+# Godot 4 cache & imports
+.godot/
+
+# Large evidence files & build artifacts (never commit to GitHub)
+artifacts/
+builds/
+*.mp4
+*.avi
+*.mkv
+*.webm
+*.exe
+*.pck
+*.zip
+*.x86_64
+*.log
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
