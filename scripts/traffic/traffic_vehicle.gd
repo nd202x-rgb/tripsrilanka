@@ -264,6 +264,19 @@ func _physics_process(delta: float) -> void:
 		_begin_hidden_recycle()
 
 	# === 7. Lateral positioning / overtake drift ===
+	# CONTINUOUS overtake safety monitoring: the pre-commit corridor check is
+	# only a snapshot, so while committed we re-scan the opposing lane every
+	# physics frame.  If an opposing AI vehicle or the player enters the passing
+	# corridor after the overtake has started, ABORT immediately: drop back into
+	# the home lane and brake behind the slow lead vehicle instead of clipping.
+	if _overtake_side > 0.0:
+		if not _manager.is_opposite_lane_clear(self, -14.0, 38.0):
+			_overtake_side = 0.0
+			_overtake_timer = -2.6 # cooling period before a re-attempt is allowed
+			# Evasion braking: shed speed so the tuck-back-in happens behind the
+			# vehicle being passed rather than alongside it.
+			current_speed_kmh = maxf(0.0, current_speed_kmh - 26.0 * delta * 3.0)
+			target_speed = minf(target_speed, base_speed_kmh * 0.4)
 	var base_lat: float = _base_lateral()
 	var desired_lat: float = base_lat
 	if _overtake_side > 0.0:

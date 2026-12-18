@@ -194,20 +194,68 @@ func _player_gap(tv: TrafficVehicle, scan_dist: float) -> float:
 	var p_lat: float = (ppos - xf.origin).dot(right_v)
 	if absf(p_lat - tv._lateral) > 3.0:
 		return -1.0
-	return maxf(0.0, d - tv.length_m * 0.5 - 3.5)
+
+	# High-priority braking must respect the player's REAL forward direction and
+	# vehicle length, not a one-size-fits-all allowance: a stationary 10.5 m bus
+	# broadside across the lane needs very different clearance to a 2.5 m tuk-tuk
+	# driving straight.  Measure the collision footprint from the live vehicle
+	# spec and project it along the road direction using the player's heading —
+	# the effective longitudinal extent shrinks to the vehicle WIDTH when the
+	# player is perpendicular (e.g. mid-U-turn) and grows to the full bus length
+	# when aligned with the carriageway.
+	var player_half_len: float = 2.5
+	var player_half_wid: float = 1.0
+	var player_fwd: Vector3 = Vector3.FORWARD
+	var player_speed_kmh: float = 0.0
+	if _player is VehicleController:
+		var vc: VehicleController = _player as VehicleController
+		var csz: Vector3 = vc.spec.get("collision_size", Vector3(1.8, 2.0, 5.0)) as Vector3
+		player_half_len = csz.z * 0.5
+		player_half_wid = csz.x * 0.5
+		player_fwd = -vc.global_transform.basis.z
+		player_speed_kmh = vc.speed_kmh
+	else:
+		player_fwd = -_player.global_transform.basis.z
+	player_fwd.y = 0.0
+	if player_fwd.length_squared() < 0.001:
+		player_fwd = Vector3.FORWARD
+	else:
+		player_fwd = player_fwd.normalized()
+	var road_fwd: Vector3 = (-xf.basis.z).normalized() * float(tv.direction_sign)
+	road_fwd.y = 0.0
+	road_fwd = road_fwd.normalized()
+	var align: float = clampf(absf(player_fwd.dot(road_fwd)), 0.0, 1.0)
+	var effective_half: float = lerpf(player_half_wid, player_half_len, align)
+
+	# A player still rolling forward eats into the gap: extend the required
+	# clearance by their instantaneous stopping roll-out so a 10 m bus braking
+	# ahead of AI is never clipped at the tail.
+	var roll_ahead: float = 0.0
+	if player_fwd.dot(road_fwd) > 0.2:
+		roll_ahead = clampf(player_speed_kmh / 3.6 * 0.45, 0.0, 6.0)
+
+	return maxf(0.0, d - tv.length_m * 0.5 - effective_half - roll_ahead - 1.0)
 
 
-func is_opposite_lane_clear(tv: TrafficVehicle) -> bool:
+func is_opposite_lane_clear(tv: TrafficVehicle, rear_margin: float = -20.0, front_margin: float = 55.0) -> bool:
 	for other: TrafficVehicle in vehicles:
 		if other.direction_sign == tv.direction_sign:
 			continue
+		if not other.visible:
+			continue
 		var d: float = (other.curve_offset - tv.curve_offset) * float(tv.direction_sign)
-		if d > -20.0 and d < 55.0:
+		# Closing-speed aware corridor: fast oncoming traffic effectively enters
+		# the passing corridor sooner, so scale the forward margin with its speed.
+		var dynamic_front: float = front_margin + maxf(0.0, other.current_speed_kmh - 30.0) * 0.45
+		if d > rear_margin and d < dynamic_front:
 			return false
 	if _player != null and is_instance_valid(_player):
 		var p_off: float = _curve.get_closest_offset(_player.global_position)
 		var pd: float = (p_off - tv.curve_offset) * float(tv.direction_sign)
-		if pd > -15.0 and pd < 45.0:
+		var p_front: float = front_margin * 0.82
+		if _player is VehicleController:
+			p_front += clampf((_player as VehicleController).speed_kmh, 0.0, 90.0) * 0.4
+		if pd > -15.0 and pd < p_front:
 			# Player could be in either lane; be conservative
 			return false
 	return true
@@ -249,8 +297,12 @@ func bus_stop_pullin_distance(tv: TrafficVehicle) -> float:
 # === Phase 4 minimap dependency ===
 
 func get_nearby_vehicle_positions(center: Vector3 = Vector3.ZERO, radius: float = 250.0) -> Array[Vector3]:
+	# Positions are ALWAYS radius-filtered around `center` — including legitimate
+	# queries centered at/near the world origin. There is no Vector3.ZERO sentinel:
+	# callers that genuinely want every AI vehicle regardless of distance pass
+	# radius <= 0.0 (documented opt-out), never an implicit magic position.
 	var result: Array[Vector3] = []
-	var use_filter: bool = center != Vector3.ZERO
+	var use_filter: bool = radius > 0.0
 	for tv: TrafficVehicle in vehicles:
 		if not is_instance_valid(tv):
 			continue

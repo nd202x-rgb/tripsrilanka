@@ -62,6 +62,7 @@ func _ready() -> void:
 	route_manager = RouteManager.new()
 	route_manager.name = "RouteManager"
 	add_child(route_manager)
+	route_manager.route_completed.connect(_on_route_completed)
 
 	passenger_system = PassengerSystem.new()
 	passenger_system.name = "PassengerSystem"
@@ -164,6 +165,18 @@ func _select_route_for_vehicle(vehicle_id: String) -> void:
 		route_id = "sltb_01"
 	GameState.selected_route_id = route_id
 	route_manager.select_route(route_id)
+
+
+func _on_route_completed(completed_route_id: String, reward_lkr: int) -> void:
+	# Spec contract: a finished route must NEVER silently reset.  Termination
+	# or loop restart is always announced on the HUD route banner flash line.
+	if hud == null:
+		return
+	var rname: String = completed_route_id.to_upper().replace("_", " ")
+	if route_manager != null and route_manager.loop_routes:
+		hud.flash_route_message("ROUTE COMPLETE!  +Rs.%d BONUS  —  LOOPING BACK TO FIRST STOP  [%s]" % [reward_lkr, rname], 7.5)
+	else:
+		hud.flash_route_message("ROUTE COMPLETE!  +Rs.%d BONUS  —  SERVICE FINISHED AT TERMINUS  [%s]" % [reward_lkr, rname], 8.0)
 
 
 func _on_camera_mode_changed(_idx: int, mode_name: String) -> void:

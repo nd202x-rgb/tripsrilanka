@@ -115,6 +115,14 @@ func _ready() -> void:
 	vehicle.linear_velocity = fwd0 * 10.5 # 38 km/h rolling start
 	vehicle.set_headlights(true)
 
+	# Dense, legible opening-traffic choreography: REAL TrafficVehicle instances
+	# positioned so frames 0-135 visibly prove smooth two-lane left-hand
+	# following — a same-direction flow ahead of the bus (car, van, bus, slow
+	# lorry) plus a continuous southbound stream passing on the opposing lane.
+	# After seeding, every vehicle remains fully AI-driven (gap braking,
+	# red-light compliance, filtering, overtaking) for the rest of the take.
+	_seed_opening_traffic(spawn_off)
+
 	camera_rig = CameraRig.new()
 	camera_rig.name = "CameraRig"
 	add_child(camera_rig)
@@ -385,6 +393,70 @@ func _queue_ai_at_railway() -> void:
 			tv.current_speed_kmh = 0.0
 			tv.visible = true
 			sb_done += 1
+
+
+func _seed_opening_traffic(spawn_off: float) -> void:
+	# Northbound flow ahead of the player bus: staggered gaps at realistic
+	# following distances and speeds so the camera sees genuine lane discipline,
+	# gap-keeping and no pileups.  Southbound stream is seeded on the opposing
+	# lane so oncoming traffic visibly streams past during the whole segment.
+	var nb_plan: Array = [
+		# [model_key, delta_offset ahead of spawn, speed_kmh]
+		["prius", 26.0, 34.0],
+		["hiace", 46.0, 32.0],
+		["sltb", 78.0, 30.0],
+		["lorry", 112.0, 24.0],
+	]
+	var sb_plan: Array = [
+		["alto", 8.0, 44.0],
+		["prius", 34.0, 48.0],
+		["tuktuk", 60.0, 36.0],
+		["motorcycle", 86.0, 52.0],
+		["hiace", 116.0, 46.0],
+	]
+	var curve_len: float = road_curve.get_baked_length()
+	var used: Dictionary = {}
+	for plan: Array in nb_plan:
+		var tv: TrafficVehicle = _find_free_traffic_vehicle(str(plan[0]), 1, used)
+		if tv == null:
+			continue
+		tv.curve_offset = clampf(spawn_off + float(plan[1]), 8.0, curve_len - 8.0)
+		tv._lateral = tv._base_lateral()
+		tv.current_speed_kmh = float(plan[2])
+		tv.visible = true
+		tv._recycle_state = 0
+		tv._update_transform(0.0)
+	for plan: Array in sb_plan:
+		var tv2: TrafficVehicle = _find_free_traffic_vehicle(str(plan[0]), -1, used)
+		if tv2 == null:
+			continue
+		# Southbound vehicles travel toward decreasing offsets: place them just
+		# north of the bus so they sweep past the camera during the opening.
+		tv2.curve_offset = clampf(spawn_off + float(plan[1]) + 30.0, 8.0, curve_len - 8.0)
+		tv2._lateral = tv2._base_lateral()
+		tv2.current_speed_kmh = float(plan[2])
+		tv2.visible = true
+		tv2._recycle_state = 0
+		tv2._update_transform(0.0)
+
+
+func _find_free_traffic_vehicle(key: String, dir_sign: int, used: Dictionary) -> TrafficVehicle:
+	for tv: TrafficVehicle in traffic_manager.vehicles:
+		if not is_instance_valid(tv) or used.has(tv.get_instance_id()):
+			continue
+		if tv.direction_sign != dir_sign:
+			continue
+		if tv.name.get_slice("_", 1) == key:
+			used[tv.get_instance_id()] = true
+			return tv
+	# Fall back to any same-direction vehicle so the seeding never silently thins.
+	for tv2: TrafficVehicle in traffic_manager.vehicles:
+		if not is_instance_valid(tv2) or used.has(tv2.get_instance_id()):
+			continue
+		if tv2.direction_sign == dir_sign:
+			used[tv2.get_instance_id()] = true
+			return tv2
+	return null
 
 
 func _log_traffic_debug() -> void:

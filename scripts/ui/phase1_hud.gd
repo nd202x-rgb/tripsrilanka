@@ -32,6 +32,27 @@ var _challenge_score: Label
 var _active_vehicle_name: String = "Ashok Leyland Viking Private Bus"
 var _active_route_label: String = "ROUTE 187 • PRIVATE EXPRESS"
 
+# Transient high-visibility route event flash (route completion/loop restart,
+# big fare bonuses).  While active it overrides the contextual prompt line so
+# the player always sees loop/restart events instead of them passing silently.
+var _flash_text: String = ""
+var _flash_timer: float = 0.0
+
+
+func flash_route_message(text: String, duration: float = 6.0) -> void:
+	_flash_text = text
+	_flash_timer = duration
+	if _route_prompt != null:
+		_route_prompt.text = text
+		_route_prompt.add_theme_color_override("font_color", Color(1.0, 0.72, 0.20))
+
+
+func _process(delta: float) -> void:
+	if _flash_timer > 0.0:
+		_flash_timer -= delta
+		if _flash_timer <= 0.0:
+			_flash_text = ""
+
 
 func _ready() -> void:
 	layer = 10
@@ -403,8 +424,15 @@ func update_route_status(status: Dictionary) -> void:
 		_route_money.text = "INCOME Rs. %d  |  WALLET Rs. %d" % [int(status.get("income_lkr", 0)), int(status.get("wallet_lkr", 0))]
 
 	var prompt_txt: String = str(status.get("prompt", ""))
+	if not _flash_text.is_empty():
+		# Route completion / loop-restart flash takes priority over the ordinary
+		# contextual prompt for its full duration — never silently reset.
+		prompt_txt = _flash_text
+		_route_prompt.add_theme_color_override("font_color", Color(1.0, 0.72, 0.20))
 	_route_prompt.text = prompt_txt
-	if bool(status.get("boarding", false)):
+	if not _flash_text.is_empty():
+		pass # flash colour already applied above
+	elif bool(status.get("boarding", false)):
 		_route_prompt.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
 	elif prompt_txt.begins_with("STOP COMPLETE"):
 		_route_prompt.add_theme_color_override("font_color", Color(0.40, 1.0, 0.55))
