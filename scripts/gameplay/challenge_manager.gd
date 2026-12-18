@@ -17,6 +17,11 @@ const CHALLENGE_NAMES: Dictionary = {
 	"precision_parking": "PRECISION BUS-BAY PARKING",
 }
 
+# Smooth Passenger Transport completion contract: finish 4 bus stops within the
+# time limit with a smoothness score; route completion also ends it early.
+const SMOOTH_STOP_TARGET: int = 4
+const SMOOTH_TIME_LIMIT: float = 420.0
+
 var active_challenge: String = ""
 var player: VehicleController = null
 var route_manager: RouteManager = null
@@ -140,6 +145,10 @@ func _on_passengers_processed(_stop_id: String, boarded: int, alighted: int, far
 			_last_bonus = bonus_s
 		_last_message = "GENTLE STOP BONUS Rs. %d" % bonus_s if gentle else "Harsh stop — reduced bonus Rs. %d" % bonus_s
 		score_updated.emit(active_challenge, get_smoothness_percent())
+		# Stop-count completion: the challenge has a real outcome instead of
+		# running indefinitely.
+		if _stops_completed >= SMOOTH_STOP_TARGET:
+			_finish_smooth_transport(true)
 	elif active_challenge == "precision_parking":
 		_grade_precision_parking()
 
@@ -193,7 +202,32 @@ func _grade_precision_parking() -> void:
 		challenge_completed.emit("precision_parking", bonus)
 
 
+func _finish_smooth_transport(completed: bool) -> void:
+	if active_challenge != "smooth_transport":
+		return
+	var smoothness: float = get_smoothness_percent()
+	if completed and smoothness >= 35.0:
+		# Final scoring: base completion award scaled by smoothness, plus a
+		# per-gentle-stop premium. Collisions cap the achievable grade.
+		var bonus: int = 400 + int(smoothness * 14.0) + _gentle_stops * 120
+		if _collision_events > 0:
+			bonus = int(bonus * 0.45)
+		GameState.add_money(bonus)
+		_last_bonus = bonus
+		_last_message = "SMOOTH TRANSPORT COMPLETE %.0f%% +Rs.%d" % [smoothness, bonus]
+		challenge_completed.emit("smooth_transport", bonus)
+	else:
+		var reason: String = "TIME EXPIRED" if not completed else "TOO ROUGH %.0f%%" % smoothness
+		_last_message = "SMOOTH TRANSPORT FAILED — %s" % reason
+		challenge_failed.emit("smooth_transport")
+	active_challenge = ""
+
+
 func _on_route_completed(_rid: String, _reward: int) -> void:
+	if active_challenge == "smooth_transport":
+		# Finishing the whole route early also completes the smooth challenge.
+		_finish_smooth_transport(_stops_completed >= 2)
+		return
 	if active_challenge == "time_trial":
 		var remaining: float = maxf(0.0, _time_limit - _elapsed)
 		var bonus: int = 2000 + int(remaining * 25.0)
@@ -224,6 +258,9 @@ func _process(delta: float) -> void:
 			active_challenge = ""
 	elif active_challenge == "smooth_transport":
 		_sample_smoothness(delta)
+		# Time-based completion/failure: never runs indefinitely.
+		if _elapsed > SMOOTH_TIME_LIMIT:
+			_finish_smooth_transport(_stops_completed >= 2)
 
 
 func _update_parking_inputs() -> void:
@@ -304,7 +341,10 @@ func get_challenge_status() -> Dictionary:
 			status["smoothness"] = get_smoothness_percent()
 			status["harsh_events"] = _harsh_accel_events + _harsh_brake_events + _harsh_steer_events
 			status["collisions"] = _collision_events
-			status["objective"] = "DRIVE SMOOTHLY — NO HARSH INPUTS OR COLLISIONS"
+			status["stops_completed"] = _stops_completed
+			status["stop_target"] = SMOOTH_STOP_TARGET
+			status["time_remaining_s"] = maxf(0.0, SMOOTH_TIME_LIMIT - _elapsed)
+			status["objective"] = "COMPLETE %d STOPS SMOOTHLY BEFORE TIME RUNS OUT" % SMOOTH_STOP_TARGET
 		"precision_parking":
 			status["best_grade"] = _parking_best_grade
 			status["best_score"] = _parking_best_score

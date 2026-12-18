@@ -89,6 +89,55 @@ func _spawn_vehicles() -> void:
 		vehicles.append(tv)
 
 
+func find_clear_recycle_offset(tv: TrafficVehicle) -> float:
+	# Manager-mediated endpoint re-entry search. Vehicles used to reappear at a
+	# fixed 14 m / end-14 m curve coordinate after a fixed pause, which could
+	# eventually superimpose multiple recycled vehicles or drop one directly on
+	# top of the player. Scan progressively deeper slots with deterministic jitter
+	# and require longitudinal clearance from active same-direction traffic plus
+	# the player before TrafficVehicle re-enables visibility/collision.
+	if tv == null or _curve == null:
+		return -1.0
+	var curve_len: float = _curve.get_baked_length()
+	var entry_base: float = 14.0 if tv.direction_sign > 0 else curve_len - 14.0
+	var search_sign: float = float(tv.direction_sign)
+	for step: int in range(24):
+		var pseudo_jitter: float = fmod(float(tv.get_instance_id() % 89) * 0.071 + float(step) * 0.43, 4.6) - 2.3
+		var candidate: float = entry_base + search_sign * (float(step) * 7.0 + pseudo_jitter)
+		if candidate < 7.0 or candidate > curve_len - 7.0:
+			continue
+		if _is_recycle_slot_clear(tv, candidate):
+			return candidate
+	return -1.0
+
+
+func _is_recycle_slot_clear(tv: TrafficVehicle, candidate_offset: float) -> bool:
+	for other: TrafficVehicle in vehicles:
+		if other == tv or not is_instance_valid(other):
+			continue
+		# Hidden depot vehicles have collision disabled and will themselves perform
+		# this same manager-mediated scan before re-entry, so only active/visible
+		# vehicles reserve physical space.
+		if not other.visible:
+			continue
+		if other.direction_sign != tv.direction_sign:
+			continue
+		var longitudinal_gap: float = absf(other.curve_offset - candidate_offset) - (other.length_m + tv.length_m) * 0.5
+		var lateral_gap: float = absf(other._lateral - tv._base_lateral())
+		if longitudinal_gap < 9.0 and lateral_gap < 3.2:
+			return false
+
+	if _player != null and is_instance_valid(_player):
+		var p_off: float = _curve.get_closest_offset(_player.global_position)
+		if absf(p_off - candidate_offset) < tv.length_m * 0.5 + 16.0:
+			var xf: Transform3D = _curve.sample_baked_with_rotation(candidate_offset, true)
+			var right_v: Vector3 = xf.basis.x.normalized()
+			var player_lat: float = (_player.global_position - xf.origin).dot(right_v)
+			if absf(player_lat - tv._base_lateral()) < 3.8:
+				return false
+	return true
+
+
 # === Queries used by TrafficVehicle ===
 
 func scan_ahead(tv: TrafficVehicle, scan_dist: float) -> Dictionary:

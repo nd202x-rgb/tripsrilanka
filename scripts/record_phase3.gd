@@ -4,7 +4,7 @@ extends Node3D
 ##   0.0s - 4.5s  (frames   0..134): Silver Arrow Luxury driving through live left-hand AI traffic past a working traffic light
 ##   4.5s - 8.5s  (frames 135..254): continuous pull-in to the glowing Fort bus bay, doors open, passengers board,
 ##                                   bell + LKR fare, then the bus pulls back into traffic BEFORE the segment ends
-##   8.5s - 12.0s (frames 255..359): cinematic cut to the 3 custom modified buses showcase + Ja-Ela railway crossing train
+##   8.5s - 12.0s (frames 255..359): cinematic cut to the 3 custom modified buses + Ja-Ela crossing warning/closing/closed booms and train
 ##
 ## CONTINUITY CONTRACT: segments 1+2 are one single unassisted continuous drive —
 ## no teleports, no forced re-positioning. The only cut in the whole video is the
@@ -58,11 +58,17 @@ func _ready() -> void:
 	add_child(traffic_manager)
 	traffic_manager.setup(road_curve, vehicle)
 
-	# Fast-forward railway cycle so the train is right at the crossing during the
-	# 10.6-12s railway shot (warning at 2.2s, closing 4.2-6.7s, train start 6.7s,
-	# consist reaches the crossing center at ~11s sweeping through the frame).
+	# Railway cycle timing is deterministic for the cinematic; the actual visible
+	# WARNING/CLOSING/CLOSED sequence is restarted precisely at the 9.87s cut below.
 	if traffic_manager.railway != null:
 		traffic_manager.railway._open_time = 2.2
+		# The final cinematic compresses the crossing cycle so the video records
+		# WARNING, CLOSING and a fully CLOSED striped boom before the train sweeps
+		# through. Normal gameplay keeps the realistic RailwayCrossing defaults.
+		traffic_manager.railway.warning_duration = 0.35
+		traffic_manager.railway.closing_duration = 0.75
+		traffic_manager.railway.train_start_offset = -30.0
+		traffic_manager.railway.train_speed = 30.0
 
 	# Fort traffic light choreography: green as the bus crosses the stop line at
 	# ~1.5-2s, then cycling naturally to amber (~4s) and red (~7s) so the signal
@@ -86,22 +92,27 @@ func _ready() -> void:
 	passenger_system.name = "PassengerSystem"
 	add_child(passenger_system)
 	passenger_system.setup(route_manager, vehicle)
+	# Pre-seed onboard passengers so the Fort stop demonstrates VISIBLE ALIGHTING
+	# figures stepping out of the front door before the waiting crowd boards.
+	passenger_system.passengers_onboard = 12
 
 	var stop: Dictionary = route_manager.get_current_stop()
 	_stop_trigger = stop.get("trigger_pos", Vector3(0.0, 0.0, -450.0)) as Vector3
 	_stop_forward = stop.get("forward", Vector3.FORWARD) as Vector3
 
-	# Spawn the Silver Arrow bus ~46m south of the Fort stop in the northbound
-	# left lane, ALREADY ROLLING at 33 km/h — a continuous unassisted drive:
-	# cruise through the Fort traffic light, then brake into the glowing bay.
+	# Spawn the Silver Arrow bus ~52m south of the Fort stop in the northbound
+	# left lane, ALREADY ROLLING at 38 km/h — a continuous unassisted drive.
+	# The Fort traffic light (curve offset ~540) sits ~14m ahead of the spawn,
+	# so the opening frames read a large legible GREEN signal as the bus
+	# lawfully proceeds through it, followed by amber/red cycling behind us.
 	var stop_off: float = float(stop.get("curve_offset", 500.0))
-	var spawn_off: float = maxf(20.0, stop_off - 46.0)
+	var spawn_off: float = maxf(20.0, stop_off - 44.0)
 	var xf: Transform3D = road_curve.sample_baked_with_rotation(spawn_off, true)
 	var right_v: Vector3 = xf.basis.x.normalized()
 	var spawn_pos: Vector3 = xf.origin - right_v * ColomboNegomboData.LANE_OFFSET + Vector3(0.0, 0.16, 0.0)
 	vehicle.global_transform = Transform3D(xf.basis, spawn_pos)
 	var fwd0: Vector3 = (-xf.basis.z).normalized()
-	vehicle.linear_velocity = fwd0 * 9.2 # 33 km/h rolling start
+	vehicle.linear_velocity = fwd0 * 10.5 # 38 km/h rolling start
 	vehicle.set_headlights(true)
 
 	camera_rig = CameraRig.new()
@@ -171,29 +182,37 @@ func _physics_process(_delta: float) -> void:
 	# Throttle/brake choreography: cruise at ~36 km/h through the light, brake
 	# into the bay, full stop for boarding, then pull back into traffic.
 	if _departing:
-		# Pull back out of the bay into the traffic lane before the segment ends
-		if vehicle.speed_kmh < 24.0:
-			vehicle.ai_throttle = 0.85
+		# Pull back out of the bay into the traffic lane before the segment ends.
+		# Full throttle until 22 km/h so the bus is genuinely rolling in traffic
+		# (not crawling at 4 km/h) when the 8.5s cinematic cut arrives.
+		if vehicle.speed_kmh < 22.0:
+			vehicle.ai_throttle = 1.0
 			vehicle.ai_brake = 0.0
 		else:
-			vehicle.ai_throttle = 0.30
+			vehicle.ai_throttle = 0.35
 			vehicle.ai_brake = 0.0
 	elif dist_to_stop > 24.0:
-		if vehicle.speed_kmh < 36.0:
+		if vehicle.speed_kmh < 34.0:
 			vehicle.ai_throttle = 0.9
 			vehicle.ai_brake = 0.0
 		else:
 			vehicle.ai_throttle = 0.28
 			vehicle.ai_brake = 0.0
 	elif dist_to_stop > 3.0:
-		# Braking approach into the bay
-		var approach_speed: float = clampf((dist_to_stop - 2.4) * 2.6, 3.5, 24.0)
-		if vehicle.speed_kmh > approach_speed:
+		# Braking approach into the bay: firm continuous air-brake deceleration
+		# with NO throttle creep — the bus must drop below the 4.5 km/h boarding
+		# threshold as early as possible so the dwell+departure fit in 4.5-8.5s.
+		var approach_speed: float = clampf((dist_to_stop - 2.4) * 3.8, 2.5, 30.0)
+		if vehicle.speed_kmh > approach_speed + 0.8:
 			vehicle.ai_throttle = 0.0
-			vehicle.ai_brake = 0.55
-		else:
-			vehicle.ai_throttle = 0.3
+			vehicle.ai_brake = 1.0
+		elif vehicle.speed_kmh < 1.5 and not (passenger_system != null and passenger_system.boarding):
+			# Anti-stall: never strand the bus short of the bay trigger zone.
+			vehicle.ai_throttle = 0.38
 			vehicle.ai_brake = 0.0
+		else:
+			vehicle.ai_throttle = 0.0
+			vehicle.ai_brake = 0.25
 	else:
 		# Inside the bay: hold the bus at a full standstill for boarding
 		vehicle.ai_throttle = 0.0
@@ -204,6 +223,13 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_frame_idx += 1
+
+	if _frame_idx % 20 == 0 and _frame_idx < 260 and vehicle != null:
+		print("[record_phase3] t=%.2f spd=%.1f dist_stop=%.1f doors=%s boarding=%s pax=%d" % [
+			_frame_idx / 30.0, vehicle.speed_kmh, vehicle.global_position.distance_to(_stop_trigger),
+			str(vehicle.doors_open), str(passenger_system.boarding if passenger_system != null else false),
+			passenger_system.passengers_onboard if passenger_system != null else 0,
+		])
 
 	# HUD telemetry/location + route banner
 	if world != null and vehicle != null and hud != null:
@@ -219,6 +245,10 @@ func _process(delta: float) -> void:
 	# High wide follow-cam (free cam tracking the bus) so BOTH lanes of the A3,
 	# same-lane traffic ahead, overtaking motorcycles, oncoming southbound traffic
 	# and the Fort signal pole are all visible — nothing hidden behind the bus body.
+	# High wide follow-cam offset toward the road centreline: same-lane traffic
+	# ahead is no longer occluded by the bus body, oncoming southbound traffic
+	# streams past on the right of frame and the Fort signal pole (left road
+	# edge) stays legible as the bus approaches and passes it on green.
 	if (_frame_idx >= 1 and _frame_idx < 150) or (_departing and _frame_idx < 255):
 		var bus_pos: Vector3 = vehicle.global_position
 		var bus_fwd: Vector3 = -vehicle.global_transform.basis.z
@@ -227,21 +257,23 @@ func _process(delta: float) -> void:
 		var bus_right: Vector3 = vehicle.global_transform.basis.x
 		bus_right.y = 0.0
 		bus_right = bus_right.normalized()
-		var cam_p: Vector3 = bus_pos - bus_fwd * 12.0 + Vector3(0.0, 6.4, 0.0) + bus_right * 3.2
-		var look_p: Vector3 = bus_pos + bus_fwd * 21.0 + Vector3(0.0, 0.4, 0.0)
+		var cam_p: Vector3 = bus_pos - bus_fwd * 13.0 + Vector3(0.0, 7.2, 0.0) + bus_right * 4.6
+		var look_p: Vector3 = bus_pos + bus_fwd * 23.0 - bus_right * 1.4 + Vector3(0.0, 0.3, 0.0)
 		if camera_rig.current_mode != CameraRig.CamMode.FREE_CAM:
 			camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
 		_set_free_cam(cam_p, look_p)
-	if _frame_idx == 66 and not _saved_traffic:
+	if _frame_idx == 58 and not _saved_traffic:
 		_saved_traffic = true
 		_save_screenshot("phase3_traffic_drive.png")
-	if _frame_idx == 66 or _frame_idx == 150:
+	if _frame_idx == 58 or _frame_idx == 150:
 		_log_traffic_debug()
 
 	# === SEGMENT 2 (4.5..8.5s): BUS STOP PICKUP — continuous, unassisted ===
-	# Door opening is purely state-driven: rolling slowly inside the bay.
+	# Door opening is purely state-driven: rolling slowly inside the bay.  The
+	# thresholds are slightly generous so the doors open as the bus glides to a
+	# stop rather than after a long stationary wait.
 	if not _doors_opened and _frame_idx < 250:
-		if vehicle.speed_kmh < 4.2 and vehicle.global_position.distance_to(_stop_trigger) < 9.0:
+		if vehicle.speed_kmh < 6.8 and vehicle.global_position.distance_to(_stop_trigger) < 11.0:
 			_doors_opened = true
 			if not vehicle.doors_open:
 				vehicle.toggle_doors()
@@ -260,7 +292,7 @@ func _process(delta: float) -> void:
 		camera_rig.auto_orbit_speed = 0.12
 		camera_rig.set_camera_mode(CameraRig.CamMode.EXTERIOR_ORBIT)
 
-	if _frame_idx == 200 and not _saved_pickup:
+	if _frame_idx == 186 and not _saved_pickup:
 		_saved_pickup = true
 		_save_screenshot("phase3_bus_stop_pickup.png")
 
@@ -278,25 +310,36 @@ func _process(delta: float) -> void:
 	# === SEGMENT 3 (8.5..12s): CUSTOM BUS SHOWCASE + JA-ELA RAILWAY CROSSING ===
 	if _frame_idx == 255:
 		_setup_custom_bus_showcase()
-	if _frame_idx > 255 and _frame_idx <= 318:
-		var t: float = clampf(float(_frame_idx - 255) / 62.0, 0.0, 1.0)
+	if _frame_idx == 264:
+		# Start the crossing sequence EARLY: the booms are still finishing their
+		# lowering sweep as the camera cuts in at 9.87s, real AI vehicles are
+		# queued behind the striped booms, and the train sweeps through live
+		# on camera at ~10.9-12s broadside.
+		if traffic_manager.railway != null:
+			traffic_manager.railway.force_warning_sequence()
+		_queue_ai_at_railway()
+	if _frame_idx > 255 and _frame_idx <= 295:
+		var t: float = clampf(float(_frame_idx - 255) / 39.0, 0.0, 1.0)
 		var cam_start := Vector3(8.6, 2.4, -63.5)
 		var cam_end := Vector3(-8.2, 2.9, -62.5)
 		var cam_pos: Vector3 = cam_start.lerp(cam_end, t)
 		var look_target := Vector3(0.0, 1.7, -50.5)
 		_set_free_cam(cam_pos, look_target)
-		if _frame_idx == 283 and not _saved_buses:
+		if _frame_idx == 276 and not _saved_buses:
 			_saved_buses = true
 			_save_screenshot("phase3_custom_buses.png")
-	if _frame_idx == 319:
+	if _frame_idx == 296:
 		_cut_to_railway_crossing()
-	if _frame_idx > 319 and _frame_idx <= 359:
-		var t2: float = clampf(float(_frame_idx - 319) / 39.0, 0.0, 1.0)
+	if _frame_idx > 296 and _frame_idx <= 359:
+		var t2: float = clampf(float(_frame_idx - 296) / 62.0, 0.0, 1.0)
 		if traffic_manager.railway != null:
 			var xc_pos: Vector3 = traffic_manager.railway.global_position
-			var cam_pos2: Vector3 = xc_pos + Vector3(-13.5 + t2 * 3.0, 5.8, 15.5 - t2 * 3.5)
-			_set_free_cam(cam_pos2, xc_pos + Vector3(-4.0, 1.4, 0.0))
-		if _frame_idx == 340 and not _saved_railway:
+			# Elevated three-quarter view DOWN the road: the striped booms and the
+			# queued northbound AI vehicles read in the foreground while the train
+			# sweeps across broadside in the mid-ground — never inside the consist.
+			var cam_pos2: Vector3 = xc_pos + Vector3(-7.5 + t2 * 2.0, 7.6, 20.5 - t2 * 2.5)
+			_set_free_cam(cam_pos2, xc_pos + Vector3(-1.5, 0.9, -3.5))
+		if _frame_idx == 308 and not _saved_railway:
 			_saved_railway = true
 			_save_screenshot("phase3_railway_crossing.png")
 
@@ -313,6 +356,35 @@ func _process(delta: float) -> void:
 		])
 	elif _frame_idx >= 360:
 		get_tree().quit()
+
+
+func _queue_ai_at_railway() -> void:
+	# Choreograph REAL AI vehicles stopped at the lowered Ja-Ela barrier: a mixed
+	# queue northbound (car + van) and a tuk-tuk southbound.  These are genuine
+	# TrafficVehicle instances — they remain curve/railway-state driven and pull
+	# away naturally when the boom reopens after the train passes.
+	if traffic_manager == null or traffic_manager.railway == null:
+		return
+	var xc_off: float = traffic_manager.railway.curve_offset
+	var nb_done: int = 0
+	var sb_done: int = 0
+	var nb_keys: Array[String] = ["prius", "hiace"]
+	for tv: TrafficVehicle in traffic_manager.vehicles:
+		if not is_instance_valid(tv):
+			continue
+		var key: String = tv.name.get_slice("_", 1)
+		if tv.direction_sign > 0 and nb_done < nb_keys.size() and key == nb_keys[nb_done]:
+			tv.curve_offset = xc_off - 13.0 - float(nb_done) * (tv.length_m + 3.2)
+			tv._lateral = tv._base_lateral()
+			tv.current_speed_kmh = 0.0
+			tv.visible = true
+			nb_done += 1
+		elif tv.direction_sign < 0 and sb_done < 1 and key == "tuktuk":
+			tv.curve_offset = xc_off + 12.5
+			tv._lateral = tv._base_lateral()
+			tv.current_speed_kmh = 0.0
+			tv.visible = true
+			sb_done += 1
 
 
 func _log_traffic_debug() -> void:
@@ -372,7 +444,7 @@ func _cut_to_railway_crossing() -> void:
 	if traffic_manager.railway == null:
 		return
 	var xc_pos: Vector3 = traffic_manager.railway.global_position
-	_set_free_cam(xc_pos + Vector3(-13.5, 5.8, 15.5), xc_pos + Vector3(-4.0, 1.4, 0.0))
+	_set_free_cam(xc_pos + Vector3(-7.5, 7.6, 20.5), xc_pos + Vector3(-1.5, 0.9, -3.5))
 
 
 func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float) -> void:

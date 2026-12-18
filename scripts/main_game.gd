@@ -72,9 +72,7 @@ func _ready() -> void:
 	challenge_manager.name = "ChallengeManager"
 	add_child(challenge_manager)
 	challenge_manager.setup(route_manager, passenger_system, vehicle)
-	if vehicle.vehicle_id == "bajaj_re_tuktuk":
-		GameState.selected_route_id = "tuktuk_local"
-		route_manager.select_route("tuktuk_local")
+	_select_route_for_vehicle(vehicle.vehicle_id)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -143,19 +141,29 @@ func switch_vehicle(vehicle_id: String) -> void:
 	if traffic_manager != null:
 		traffic_manager.set_player(vehicle)
 	if route_manager != null:
-		# Fleet switching selects the correct gameplay mode: the Bajaj becomes a
-		# true point-to-point meter hire, while buses return to fixed-route service.
-		if vehicle_id == "bajaj_re_tuktuk":
-			GameState.selected_route_id = "tuktuk_local"
-			route_manager.select_route("tuktuk_local")
-		elif route_manager.route_id == "tuktuk_local":
-			var bus_route: String = "route_240" if vehicle_id == "emerald_express_bus" else ("sltb_01" if vehicle_id in ["sltb_red_bus", "crimson_royal_bus"] else "route_187")
-			GameState.selected_route_id = bus_route
-			route_manager.select_route(bus_route)
+		# Every fleet transition establishes its own canonical service. In
+		# particular this must not depend on the previous route being tuktuk_local:
+		# otherwise the Silver Arrow consumes that one transition and Emerald /
+		# Crimson remain incorrectly locked onto route_187 during normal V cycling.
+		_select_route_for_vehicle(vehicle_id)
 	if passenger_system != null:
 		passenger_system.set_player(vehicle)
 	if challenge_manager != null:
 		challenge_manager.set_player(vehicle)
+
+
+func _select_route_for_vehicle(vehicle_id: String) -> void:
+	if route_manager == null:
+		return
+	var route_id: String = "route_187"
+	if vehicle_id == "bajaj_re_tuktuk":
+		route_id = "tuktuk_local"
+	elif vehicle_id == "emerald_express_bus":
+		route_id = "route_240"
+	elif vehicle_id in ["sltb_red_bus", "crimson_royal_bus"]:
+		route_id = "sltb_01"
+	GameState.selected_route_id = route_id
+	route_manager.select_route(route_id)
 
 
 func _on_camera_mode_changed(_idx: int, mode_name: String) -> void:

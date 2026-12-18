@@ -177,7 +177,7 @@ func _set_lens(lens: MeshInstance3D, active: bool) -> void:
 		return
 	var mat: Material = lens.material_override
 	if mat is StandardMaterial3D:
-		(mat as StandardMaterial3D).emission_energy_multiplier = 3.6 if active else 0.12
+		(mat as StandardMaterial3D).emission_energy_multiplier = 5.2 if active else 0.12
 
 
 func get_state() -> StringName:

@@ -965,6 +965,19 @@ def _normalized_cc0_city_bus() -> tuple[trimesh.Scene, dict[str, object]]:
             if nlow.startswith("body"):
                 body_bounds_min.append(mesh.bounds[0]); body_bounds_max.append(mesh.bounds[1])
 
+    # Shared rig contract: the custom fleet reuses the proven Viking heavy-bus
+    # physics positions (vehicle_specs.gd wheel blocks), so the detailed CC0
+    # wheels are radially upscaled to the Viking 0.50 m tire radius and their
+    # group centers are placed exactly on the contract positions.  This keeps
+    # visual spin/steer pivots, suspension raycasts, vinyl arch cutouts and
+    # rubber arch moldings in perfect registration instead of the Round-2
+    # mismatch (front Z=-2.575 vs physics Z=-3.15) that made the exposed side
+    # wheel read as a detached pasted-on disc.
+    wheel_contract: dict[str, tuple[float, float]] = {
+        "Wheel_FL": (-0.97, -3.15), "Wheel_FR": (0.97, -3.15),
+        "Wheel_RL": (-0.85, 2.45), "Wheel_RR": (0.85, 2.45),
+    }
+    target_radius = 0.50
     wheel_centers: dict[str, np.ndarray] = {}
     for wname, pieces in wheel_groups.items():
         if not pieces:
@@ -973,12 +986,22 @@ def _normalized_cc0_city_bus() -> tuple[trimesh.Scene, dict[str, object]]:
         mn = np.min(np.array([m.bounds[0] for _, m in pieces]), axis=0)
         mx = np.max(np.array([m.bounds[1] for _, m in pieces]), axis=0)
         center = (mn + mx) * .5
-        wheel_centers[wname] = center
+        src_radius = max(1e-5, float((mx[1] - mn[1]) * .5))
+        radial_scale = target_radius / src_radius
+        tx, tz = wheel_contract[wname]
+        rig_center = np.array([tx, target_radius, tz])
+        wheel_centers[wname] = rig_center
         for idx, (node, mesh) in enumerate(pieces):
             mesh.vertices = mesh.vertices - center
+            # Wheels are cylinders whose axle runs along X: scaling Y/Z
+            # uniformly enlarges the tire/rim radius without altering width,
+            # and keeps the tire contact patch exactly at Y=0 once the group
+            # origin sits at the 0.50 m contract hub height.
+            mesh.vertices[:, 1] *= radial_scale
+            mesh.vertices[:, 2] *= radial_scale
             if idx == 0:
                 scene.add_geometry(mesh, node_name=wname, geom_name=f"{wname}_detailed_tire",
-                                   transform=trimesh.transformations.translation_matrix(center))
+                                   transform=trimesh.transformations.translation_matrix(rig_center))
             else:
                 scene.add_geometry(mesh, node_name=f"{wname}_detail_{idx}", geom_name=f"{wname}_detail_{idx}",
                                    parent_node_name=wname)
@@ -1053,8 +1076,11 @@ def _livery_skin_with_arch_cutouts(side: float, x: float, z_min: float, z_max: f
     verts: list[list[float]] = []
     uv: list[list[float]] = []
     default_bottom = .60
-    arch_radius = .615
-    wheel_center_y = .398
+    # Arch openings follow the rig-contract 0.50 m wheel radius / 0.50 m hub
+    # height with generous mechanical clearance, so the detailed tire sits
+    # visibly inside a deep wheel well rather than behind a tight flat slit.
+    arch_radius = .705
+    wheel_center_y = .50
     for zz in zs:
         y_bottom = default_bottom
         for wz in wheel_zs:
@@ -1105,18 +1131,62 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
         skin = _livery_skin_with_arch_cutouts(side, side_x + .010, -4.81, 4.79, 1.68, arch_zs, mats["livery"], flip)
         scene.add_geometry(skin, node_name=f"Original_Livery_Vinyl_{'L' if side < 0 else 'R'}")
 
-    # Black arch eyebrows precisely follow the detailed CC0 wheel positions.
+    # Deep shadowed wheel-well tubs: a half-cylindrical shroud wrapping the top
+    # of each tire plus a dark upper-half inner closure panel.  The panel is
+    # deliberately not a full disc: the lower half of the opening is occupied
+    # by the actual detailed 0.50 m tire/rim assembly, so a full circular black
+    # backing plate read as a pasted-on disc and protruded below the ground
+    # plane in the Round-4 critic inspection.
+    def well_tub(x_in: float, x_out: float, cz: float, radius: float = .68, hub_y: float = .50, seg: int = 16) -> trimesh.Trimesh:
+        verts: list[list[float]] = []
+        faces: list[list[int]] = []
+        for x in (x_in, x_out):
+            for k in range(seg + 1):
+                a = math.pi * k / seg
+                verts.append([x, hub_y + math.sin(a) * radius, cz + math.cos(a) * radius])
+        for k in range(seg):
+            a0, b0 = k, k + 1
+            a1, b1 = k + seg + 1, k + 1 + seg + 1
+            faces.append([a0, b0, b1]); faces.append([a0, b1, a1])
+        return trimesh.Trimesh(np.array(verts), np.array(_double_sided_faces(faces)), process=False)
+
+    def well_disc(x: float, cz: float, radius: float = .68, hub_y: float = .50, seg: int = 24) -> trimesh.Trimesh:
+        """Upper-semicircular wheel-well closure aligned with the tub radius.
+
+        Angles 0..pi keep every generated vertex at or above hub height.  The
+        physical tire fills the lower half of the aperture, eliminating both
+        the sub-ground geometry and the visually incorrect circular backing.
+        """
+        verts = [[x, hub_y, cz]]
+        for k in range(seg + 1):
+            a = math.pi * k / seg
+            verts.append([x, hub_y + math.sin(a) * radius, cz + math.cos(a) * radius])
+        faces = [[0, k, k + 1] for k in range(1, seg + 1)]
+        return trimesh.Trimesh(np.array(verts), np.array(_double_sided_faces(faces)), process=False)
+
+    tub_parts = []
+    for wname, wc in wheel_centers.items():
+        sign = -1.0 if float(wc[0]) < 0.0 else 1.0
+        wz = float(wc[2])
+        x_out = sign * (side_x - .015)
+        x_in = x_out - sign * .46
+        tub_parts.append(well_tub(x_in, x_out, wz))
+        tub_parts.append(well_disc(x_in, wz))
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(tub_parts), mats["black"]), node_name="Wheel_Well_Inner_Tubs")
+
+    # Substantial rubber arch eyebrows precisely tracking the rig-contract
+    # wheel positions and the vinyl arch cutout contour.
     arch_parts = []
-    arch_r = .50
+    arch_r = .68
     for side in (-1.0, 1.0):
         x = side * (side_x + .008)
         for wz in arch_zs:
             pts = []
-            for k in range(13):
-                a = math.pi * k / 12
-                pts.append(np.array([x, .43 + math.sin(a) * arch_r, wz + math.cos(a) * arch_r]))
+            for k in range(17):
+                a = math.pi * k / 16
+                pts.append(np.array([x, .50 + math.sin(a) * arch_r, wz + math.cos(a) * arch_r]))
             for p0, p1 in zip(pts[:-1], pts[1:]):
-                arch_parts.append(make_cylinder_between(p0, p1, .025, 8))
+                arch_parts.append(make_cylinder_between(p0, p1, .042, 8))
     scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(arch_parts), mats["black"]), node_name="Wheel_Arch_Rubber_Moldings")
 
     # Left/passenger-side compatibility door panels, kept slim and aligned to

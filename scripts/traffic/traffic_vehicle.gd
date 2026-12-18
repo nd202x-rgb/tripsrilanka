@@ -144,10 +144,18 @@ func _physics_process(delta: float) -> void:
 		current_speed_kmh = 0.0
 		_recycle_timer -= delta
 		if _recycle_timer <= 0.0:
-			if direction_sign > 0:
-				curve_offset = 14.0
-			else:
-				curve_offset = curve_len - 14.0
+			# Ask the manager for a genuinely clear, jittered entry slot. If the
+			# corridor entrance is occupied, remain hidden in the depot briefly and
+			# retry instead of teleporting into another vehicle and causing pileups.
+			var clear_offset: float = _manager.find_clear_recycle_offset(self)
+			if clear_offset < 0.0:
+				_recycle_timer = randf_range(0.35, 0.95)
+				return
+			curve_offset = clear_offset
+			_lateral = _base_lateral()
+			_overtake_side = 0.0
+			_overtake_timer = 0.0
+			_filter_active = false
 			_update_transform(0.0)
 			_set_fade_alpha(0.0)
 			visible = true

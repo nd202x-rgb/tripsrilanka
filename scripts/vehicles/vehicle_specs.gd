@@ -332,4 +332,18 @@ static func _custom_bus_spec(vehicle_id: String) -> Dictionary:
 		Vector3(-0.88, 1.04, -5.22),
 		Vector3(0.88, 1.04, -5.22),
 	]
+	# The generated custom-bus GLBs use a single shared visual rig contract:
+	# front hubs Z=-3.15 and rear hubs Z=+2.45 (X=-/+0.97 front, -/+0.85 rear).
+	# Pin the cloned Viking physics ray positions to those exact visual pivots so
+	# steering, suspension sync, wheels and arch cutouts remain one coherent rig.
+	var rig_positions: Dictionary = {
+		"Wheel_FL": Vector3(-0.97, 0.66, -3.15),
+		"Wheel_FR": Vector3(0.97, 0.66, -3.15),
+		"Wheel_RL": Vector3(-0.85, 0.66, 2.45),
+		"Wheel_RR": Vector3(0.85, 0.66, 2.45),
+	}
+	for wheel_cfg: Dictionary in spec["wheels"]:
+		var wheel_name: String = str(wheel_cfg.get("name", ""))
+		if rig_positions.has(wheel_name):
+			wheel_cfg["pos"] = rig_positions[wheel_name]
 	return spec

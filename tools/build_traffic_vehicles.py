@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Procedurally generate five sculpted Sri Lankan AI traffic vehicles.
+"""Generate five sculpted, correctly proportioned Sri Lankan AI traffic vehicles.
 
-All vehicles are original simplified interpretations authored with permissive
-Python libraries.  Coordinate contract: forward -Z, up +Y, tire bottoms at
-Y=0.  Meshes are intentionally multi-part: body shell, glazing, cabin cues,
-lights, plates, trim and cylindrical wheel assemblies.
+Prius/Alto/Hiace derivatives normalize verified CC0 high-detail vehicle cores
+and customize them with original Sri Lankan colors/plates; the lorry and
+motorcycle are original procedural multi-part sculptures because their painted
+wooden cargo bed/canvas arch and helmeted rider are locally specific.  All
+authoring uses permissive Python libraries.  Coordinate contract: forward -Z,
+up +Y, tire bottoms at Y=0.  Meshes are intentionally multi-part: body shell,
+glazing, cabin cues, lights, plates, trim and cylindrical wheel assemblies.
 """
 from __future__ import annotations
 

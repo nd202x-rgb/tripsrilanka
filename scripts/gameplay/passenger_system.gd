@@ -5,7 +5,7 @@ extends Node3D
 ## with bell + LKR fares. Works with RouteManager and the player VehicleController.
 
 const TRIGGER_RADIUS: float = 9.5
-const BOARD_TIME: float = 2.2
+const BOARD_TIME: float = 2.1
 
 var route_manager: RouteManager = null
 var player: VehicleController = null
@@ -29,6 +29,9 @@ var _pulse_time: float = 0.0
 var _last_stop_id: String = ""
 var _pending_boarded: int = 0
 var _pending_alighted: int = 0
+var _alighting_passengers: Array[Node3D] = []
+var _alighting_targets: Array[Vector3] = []
+var _stop_complete_hold: float = 0.0
 var _tuktuk_hire_active: bool = false
 var _tuktuk_pickup_trip_km: float = 0.0
 var _tuktuk_meter_fare_lkr: int = 0
@@ -256,12 +259,25 @@ func _process(delta: float) -> void:
 	if in_zone:
 		route_manager.mark_stop_reached(str(stop.get("id", "")))
 
+	# Hold the stop-completion/hire-completion prompt so the boarding prompt
+	# logic below cannot overwrite it while the player is still in the bay.
+	if _stop_complete_hold > 0.0:
+		_stop_complete_hold -= delta
+		if not boarding:
+			return
+
 	if boarding:
 		_board_timer -= delta
 		_update_boarding_animation(delta)
 		if _board_timer <= 0.0:
 			_finish_boarding()
-		prompt = "BOARDING PASSENGERS..."
+			# Return immediately: _finish_boarding() has already set the
+			# 'STOP COMPLETE — PROCEED TO NEXT STOP' prompt; never overwrite it.
+		else:
+			if not _alighting_passengers.is_empty():
+				prompt = "PASSENGERS ALIGHTING..."
+			else:
+				prompt = "BOARDING PASSENGERS..."
 		return
 
 	if is_bus:
@@ -338,10 +354,26 @@ func _start_boarding(stop: Dictionary, is_bus: bool) -> void:
 
 	_board_timer = BOARD_TIME
 	var alight_count: int = 0
-	if passengers_onboard > 0 and hash(_last_stop_id) % 2 == 0:
+	if passengers_onboard > 0:
+		# Passengers visibly alight at every stop before new ones board.
 		alight_count = mini(passengers_onboard, 1 + abs(hash(_last_stop_id + "a")) % 3)
 	_pending_alighted = alight_count
 	_pending_boarded = mini(_passenger_figures.size(), passenger_capacity - passengers_onboard + alight_count)
+
+	# Visible alighting FIRST: passenger figures step out of the front door and
+	# walk toward the shelter/roadside before any waiting figure boards.
+	_alighting_passengers.clear()
+	_alighting_targets.clear()
+	if alight_count > 0 and player != null and is_instance_valid(player):
+		var door_pos: Vector3 = player.global_position + player.global_transform.basis.x * -1.3 - player.global_transform.basis.z * 2.2
+		var shelter: Vector3 = stop.get("shelter_pos", player.global_position) as Vector3
+		for k: int in range(alight_count):
+			var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) * 3 + k * 131 + 17)
+			fig.position = door_pos + Vector3(0.0, 0.0, 0.0)
+			_waiting_group.add_child(fig)
+			_alighting_passengers.append(fig)
+			var spread: Vector3 = Vector3(randf_range(-1.2, 1.2), 0.0, randf_range(-1.2, 1.2))
+			_alighting_targets.append(shelter + spread + Vector3(0.0, 0.0, 0.0))
 
 	# Mark waiting figures for boarding walk animation
 	for i: int in range(mini(_pending_boarded, _passenger_figures.size())):
@@ -356,6 +388,31 @@ func _update_boarding_animation(delta: float) -> void:
 	if not bool(player.spec.get("has_doors", false)):
 		# Bajaj rear bench entry: passenger steps into the open rear seat.
 		door_pos = player.global_position + player.global_transform.basis.z * 0.62 + Vector3(0.0, 0.35, 0.0)
+	# Alighting passengers walk OUT of the bus toward the shelter first.
+	var alight_done: bool = true
+	for ai: int in range(_alighting_passengers.size()):
+		var afig: Node3D = _alighting_passengers[ai]
+		if not is_instance_valid(afig):
+			continue
+		var target: Vector3 = _alighting_targets[ai]
+		var to_t: Vector3 = target - afig.global_position
+		to_t.y = 0.0
+		if to_t.length() > 0.35:
+			alight_done = false
+			afig.global_position += to_t.normalized() * 1.9 * delta
+			afig.rotation.y = atan2(-to_t.x, -to_t.z)
+		else:
+			# Arrived at the roadside: remove the alighted figure from the scene.
+			afig.queue_free()
+			_alighting_passengers.remove_at(ai)
+			_alighting_targets.remove_at(ai)
+			break
+
+	# Waiting figures only begin walking to the door once the alighting flow
+	# has visibly cleared the doorway (first phase of the stop dwell time).
+	if not alight_done or not _alighting_passengers.is_empty():
+		if _board_timer > BOARD_TIME * 0.55:
+			return
 	for fig: Node3D in _boarding_passengers:
 		if not is_instance_valid(fig):
 			continue
@@ -383,6 +440,13 @@ func _finish_boarding() -> void:
 			_passenger_figures.erase(fig)
 	_boarding_passengers.clear()
 
+	# Remove any remaining alighting figures still walking out
+	for afig: Node3D in _alighting_passengers:
+		if is_instance_valid(afig):
+			afig.queue_free()
+	_alighting_passengers.clear()
+	_alighting_targets.clear()
+
 	var boarded: int = _pending_boarded
 	var alighted: int = _pending_alighted
 	passengers_onboard = clampi(passengers_onboard - alighted + boarded, 0, passenger_capacity)
@@ -404,6 +468,7 @@ func _finish_boarding() -> void:
 	route_manager.passengers_processed.emit(str(stop.get("id", "")), boarded, alighted, fare_total)
 	route_manager.advance_stop()
 	prompt = "STOP COMPLETE — PROCEED TO NEXT STOP"
+	_stop_complete_hold = 3.2
 	_refresh_stop_scene()
 
 
@@ -427,6 +492,7 @@ func _finish_tuktuk_job() -> void:
 		route_manager.passengers_processed.emit(str(stop.get("id", "")), 1, 0, 0)
 		route_manager.advance_stop()
 		prompt = "PASSENGER ABOARD — FOLLOW METER TO DROPOFF"
+		_stop_complete_hold = 3.2
 		_refresh_stop_scene()
 		return
 
@@ -446,6 +512,7 @@ func _finish_tuktuk_job() -> void:
 	route_manager.passengers_processed.emit(str(stop.get("id", "")), 0, 1, fare_total)
 	route_manager.advance_stop()
 	prompt = "HIRE COMPLETE — METER Rs. %d" % fare_total
+	_stop_complete_hold = 3.2
 	_refresh_stop_scene()
 
 

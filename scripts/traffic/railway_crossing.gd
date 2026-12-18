@@ -19,6 +19,10 @@ var _train: Node3D
 var _train_progress: float = 0.0
 var _train_active: bool = false
 var _open_time: float = 22.0
+var warning_duration: float = 2.0
+var closing_duration: float = 2.5
+var train_start_offset: float = -62.0
+var train_speed: float = 14.5
 var _rail_dir: Vector3 = Vector3.RIGHT
 var _road_right: Vector3 = Vector3.RIGHT
 var _center: Vector3 = Vector3.ZERO
@@ -36,26 +40,11 @@ static func create_crossing(center_pos: Vector3, road_forward: Vector3, offset: 
 	return xc
 
 
-func _make_stripe_material() -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	# Procedural red/white diagonal stripes via a small generated image
-	var img := Image.create(64, 16, false, Image.FORMAT_RGB8)
-	for x: int in range(64):
-		for y: int in range(16):
-			var stripe: bool = (int((x + y * 2) / 8) % 2) == 0
-			img.set_pixel(x, y, Color(0.85, 0.06, 0.06) if stripe else Color(0.95, 0.95, 0.92))
-	var tex := ImageTexture.create_from_image(img)
-	mat.albedo_texture = tex
-	mat.roughness = 0.5
-	return mat
-
-
 func _build_geometry() -> void:
 	var steel := StandardMaterial3D.new()
 	steel.albedo_color = Color(0.22, 0.23, 0.26)
 	steel.metallic = 0.7
 	steel.roughness = 0.5
-	var stripe_mat := _make_stripe_material()
 
 	# Barrier pivots on both sides of the road (both directions)
 	for side: int in [-1, 1]:
@@ -78,13 +67,44 @@ func _build_geometry() -> void:
 		arm_root.name = "BoomArm"
 		arm_root.position = Vector3(0.0, 1.05, 0.0)
 		pivot.add_child(arm_root)
-		var arm := MeshInstance3D.new()
-		var am := BoxMesh.new()
-		am.size = Vector3(0.10, 7.6, 0.10)
-		arm.mesh = am
-		arm.material_override = stripe_mat
-		arm.position = Vector3(0.0, 3.8, 0.0)
-		arm_root.add_child(arm)
+		# Alternating solid red/white segments are used instead of relying only on
+		# box UVs; this keeps the boom unmistakably striped from every gameplay
+		# angle and at video resolution. The boom is deliberately a little stouter
+		# than a thin prototype pole so the CLOSED state reads clearly on screen.
+		var red_paint := StandardMaterial3D.new()
+		red_paint.albedo_color = Color(0.88, 0.025, 0.025)
+		red_paint.roughness = 0.38
+		red_paint.emission_enabled = true
+		red_paint.emission = Color(0.45, 0.0, 0.0)
+		red_paint.emission_energy_multiplier = 0.16
+		var white_paint := StandardMaterial3D.new()
+		white_paint.albedo_color = Color(0.96, 0.95, 0.90)
+		white_paint.roughness = 0.34
+		var arm_length: float = 8.0
+		var segment_count: int = 10
+		for seg_idx: int in range(segment_count):
+			var seg := MeshInstance3D.new()
+			var sm := BoxMesh.new()
+			var seg_len: float = arm_length / float(segment_count)
+			sm.size = Vector3(0.18, seg_len + 0.018, 0.18)
+			seg.mesh = sm
+			seg.material_override = red_paint if seg_idx % 2 == 0 else white_paint
+			seg.position = Vector3(0.0, (float(seg_idx) + 0.5) * seg_len, 0.0)
+			arm_root.add_child(seg)
+		# Red tip lamp/reflector at the free end of the boom.
+		var tip := MeshInstance3D.new()
+		var tm := SphereMesh.new()
+		tm.radius = 0.14
+		tm.height = 0.28
+		tip.mesh = tm
+		var tip_mat := StandardMaterial3D.new()
+		tip_mat.albedo_color = Color(0.9, 0.02, 0.02)
+		tip_mat.emission_enabled = true
+		tip_mat.emission = Color(1.0, 0.02, 0.01)
+		tip_mat.emission_energy_multiplier = 1.8
+		tip.material_override = tip_mat
+		tip.position = Vector3(0.0, arm_length + 0.05, 0.0)
+		arm_root.add_child(tip)
 		# Counterweight
 		var cw := MeshInstance3D.new()
 		var cm := BoxMesh.new()
@@ -255,12 +275,12 @@ func _process(delta: float) -> void:
 				_timer = 0.0
 		XState.WARNING:
 			_update_lamps(true)
-			if _timer >= 2.0:
+			if _timer >= warning_duration:
 				state = XState.CLOSING
 				_timer = 0.0
 		XState.CLOSING:
 			_update_lamps(true)
-			var t: float = clampf(_timer / 2.5, 0.0, 1.0)
+			var t: float = clampf(_timer / closing_duration, 0.0, 1.0)
 			_set_barrier_angle(t)
 			if t >= 1.0:
 				state = XState.CLOSED
@@ -310,9 +330,8 @@ func _update_train(delta: float) -> void:
 	if not _train_active:
 		return
 	# Train sweeps across the road perpendicular; total travel ~110m over ~8s
-	_train_progress += delta * 14.5
-	var start_off: float = -62.0
-	var travel: float = start_off + _train_progress
+	_train_progress += delta * train_speed
+	var travel: float = train_start_offset + _train_progress
 	# Move the whole consist opposite to its car-offset direction so loco leads
 	_train.position = -_rail_dir * travel
 	_train.position.y = 0.0
@@ -321,8 +340,22 @@ func _update_train(delta: float) -> void:
 		_train.visible = false
 
 
+func force_warning_sequence() -> void:
+	# Recording/debug hook: restart a complete WARNING -> CLOSING -> CLOSED
+	# sequence deterministically, with booms initially vertical and no stale train
+	# transform/visibility from a prior cycle.
+	state = XState.WARNING
+	_timer = 0.0
+	_train_active = false
+	_train_progress = 0.0
+	if is_instance_valid(_train):
+		_train.visible = false
+	_set_barrier_angle(0.0)
+	_update_lamps(true)
+
+
 func is_blocking() -> bool:
-	return state == XState.CLOSING or state == XState.CLOSED or (state == XState.WARNING and _timer > 1.0)
+	return state == XState.CLOSING or state == XState.CLOSED or (state == XState.WARNING and _timer > warning_duration * 0.5)
 
 
 func is_closed_or_closing() -> bool:

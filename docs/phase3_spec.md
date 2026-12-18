@@ -684,3 +684,15 @@ Round 1 still read as stylized/procedural rather than near-reference realism. Fo
 2. use another equal-or-higher-detail verifiably CC0/user-supplied bus base.
 
 Do not spend another round merely recoloring low-complexity procedural bus shells. Traffic vehicles should likewise use normalized CC0 bases where available, scaled/adjusted to the required proportions and node names.
+
+## 11. Environment realism escalation for remaining rounds
+
+Vehicle quality alone is insufficient: the showcase environment must also stop looking like an empty prototype. For remaining graphics/implementation rounds, prioritize these high-impact fixes before minor decoration:
+
+1. Replace or augment blob bushes/low-poly palm placeholders with detailed CC0 tropical vegetation where performance permits. Verified examples include tevy.dev CC0 `mangrove-tree`, `strangler-fig`, `bird-of-paradise-plant`, and `tree-philodendron`; normalize scale/LOD before use. Keep the existing Colombo–Negombo layout, but cluster vegetation naturally along sidewalks, medians, coastal edges and railway surroundings.
+2. Add roadside detail density: wall/fence variation, signposts, poles, wires, small shop props, bus-stop clutter, road debris, curbs, drains, railway ballast and junction clutter. Avoid large empty green/sidewalk planes in showcase frames.
+3. Improve asphalt visually with layered procedural albedo/roughness: patched tar strips, tire-polished wheel tracks, edge dust, crack fills, faded paint, oil stains and roughness variation. Keep it subtle and original.
+4. Improve lighting/composition within GL Compatibility: warm directional sun angle, stronger contact shadows, fog/atmospheric depth, controlled exposure, glow for headlights/LEDs, color contrast, and camera angles close enough to show vehicle detail. Avoid blown-out white buildings and flat noon lighting in showcase evidence.
+5. Frame evidence intentionally: traffic-drive shot must visibly include several different AI vehicles and a readable traffic light; railway shot must center the crossing, barrier, train and queued traffic; custom-bus shot must show all three buses grounded correctly with no floating/exposed wheels.
+
+These environment/evidence fixes are part of the 10/10 graphics requirement, not optional polish.
