@@ -23,8 +23,13 @@ CC0_STAGING = Path(os.environ.get("CC0_GRAPHICS_STAGING", "/home/ubuntu/cc0_grap
 
 FONT_SANS_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FONT_SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-FONT_INDIC_BOLD = "/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf"
-FONT_INDIC = "/usr/share/fonts/truetype/freefont/FreeSerif.ttf"
+FONT_SINHALA_BOLD = str(Path(__file__).resolve().parent / "fonts" / "NotoSansSinhala-Bold.ttf")
+FONT_SINHALA = str(Path(__file__).resolve().parent / "fonts" / "NotoSansSinhala-Regular.ttf")
+FONT_TAMIL_BOLD = str(Path(__file__).resolve().parent / "fonts" / "NotoSansTamil-Bold.ttf")
+FONT_TAMIL = str(Path(__file__).resolve().parent / "fonts" / "NotoSansTamil-Regular.ttf")
+# Compatibility aliases: Sinhala is the primary Indic signage script here.
+FONT_INDIC_BOLD = FONT_SINHALA_BOLD
+FONT_INDIC = FONT_SINHALA
 
 
 def load_font(path: str, size: int) -> ImageFont.FreeTypeFont:
@@ -205,6 +210,8 @@ def configure_world_texture_imports() -> None:
         "grass_tropical", "laterite_soil", "rock_ground", "road_wear_grime",
         "tropical_dust_noise", "mud_splatter_noise", "road_wheel_tracks",
         "road_tar_seams", "road_oil_stains", "road_edge_dust", "leaf_litter",
+        "road_crack", "road_patch", "road_puddle", "road_wheel_polish",
+        "asphalt_macro", "grass_macro", "verge_relief",
     ]
     for path in OUT_DIR.glob("*.png.import"):
         if not any(path.name.startswith(prefix) for prefix in patterns):
@@ -948,6 +955,46 @@ def _draw_centered_text(
     )
 
 
+def _draw_centered_runs(
+    draw: ImageDraw.ImageDraw,
+    cx: int,
+    cy: int,
+    runs: list[tuple[str, ImageFont.FreeTypeFont]],
+    fill: tuple[int, int, int],
+    stroke_width: int = 0,
+    stroke_fill: tuple[int, int, int] = (0, 0, 0),
+) -> None:
+    """Draw one centred mixed-script line with explicit script-correct fonts.
+
+    Noto script fonts intentionally omit Latin coverage, so no single approved
+    font can render Sinhala + Tamil + English signage.  Keeping each run in its
+    correct OFL/permissive font avoids both missing-glyph boxes and the prior
+    GPL-with-exception FreeSerif build input.
+    """
+    widths: list[float] = []
+    total_w: float = 0.0
+    max_h: int = 0
+    for text, font in runs:
+        bbox = draw.textbbox((0, 0), text, font=font, stroke_width=stroke_width)
+        width: float = draw.textlength(text, font=font)
+        widths.append(width)
+        total_w += width
+        max_h = max(max_h, bbox[3] - bbox[1])
+    x: float = float(cx) - total_w * 0.5
+    for idx, (text, font) in enumerate(runs):
+        bbox = draw.textbbox((0, 0), text, font=font, stroke_width=stroke_width)
+        th = bbox[3] - bbox[1]
+        draw.text(
+            (x, cy - th // 2 - bbox[1] + (max_h - th) // 4),
+            text,
+            font=font,
+            fill=fill,
+            stroke_width=stroke_width,
+            stroke_fill=stroke_fill,
+        )
+        x += widths[idx]
+
+
 def generate_shop_facade_1(size: int = 1024) -> None:
     """Authentic Sri Lankan 'NEW LANKA BAKERY & HOTEL' colorful shopfront."""
     img = Image.new("RGB", (size, size), (218, 122, 86))
@@ -986,11 +1033,14 @@ def generate_shop_facade_1(size: int = 1024) -> None:
     draw.rectangle([28, 434, size - 28, 548], outline=(255, 240, 185), width=3)
 
     f_en = load_font(FONT_SANS_BOLD, 48)
-    f_si = load_font(FONT_INDIC_BOLD, 34)
-    f_ta = load_font(FONT_INDIC, 26)
+    f_si = load_font(FONT_SINHALA_BOLD, 34)
+    f_ta = load_font(FONT_TAMIL, 26)
     _draw_centered_text(draw, size // 2, 464, "NEW LANKA BAKERY & HOTEL", f_en, (255, 226, 72), 2, (82, 8, 12))
     _draw_centered_text(draw, size // 2, 508, "නව ලංකා බේකරිය සහ හෝටලය", f_si, (255, 255, 255))
-    _draw_centered_text(draw, size // 2, 536, "புதிய லங்கா பேக்கரி & ஹோட்டல்  •  FRESH SHORT EATS & TEA", f_ta, (255, 232, 168))
+    _draw_centered_runs(draw, size // 2, 536, [
+        ("புதிய லங்கா பேக்கரி & ஹோட்டல்", f_ta),
+        ("  •  FRESH SHORT EATS & TEA", load_font(FONT_SANS, 24)),
+    ], (255, 232, 168))
 
     # Striped red & yellow awning
     _draw_striped_awning(draw, 0, 564, size, 646, (206, 28, 36), (246, 198, 34), stripe_w=42)
@@ -1052,11 +1102,18 @@ def generate_shop_facade_2(size: int = 1024) -> None:
     # Vibrant green/yellow/red SUPER KADE signboard
     draw.rectangle([14, 420, size - 14, 564], fill=(248, 208, 28), outline=(18, 116, 54), width=10)
     draw.rectangle([28, 434, size - 28, 498], fill=(18, 116, 54))
-    # Trilingual signboard line (FreeSerif.ttf has both Sinhala and Tamil glyphs)
+    # Trilingual signboard line using script-correct OFL fonts.
     f_en = load_font(FONT_SANS_BOLD, 50)
-    f_si = load_font(FONT_INDIC, 32)
+    f_si = load_font(FONT_SINHALA, 32)
+    f_ta = load_font(FONT_TAMIL, 28)
+    f_en_small = load_font(FONT_SANS, 27)
     _draw_centered_text(draw, size // 2, 466, "LANKA SUPER KADE", f_en, (255, 246, 120), 2, (8, 52, 24))
-    _draw_centered_text(draw, size // 2, 526, "සුපර් කඩේ  •  சூப்பர் கடை  •  GROCERY & STORES", f_si, (176, 18, 26), 1, (176, 18, 26))
+    _draw_centered_runs(draw, size // 2, 526, [
+        ("සුපර් කඩේ", f_si),
+        ("  •  ", f_en_small),
+        ("சூப்பர் கடை", f_ta),
+        ("  •  GROCERY & STORES", f_en_small),
+    ], (176, 18, 26), 1, (176, 18, 26))
 
     # Green & white striped awning
     _draw_striped_awning(draw, 0, 566, size, 646, (22, 126, 62), (242, 244, 240), stripe_w=46)
@@ -1110,9 +1167,16 @@ def generate_shop_facade_3(size: int = 1024) -> None:
         draw.rectangle([cx - 40, 478, cx + 40, 508], fill=(20, 158, 76))
 
     f_en = load_font(FONT_SANS_BOLD, 48)
-    f_si = load_font(FONT_INDIC, 30)
+    f_si = load_font(FONT_SINHALA, 30)
+    f_ta = load_font(FONT_TAMIL, 27)
+    f_en_small = load_font(FONT_SANS, 26)
     _draw_centered_text(draw, size // 2, 466, "CITY PHARMACY", f_en, (12, 86, 156))
-    _draw_centered_text(draw, size // 2, 514, "සිටි ෆාමසිය  •  சிட்டி மருந்தகம்  •  24 HRS", f_si, (20, 138, 74), 1, (20, 138, 74))
+    _draw_centered_runs(draw, size // 2, 514, [
+        ("සිටි ෆාමසිය", f_si),
+        ("  •  ", f_en_small),
+        ("சிட்டி மருந்தகம்", f_ta),
+        ("  •  24 HRS", f_en_small),
+    ], (20, 138, 74), 1, (20, 138, 74))
 
     # Crisp blue & white awning
     _draw_striped_awning(draw, 0, 568, size, 642, (16, 102, 172), (244, 248, 252), stripe_w=48)
@@ -1598,6 +1662,183 @@ def generate_road_wear_decals(size: int = 1024) -> None:
     print("[texture_gen] Road wear decal strips written (wheel tracks, tar seams, oil stains, edge dust).")
 
 
+def generate_asphalt_variant_set(size: int = 1024) -> None:
+    """Round-3: second photogrammetric asphalt tile for multi-texture splat blending.
+
+    GRAPHICS-11/G5 critic target: a single tiled asphalt reads as a repetitive overlay.
+    This weathered, sun-bleached variant is derived purely from ambientCG Asphalt030
+    (CC0 photogrammetry, no baked markings) and is tonally distinct from the darker
+    Asphalt031 primary tile, so the implementer can splat/blend the two at several
+    scales using ``asphalt_macro_blend.png``.  The warm aggregate is graded down
+    toward sun-aged gray-brown asphalt rather than fresh gravel.
+    """
+    color = load_ambientcg_map("Asphalt030", "Color").resize((size, size), Image.Resampling.LANCZOS)
+    normal = load_ambientcg_map("Asphalt030", "NormalGL").resize((size, size), Image.Resampling.BILINEAR)
+    roughness = load_ambientcg_map("Asphalt030", "Roughness").resize((size, size), Image.Resampling.BILINEAR)
+    ao = load_ambientcg_map("Asphalt030", "AmbientOcclusion").resize((size, size), Image.Resampling.BILINEAR)
+
+    arr = np.asarray(color, dtype=np.float32)
+    # Grade the warm bright scan toward older oxidized asphalt: compress luminance,
+    # pull red/yellow warmth down, keep the authentic aggregate grain.
+    luma = arr.mean(axis=2, keepdims=True)
+    arr = luma * 0.45 + arr * 0.55
+    arr *= 0.88
+    arr[:, :, 0] *= 1.02
+    arr[:, :, 2] *= 0.96
+
+    # Broad tonal drifting so the variant never tiles flat either.
+    macro = tileable_fbm(size, [(3, 0.5), (9, 0.32), (27, 0.18)], seed=960)
+    arr *= (0.88 + macro * 0.24)[:, :, None]
+    # Embedded tar-rich darkening veins, directionless.
+    veins = np.clip((tileable_fbm(size, [(6, 0.55), (19, 0.45)], seed=961) - 0.62) * 2.4, 0.0, 1.0)
+    arr *= (1.0 - veins[:, :, None] * 0.22)
+
+    save_rgb(arr, "asphalt_variant_albedo.png")
+    save_image(normal, "asphalt_variant_normal.png")
+    rough_arr = np.asarray(roughness.convert("L"), dtype=np.float32) / 255.0
+    # Weathered asphalt is rougher than the primary tile: remap into ~0.74-0.97.
+    roughness = Image.fromarray(np.clip((0.74 + rough_arr * 0.23) * 255.0, 0, 255).astype(np.uint8), mode="L")
+    save_image(roughness, "asphalt_variant_roughness.png")
+    save_image(ao.convert("L"), "asphalt_variant_ao.png")
+    displacement = load_ambientcg_map("Asphalt030", "Displacement").resize((size, size), Image.Resampling.BILINEAR)
+    save_image(displacement.convert("L"), "asphalt_variant_height.png")
+    pack_orm(ao, roughness, "asphalt_variant_orm.png")
+    write_material(OUT_DIR / "asphalt_variant_material.tres", "asphalt_variant", (6.0, 1.0, 1.0), 0.82, 0.7)
+
+
+def generate_macro_blend_masks(size: int = 1024) -> None:
+    """Round-3: low-frequency tileable splat/repetition-breakup masks.
+
+    These grayscale masks are modulation inputs only (no surface detail of their own):
+
+    - ``asphalt_macro_blend.png``: large-scale 0..1 blend weight for mixing the primary
+      and variant asphalt tiles; strongly multi-scale so no periodicity is visible.
+    - ``grass_macro_blend.png``: patchiness mask for verges, blending lush/dry grass
+      and bare laterite so large flat ground planes stop reading as uniform carpet.
+    - ``verge_relief_height.png``: smooth tileable height noise the terrain builder can
+      use for gentle verge/embankment height variation (kept low-frequency; no cliffs).
+    """
+    macro = tileable_fbm(size, [(2, 0.46), (5, 0.30), (13, 0.16), (41, 0.08)], seed=970)
+    # Reshape toward broad interleaved regions rather than noisy speckle.
+    macro = np.clip((macro - 0.5) * 1.65 + 0.5, 0.0, 1.0)
+    smoothed = np.asarray(
+        Image.fromarray((macro * 255.0).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(size / 85.0)),
+        dtype=np.float32,
+    ) / 255.0
+    save_gray(np.clip(smoothed, 0.0, 1.0) * 255.0, "asphalt_macro_blend.png")
+
+    grass = tileable_fbm(size, [(3, 0.42), (8, 0.33), (21, 0.17), (53, 0.08)], seed=971)
+    grass = np.clip((grass - 0.42) * 1.7, 0.0, 1.0)
+    save_gray(grass * 255.0, "grass_macro_blend.png")
+
+    relief = tileable_fbm(size, [(2, 0.52), (5, 0.30), (11, 0.18)], seed=972)
+    relief = np.asarray(
+        Image.fromarray((relief * 255.0).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(size / 64.0)),
+        dtype=np.float32,
+    ) / 255.0
+    save_gray(relief * 255.0, "verge_relief_height.png")
+    print("[texture_gen] Macro blend/relief masks written (asphalt/grass blend, verge relief).")
+
+
+def generate_road_damage_decals(size: int = 1024) -> None:
+    """Round-3: physical crack/patch/puddle/wheel-polish overlays for GRAPHICS G5.
+
+    Complements the round-2 wheel-track/tar-seam/oil/dust strips with the remaining
+    asphalt-aging evidence the critic asked for: open shrinkage cracks, rectangular
+    cut-and-patch repairs, subtle rain puddles (low-roughness darkened patches) and a
+    wheel-polished roughness strip for roughness-channel blending.  All RGBA decals are
+    tileable along the direction of travel (x) except the puddle sheet, which is a
+    single-placement scatter.  Fully procedural.
+    """
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+
+    # ------------------------------------------------------------- open cracks
+    # Ridge noise produces thin branching dark filaments; clustered sparsely.
+    ridge_src = tileable_fbm(size, [(14, 0.55), (37, 0.30), (83, 0.15)], seed=700)
+    ridge = 1.0 - np.abs(ridge_src - 0.5) * 34.0
+    cracks = np.clip(ridge, 0.0, 1.0) ** 1.6
+    cluster = tileable_fbm(size, [(4, 0.6), (11, 0.4)], seed=701)
+    cracks *= np.clip((cluster - 0.55) * 2.6, 0.0, 1.0)
+    cracks = np.clip(cracks * 1.25, 0.0, 0.85)
+    rgb = np.zeros((size, size, 3), dtype=np.float32)
+    rgb[:, :, 0] = 22.0
+    rgb[:, :, 1] = 21.0
+    rgb[:, :, 2] = 20.0
+    rgba = np.dstack([rgb, cracks * 255.0]).astype(np.uint8)
+    Image.fromarray(rgba, mode="RGBA").save(OUT_DIR / "road_crack_decal.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------- patch repairs
+    # Ragged rectangular cut-and-patch rectangles: darker, slightly cooler bitumen
+    # with bright aggregate pinpricks at the ragged saw-cut edges.
+    patch_alpha = np.zeros((size, size), dtype=np.float32)
+    rng = np.random.default_rng(710)
+    patch_edge_noise = tileable_fbm(size, [(23, 0.6), (61, 0.4)], seed=711)
+    for _ in range(6):
+        cx = rng.uniform(0.0, 1.0)  # wraps in x for tileability
+        cy = rng.uniform(0.15, 0.85)
+        w = rng.uniform(0.10, 0.24)
+        h = rng.uniform(0.08, 0.20)
+        dx = np.minimum(np.abs(xx - cx), 1.0 - np.abs(xx - cx))  # x-periodic distance
+        dy = np.abs(yy - cy)
+        box = np.clip(1.0 - np.maximum(dx / (w * 0.5), dy / (h * 0.5)), 0.0, 1.0)
+        ragged = np.clip(box * 2.6 + (patch_edge_noise - 0.5) * 0.9 - 0.35, 0.0, 1.0)
+        patch_alpha = np.maximum(patch_alpha, ragged * rng.uniform(0.55, 0.85))
+    # Interior texture variation: patches are re-laid bitumen, not flat paint.
+    inner = tileable_fbm(size, [(31, 0.55), (97, 0.45)], seed=712)
+    patch_alpha *= 0.72 + inner * 0.28
+    patch_alpha = np.clip(patch_alpha, 0.0, 0.8)
+    rgb = np.zeros((size, size, 3), dtype=np.float32)
+    rgb[:, :, 0] = 30.0 + inner * 14.0
+    rgb[:, :, 1] = 30.0 + inner * 14.0
+    rgb[:, :, 2] = 32.0 + inner * 15.0
+    rgba = np.dstack([np.clip(rgb, 0, 255), patch_alpha * 255.0]).astype(np.uint8)
+    Image.fromarray(rgba, mode="RGBA").save(OUT_DIR / "road_patch_repair_decal.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------- puddles
+    # Subtle standing-water sheets in shallow wheel ruts after tropical rain.  The
+    # color is darkened asphalt with a faint cool sky-reflection tint; implementers
+    # should drop roughness toward ~0.15-0.3 wherever alpha is strong.
+    puddle = np.zeros((size, size), dtype=np.float32)
+    blob_noise = tileable_fbm(size, [(3, 0.5), (9, 0.35), (27, 0.15)], seed=720)
+    # Elongated along x (direction of travel) like water pooling in wheel ruts.
+    stretch = tileable_fbm(size, [(2, 0.7), (5, 0.3)], seed=721)
+    field = blob_noise * 0.7 + stretch * 0.3
+    mask = np.clip((field - 0.60) * 4.2, 0.0, 1.0)
+    # Fade rims smoothly and keep maximum alpha restrained: damp sheen, not mirror.
+    rim = np.asarray(
+        Image.fromarray((mask * 255.0).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(size / 170.0)),
+        dtype=np.float32,
+    ) / 255.0
+    puddle = np.clip(mask * 0.45 + rim * 0.55, 0.0, 1.0) * 0.6
+    rgb = np.zeros((size, size, 3), dtype=np.float32)
+    rgb[:, :, 0] = 38.0
+    rgb[:, :, 1] = 42.0
+    rgb[:, :, 2] = 50.0  # faint cool sky tint
+    rgba = np.dstack([rgb, puddle * 255.0]).astype(np.uint8)
+    Image.fromarray(rgba, mode="RGBA").save(OUT_DIR / "road_puddle_decal.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------- polish strip
+    # Grayscale roughness strip: dark (smooth/polished, ~0.45) wandering wheel paths
+    # on a light (rough, ~0.85) background.  Multiply/lerp into the base asphalt
+    # roughness when implementing wheel-polish variation; tileable along x.
+    polish = np.full((size, size), 0.85, dtype=np.float32)
+    grain = tileable_fbm(size, [(17, 0.55), (67, 0.45)], seed=730)
+    for band_center, band_seed in ((0.24, 731), (0.76, 732)):
+        wobble = (_periodic_1d(size, 6, band_seed) - 0.5) * 0.030
+        width = 0.048 + (_periodic_1d(size, 4, band_seed + 7) - 0.5) * 0.014
+        strength = 0.6 + _periodic_1d(size, 5, band_seed + 13) * 0.4
+        for xi in range(size):
+            cy = band_center + wobble[xi]
+            dist = np.abs(yy[:, xi] - cy)
+            profile = np.exp(-(dist / max(width[xi], 1e-3)) ** 2 * 2.0)
+            target = 0.62 - strength[xi] * 0.17  # down to ~0.45 at the slickest
+            polish[:, xi] = np.minimum(polish[:, xi], 0.85 - (0.85 - target) * profile)
+    polish += (grain - 0.5) * 0.06
+    save_gray(np.clip(polish, 0.35, 0.95) * 255.0, "road_wheel_polish_roughness.png")
+
+    print("[texture_gen] Road damage decals written (cracks, patch repairs, puddles, wheel polish).")
+
+
 def generate_leaf_litter(size: int = 1024) -> None:
     """Round-2: tropical leaf-litter/mulch ground texture for vegetation cluster bases.
 
@@ -1720,8 +1961,8 @@ def generate_road_sign_a3(width: int = 1024, height: int = 512) -> None:
     draw.line([54, 166, width - 54, 166], fill=(224, 236, 248), width=4)
 
     # Trilingual destination lines (Sinhala, Tamil, English)
-    f_si = load_font(FONT_INDIC_BOLD, 52)
-    f_ta = load_font(FONT_INDIC, 40)
+    f_si = load_font(FONT_SINHALA_BOLD, 52)
+    f_ta = load_font(FONT_TAMIL, 40)
     f_en = load_font(FONT_SANS_BOLD, 34)
 
     _draw_centered_text(draw, width // 2, 224, "කොළඹ  -  කටුනායක  -  මීගමුව", f_si, (255, 255, 255))
@@ -1764,8 +2005,8 @@ def generate_bus_stop_sign(width: int = 512, height: int = 1024) -> None:
     _draw_centered_text(draw, width // 2, 487, "BUS STOP", load_font(FONT_SANS_BOLD, 68), (12, 34, 72))
 
     # Sinhala & Tamil lines
-    _draw_centered_text(draw, width // 2, 622, "බස් නැවතුම", load_font(FONT_INDIC_BOLD, 56), (255, 255, 255))
-    _draw_centered_text(draw, width // 2, 718, "பேருந்து நிறுத்தம்", load_font(FONT_INDIC, 38), (234, 244, 255), 1, (234, 244, 255))
+    _draw_centered_text(draw, width // 2, 622, "බස් නැවතුම", load_font(FONT_SINHALA_BOLD, 56), (255, 255, 255))
+    _draw_centered_text(draw, width // 2, 718, "பேருந்து நிறுத்தம்", load_font(FONT_TAMIL, 38), (234, 244, 255), 1, (234, 244, 255))
 
     # Route info footer
     draw.line([68, 790, width - 68, 790], fill=(242, 194, 24), width=4)
@@ -1795,6 +2036,9 @@ def main() -> None:
     generate_rock_ground(1024)
     generate_environment_noise_maps(1024)
     generate_road_wear_decals(1024)
+    generate_asphalt_variant_set(1024)
+    generate_macro_blend_masks(1024)
+    generate_road_damage_decals(1024)
     generate_leaf_litter(1024)
     generate_road_sign_a3(1024, 512)
     generate_bus_stop_sign(512, 1024)

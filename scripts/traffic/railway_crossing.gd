@@ -124,6 +124,13 @@ func _build_geometry() -> void:
 		# Start fully open (vertical)
 		arm_root.rotation.z = 0.0
 
+	# Permanent engineered trackway: the detailed train no longer glides across
+	# open grass/laterite.  The bed uses photogrammetric rock texture, individual
+	# ballast stones, timber sleepers and polished steel rails extending well
+	# beyond the cinematic frame in both directions.
+	_build_permanent_trackway()
+	_build_crossing_furniture()
+
 	# Flashing warning lamps on a small post pair
 	for side: int in [-1, 1]:
 		var lamp_post := MeshInstance3D.new()
@@ -155,6 +162,206 @@ func _build_geometry() -> void:
 				_lamp_b = lamp
 
 	_build_train()
+
+
+func _build_permanent_trackway() -> void:
+	var track_root := Node3D.new()
+	track_root.name = "EngineeredBallastedTrackway"
+	# Local +Z follows the rail corridor.  Individual children can therefore use
+	# ordinary railway dimensions rather than world-axis guesses.
+	track_root.transform = Transform3D(Basis.looking_at(-_rail_dir, Vector3.UP), Vector3.ZERO)
+	add_child(track_root)
+
+	var ballast_mat := StandardMaterial3D.new()
+	if ResourceLoader.exists("res://assets/textures/world/rock_ground_albedo.png"):
+		ballast_mat.albedo_texture = load("res://assets/textures/world/rock_ground_albedo.png") as Texture2D
+	if ResourceLoader.exists("res://assets/textures/world/rock_ground_normal.png"):
+		ballast_mat.normal_enabled = true
+		ballast_mat.normal_texture = load("res://assets/textures/world/rock_ground_normal.png") as Texture2D
+		ballast_mat.normal_scale = 0.85
+	if ResourceLoader.exists("res://assets/textures/world/rock_ground_roughness.png"):
+		ballast_mat.roughness_texture = load("res://assets/textures/world/rock_ground_roughness.png") as Texture2D
+	ballast_mat.albedo_color = Color(0.48, 0.45, 0.40)
+	ballast_mat.uv1_scale = Vector3(2.8, 42.0, 1.0)
+	ballast_mat.roughness = 0.94
+	ballast_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+	# The bed is split at the carriageway.  Across the A3 itself the crossing is
+	# paved nearly flush (the small embedded crossing strips are built with the
+	# road); outside the carriageway it becomes normal raised ballasted track.
+	for bed_side: float in [-1.0, 1.0]:
+		var bed := MeshInstance3D.new()
+		bed.name = "TexturedBallastBed"
+		var bed_mesh := BoxMesh.new()
+		bed_mesh.size = Vector3(4.7, 0.20, 45.0)
+		bed.mesh = bed_mesh
+		bed.material_override = ballast_mat
+		bed.position = Vector3(0.0, 0.01, bed_side * 30.5)
+		track_root.add_child(bed)
+
+	# Timber sleepers, instanced along the full visible railway.
+	var timber := StandardMaterial3D.new()
+	timber.albedo_color = Color(0.20, 0.125, 0.070)
+	timber.roughness = 0.88
+	var sleeper_mesh := BoxMesh.new()
+	sleeper_mesh.size = Vector3(2.35, 0.11, 0.22)
+	sleeper_mesh.material = timber
+	var sleeper_mmi := MultiMeshInstance3D.new()
+	sleeper_mmi.name = "TrackSleepers"
+	var sleeper_mm := MultiMesh.new()
+	sleeper_mm.transform_format = MultiMesh.TRANSFORM_3D
+	sleeper_mm.mesh = sleeper_mesh
+	var sleeper_count: int = 132
+	sleeper_mm.instance_count = sleeper_count
+	for i: int in range(sleeper_count):
+		var zz: float = -52.0 + float(i) * (104.0 / float(sleeper_count - 1))
+		if absf(zz) < 8.0:
+			# Leave the paved level-crossing throat clear; reflect would-be throat
+			# sleepers outward so spacing remains continuous instead of stacking.
+			zz = (16.0 - absf(zz)) * (1.0 if zz >= 0.0 else -1.0)
+		var xf := Transform3D(Basis(Vector3.UP, (0.012 if i % 2 == 0 else -0.009)), Vector3(0.0, 0.15, zz))
+		sleeper_mm.set_instance_transform(i, xf)
+	sleeper_mmi.multimesh = sleeper_mm
+	track_root.add_child(sleeper_mmi)
+
+	# Sharp sunset-catching rail heads.  A darker lower web/base layer keeps the
+	# section legible instead of reading as two floating chrome strips.
+	var rail_shine := StandardMaterial3D.new()
+	rail_shine.albedo_color = Color(0.43, 0.46, 0.49)
+	rail_shine.metallic = 0.88
+	rail_shine.roughness = 0.19
+	var rail_dark := StandardMaterial3D.new()
+	rail_dark.albedo_color = Color(0.095, 0.085, 0.075)
+	rail_dark.metallic = 0.55
+	rail_dark.roughness = 0.42
+	for gx: float in [-0.75, 0.75]:
+		for rail_side: float in [-1.0, 1.0]:
+			var web := MeshInstance3D.new()
+			var wm := BoxMesh.new()
+			wm.size = Vector3(0.105, 0.17, 45.0)
+			web.mesh = wm
+			web.material_override = rail_dark
+			web.position = Vector3(gx, 0.27, rail_side * 30.5)
+			track_root.add_child(web)
+			var head := MeshInstance3D.new()
+			var hm := BoxMesh.new()
+			hm.size = Vector3(0.145, 0.055, 45.0)
+			head.mesh = hm
+			head.material_override = rail_shine
+			head.position = Vector3(gx, 0.375, rail_side * 30.5)
+			track_root.add_child(head)
+		# Flush continuation across the paved crossing throat: only a few
+		# millimetres of polished rail crown show above the asphalt/concrete.
+		var flush_head := MeshInstance3D.new()
+		var fm := BoxMesh.new()
+		fm.size = Vector3(0.13, 0.025, 16.5)
+		flush_head.mesh = fm
+		flush_head.material_override = rail_shine
+		flush_head.position = Vector3(gx, 0.055, 0.0)
+		track_root.add_child(flush_head)
+
+	# Irregular physical ballast stones concentrated along shoulders of the bed.
+	# They are tiny in frame but break the perfectly smooth textured box edge.
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.vertex_color_use_as_albedo = true
+	stone_mat.roughness = 0.96
+	var stone_mesh := BoxMesh.new()
+	stone_mesh.size = Vector3.ONE
+	stone_mesh.material = stone_mat
+	var stones := MultiMeshInstance3D.new()
+	stones.name = "BallastStoneInstances"
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = stone_mesh
+	var count: int = 260
+	mm.instance_count = count
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90210
+	for i: int in range(count):
+		var side_band: float = -1.0 if i % 2 == 0 else 1.0
+		var x: float = side_band * rng.randf_range(1.05, 2.18) + rng.randf_range(-0.16, 0.16)
+		var z: float = rng.randf_range(-52.0, 52.0)
+		if absf(z) < 8.3:
+			z = (8.3 + rng.randf_range(0.0, 4.0)) * (1.0 if z >= 0.0 else -1.0)
+		var sc := Vector3(rng.randf_range(0.045, 0.13), rng.randf_range(0.025, 0.075), rng.randf_range(0.045, 0.14))
+		var b := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(sc)
+		mm.set_instance_transform(i, Transform3D(b, Vector3(x, 0.18, z)))
+		var v: float = rng.randf_range(0.22, 0.44)
+		mm.set_instance_color(i, Color(v, v * rng.randf_range(0.90, 1.04), v * rng.randf_range(0.82, 0.98)))
+	stones.multimesh = mm
+	track_root.add_child(stones)
+
+
+func _build_crossing_furniture() -> void:
+	# Crossbuck warning signs and roadside utility drops make the crossing read
+	# as inhabited infrastructure in the road-level evidence composition.
+	var post_mat := StandardMaterial3D.new()
+	post_mat.albedo_color = Color(0.28, 0.30, 0.31)
+	post_mat.metallic = 0.48
+	post_mat.roughness = 0.43
+	var cross_white := StandardMaterial3D.new()
+	cross_white.albedo_color = Color(0.78, 0.77, 0.70)
+	cross_white.roughness = 0.46
+	cross_white.metallic = 0.10
+	var cross_red := StandardMaterial3D.new()
+	cross_red.albedo_color = Color(0.58, 0.025, 0.018)
+	cross_red.roughness = 0.42
+	for side: float in [-1.0, 1.0]:
+		var root := Node3D.new()
+		root.name = "RailwayCrossbuck"
+		root.position = _road_right * (side * 7.7) + Vector3(0.0, 0.0, 2.65 * side)
+		root.rotation.y = atan2(_road_right.x, _road_right.z) + (PI if side < 0.0 else 0.0)
+		add_child(root)
+		_add_local_box(root, Vector3(0.0, 1.55, 0.0), Vector3(0.12, 3.1, 0.12), post_mat)
+		for rot_sign: float in [-1.0, 1.0]:
+			var blade := _add_local_box(root, Vector3(0.0, 2.85, 0.0), Vector3(0.13, 1.45, 0.075), cross_white)
+			blade.rotation.z = rot_sign * PI * 0.25
+			# Small red reflective end caps physically explain the high-visibility
+			# crossing crossbuck without resorting to a floating game beacon.
+			for end_y: float in [-0.59, 0.59]:
+				_add_local_box(blade, Vector3(0.0, end_y, 0.043), Vector3(0.16, 0.11, 0.025), cross_red)
+
+	# Utility poles/cable spans beside the crossing corridor.  They remain far
+	# enough from the track and road to be purely visual dressing.
+	var wire_mat := StandardMaterial3D.new()
+	wire_mat.albedo_color = Color(0.018, 0.020, 0.021)
+	wire_mat.metallic = 0.38
+	wire_mat.roughness = 0.50
+	var road_dir: Vector3 = _road_right.cross(Vector3.UP).normalized()
+	var wire_basis := Basis.looking_at(-road_dir, Vector3.UP)
+	for side2: float in [-1.0, 1.0]:
+		# road_right at Ja-Ela points towards negative-X coastal/western ground,
+		# so the positive side is the camera-side western verge and the negative
+		# side is inland/east.
+		var side_label: String = "East" if side2 < 0.0 else "West"
+		for along: float in [-26.0, 25.0]:
+			var along_label: String = "North" if along > 0.0 else "South"
+			var base: Vector3 = _road_right * (side2 * 10.8) + road_dir * along
+			var pole := _add_local_box(self, base + Vector3(0.0, 3.05, 0.0), Vector3(0.14, 6.1, 0.14), post_mat)
+			pole.name = "UtilityPole_%s_%s" % [side_label, along_label]
+			var crossarm := _add_local_box(self, base + Vector3(0.0, 5.72, 0.0), Vector3(1.35, 0.09, 0.09), post_mat)
+			crossarm.name = "UtilityCrossarm_%s_%s" % [side_label, along_label]
+		for wire_y: float in [5.62, 5.91]:
+			var wire := MeshInstance3D.new()
+			wire.name = "UtilityWire_%s_%d" % [side_label, int(wire_y * 100.0)]
+			var wm := BoxMesh.new()
+			wm.size = Vector3(0.025, 0.025, 51.0)
+			wire.mesh = wm
+			wire.material_override = wire_mat
+			wire.transform = Transform3D(wire_basis, _road_right * (side2 * 10.8) + Vector3(0.0, wire_y, 0.0))
+			add_child(wire)
+
+
+func _add_local_box(parent: Node3D, local_pos: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = local_pos
+	parent.add_child(mi)
+	return mi
 
 
 func _build_train() -> void:

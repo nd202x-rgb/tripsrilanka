@@ -96,20 +96,61 @@ func _build_beacon() -> void:
 	bollard_mat.roughness = 0.38
 	_beacon_shaft.material_override = bollard_mat
 	add_child(_beacon_shaft)
-	var cap := MeshInstance3D.new()
-	cap.name = "BollardLightCap"
-	var cap_mesh := SphereMesh.new()
-	cap_mesh.radius = 0.09
-	cap_mesh.height = 0.16
-	cap.mesh = cap_mesh
-	var cap_mat := StandardMaterial3D.new()
-	cap_mat.albedo_color = Color(0.52, 0.31, 0.08)
-	cap_mat.emission_enabled = true
-	cap_mat.emission = Color(0.9, 0.48, 0.12)
-	cap_mat.emission_energy_multiplier = 0.55
-	cap.material_override = cap_mat
-	cap.position = Vector3(0.0, 0.66, 0.0)
-	_beacon_shaft.add_child(cap)
+	# A rectangular amber service lamp plus a physical trilingual bus-stop sign
+	# replace the former orange orb-on-a-post.  The pole remains slim and the
+	# lamp output is restrained: this is street furniture, not an abstract beacon.
+	var lamp_housing := MeshInstance3D.new()
+	lamp_housing.name = "BollardServiceLamp"
+	var housing_mesh := BoxMesh.new()
+	housing_mesh.size = Vector3(0.16, 0.11, 0.13)
+	lamp_housing.mesh = housing_mesh
+	var housing_mat := StandardMaterial3D.new()
+	housing_mat.albedo_color = Color(0.075, 0.085, 0.082)
+	housing_mat.metallic = 0.52
+	housing_mat.roughness = 0.35
+	lamp_housing.material_override = housing_mat
+	lamp_housing.position = Vector3(0.0, 0.65, 0.0)
+	_beacon_shaft.add_child(lamp_housing)
+	var lamp_slit := MeshInstance3D.new()
+	lamp_slit.name = "WarmLampSlit"
+	var slit_mesh := BoxMesh.new()
+	slit_mesh.size = Vector3(0.115, 0.026, 0.012)
+	lamp_slit.mesh = slit_mesh
+	var slit_mat := StandardMaterial3D.new()
+	slit_mat.albedo_color = Color(0.46, 0.25, 0.065)
+	slit_mat.emission_enabled = true
+	slit_mat.emission = Color(0.88, 0.42, 0.09)
+	slit_mat.emission_energy_multiplier = 0.28
+	lamp_slit.material_override = slit_mat
+	lamp_slit.position = Vector3(0.0, 0.0, -0.069)
+	lamp_housing.add_child(lamp_slit)
+
+	var sign_back := MeshInstance3D.new()
+	sign_back.name = "PhysicalBusStopSignBack"
+	var back_mesh := BoxMesh.new()
+	back_mesh.size = Vector3(0.54, 0.47, 0.026)
+	sign_back.mesh = back_mesh
+	var back_mat := StandardMaterial3D.new()
+	back_mat.albedo_color = Color(0.055, 0.075, 0.09)
+	back_mat.metallic = 0.45
+	back_mat.roughness = 0.38
+	sign_back.material_override = back_mat
+	sign_back.position = Vector3(0.0, 0.98, 0.0)
+	_beacon_shaft.add_child(sign_back)
+	var sign_face := MeshInstance3D.new()
+	sign_face.name = "TrilingualBusStopSignFace"
+	var face_mesh := QuadMesh.new()
+	face_mesh.size = Vector2(0.50, 0.43)
+	sign_face.mesh = face_mesh
+	var sign_mat := StandardMaterial3D.new()
+	if ResourceLoader.exists("res://assets/textures/world/bus_stop_sign.png"):
+		sign_mat.albedo_texture = load("res://assets/textures/world/bus_stop_sign.png") as Texture2D
+	sign_mat.roughness = 0.42
+	sign_mat.metallic = 0.08
+	sign_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sign_face.material_override = sign_mat
+	sign_face.position = Vector3(0.0, 0.0, -0.016)
+	sign_back.add_child(sign_face)
 
 	# Legacy arrow node retained only for interface/scene compatibility; it is
 	# deliberately hidden so the evidence uses a physical stop rather than a
@@ -139,20 +180,27 @@ func _make_passenger_figure(seed_val: int, prefer_animated: bool = false) -> Nod
 	# figures.  It carries real idle/walk clips, so even the short boarding and
 	# alighting walks read as people rather than sliding statues.  Static Mint
 	# pedestrians remain cheaper and provide crowd variety.
-	var animated_path := "res://assets/models/passengers/casual_walker_animated.glb"
-	if prefer_animated and ResourceLoader.exists(animated_path):
-		var anim_packed: PackedScene = load(animated_path) as PackedScene
-		if anim_packed != null:
-			var walker: Node3D = anim_packed.instantiate() as Node3D
-			if walker != null:
-				walker.name = "AnimatedPassengerModel"
-				# tevy/Mint people face +Z; passenger roots use project forward -Z.
-				walker.rotation.y = PI
-				root.add_child(walker)
-				root.set_meta("animated_passenger", true)
-				_play_passenger_clip(root, "idle")
-				root.scale = Vector3.ONE * rng.randf_range(0.96, 1.03)
-				return root
+	var animated_paths: Array[String] = [
+		"res://assets/models/passengers/casual_walker_animated.glb",
+		"res://assets/models/passengers/casual_walker_animated_warm.glb",
+		"res://assets/models/passengers/casual_walker_animated_cool.glb",
+		"res://assets/models/passengers/casual_walker_animated_deep.glb",
+	]
+	if prefer_animated:
+		var animated_path: String = animated_paths[absi(seed_val) % animated_paths.size()]
+		if ResourceLoader.exists(animated_path):
+			var anim_packed: PackedScene = load(animated_path) as PackedScene
+			if anim_packed != null:
+				var walker: Node3D = anim_packed.instantiate() as Node3D
+				if walker != null:
+					walker.name = "AnimatedPassengerModel"
+					# tevy/Mint people face +Z; passenger roots use project forward -Z.
+					walker.rotation.y = PI
+					root.add_child(walker)
+					root.set_meta("animated_passenger", true)
+					_play_passenger_clip(root, "idle")
+					root.scale = Vector3.ONE * rng.randf_range(0.96, 1.03)
+					return root
 
 	# Prefer the realistic CC0 textured pedestrians generated by
 	# tools/build_mint_vehicles.py.  The primitive capsule figure below remains
@@ -302,6 +350,7 @@ func _refresh_stop_scene() -> void:
 	_beacon_ring.rotation.y = atan2(stop_fwd.x, stop_fwd.z)
 	var lateral: Vector3 = Vector3(stop_fwd.z, 0.0, -stop_fwd.x)
 	_beacon_shaft.position = trigger + lateral * 1.70 - stop_fwd * 3.68 + Vector3(0.0, 0.62, 0.0)
+	_beacon_shaft.rotation.y = atan2(stop_fwd.x, stop_fwd.z)
 	_beacon_arrow.position = trigger + Vector3(0.0, 3.65, 0.0)
 	_last_stop_id = str(stop.get("id", ""))
 
@@ -317,7 +366,10 @@ func _refresh_stop_scene() -> void:
 	if str(stop.get("job_phase", "")) == "dropoff":
 		count = 0
 	for i: int in range(count):
-		var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) + i * 77, i == 0)
+		# The rigged round-3 walker variants are the visible default.  Warm/cool/deep
+		# material variants prevent the cloned-hoodie crowd problem while the same
+		# preserved skeleton supplies correct idle/walk contact and arm motion.
+		var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) + i * 77, true)
 		var spread: Vector3 = fwd * (float(i) * 0.9 - 1.0) + Vector3(0, 0, (float(i % 2) - 0.5) * 0.5)
 		fig.position = shelter + spread + Vector3(0.0, 0.0, 0.0)
 		fig.rotation.y = atan2(-fwd.x, -fwd.z) + PI + randf_range(-0.4, 0.4)
@@ -446,7 +498,7 @@ func _start_boarding(stop: Dictionary, is_bus: bool) -> void:
 		var door_pos: Vector3 = player.global_position + player.global_transform.basis.x * -1.3 - player.global_transform.basis.z * 2.2
 		var shelter: Vector3 = stop.get("shelter_pos", player.global_position) as Vector3
 		for k: int in range(alight_count):
-			var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) * 3 + k * 131 + 17, k == 0)
+			var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) * 3 + k * 131 + 17, true)
 			fig.position = door_pos + Vector3(0.0, 0.0, 0.0)
 			_waiting_group.add_child(fig)
 			_alighting_passengers.append(fig)

@@ -41,6 +41,14 @@ var _route_hud_accum: float = 0.0
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ARTIFACTS_DIR)
+	# Evidence is still delivered at exactly 1280x720, but the GL Compatibility
+	# software rasteriser used in CI/xvfb renders the 3D scene at a mild dynamic
+	# resolution and bilinear-upscales it before compositing the full-resolution
+	# HUD.  This is the same adaptive-resolution technique shipping games use;
+	# normal interactive gameplay is not affected.
+	var evidence_viewport: Viewport = get_viewport()
+	evidence_viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	evidence_viewport.scaling_3d_scale = 0.86
 
 	world = WORLD_SCENE.instantiate() as WorldBuilder
 	world.name = "ColomboNegomboWorld"
@@ -137,6 +145,9 @@ func _ready() -> void:
 	camera_rig.camera_mode_changed.connect(_on_cam_changed)
 	hud.update_camera_mode(camera_rig.get_mode_name())
 	hud.update_telemetry(vehicle.get_telemetry())
+	# Evidence uses restrained gameplay telemetry rather than debug-like chrome;
+	# the interactive HUD itself is unchanged outside this recording scene.
+	hud.set_evidence_compact(true)
 
 
 func _on_cam_changed(_idx: int, mode_name: String) -> void:
@@ -266,8 +277,8 @@ func _process(delta: float) -> void:
 		var bus_right: Vector3 = vehicle.global_transform.basis.x
 		bus_right.y = 0.0
 		bus_right = bus_right.normalized()
-		var cam_p: Vector3 = bus_pos - bus_fwd * 9.4 + Vector3(0.0, 2.65, 0.0) + bus_right * 2.35
-		var look_p: Vector3 = bus_pos + bus_fwd * 16.4 + bus_right * 2.05 + Vector3(0.0, 1.05, 0.0)
+		var cam_p: Vector3 = bus_pos - bus_fwd * 10.15 + Vector3(0.0, 2.46, 0.0) + bus_right * 2.55
+		var look_p: Vector3 = bus_pos + bus_fwd * 17.8 + bus_right * 1.42 + Vector3(0.0, 1.15, 0.0)
 		if camera_rig.current_mode != CameraRig.CamMode.FREE_CAM:
 			camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
 		_set_free_cam(cam_p, look_p)
@@ -310,14 +321,18 @@ func _process(delta: float) -> void:
 		bus_right2.y = 0.0
 		bus_right2 = bus_right2.normalized()
 		# Front-left three-quarter view from the road-side edge of the walking
-		# corridor, not inside it.  The bus stops several metres short of the
-		# trigger, so this larger forward offset lands beyond the shelter stream
-		# rather than exactly inside it; the camera remains east of the shelter
-		# posts and high enough that boarding/alighting figures stay complete
-		# human-scale evidence rather than foreground silhouettes.
+		# corridor, not inside it.  The camera looks back diagonally toward the
+		# door line, so boarding/alighting figures remain complete human-scale
+		# evidence rather than foreground silhouettes.
 		var door_focus: Vector3 = bus_pos2 - bus_right2 * 1.32 + bus_fwd2 * 2.0 + Vector3(0.0, 1.15, 0.0)
-		var pickup_cam: Vector3 = bus_pos2 - bus_right2 * 3.10 + bus_fwd2 * 8.00 + Vector3(0.0, 2.55, 0.0)
-		_set_free_cam(pickup_cam, door_focus)
+		# Lateral 2.8m is the critical part: the trigger/bay geometry places the
+		# shelter crowd roughly 4m beyond the door edge, so the earlier 4.35m
+		# offset put the lens inside the queue and produced huge clipped backs.
+		# This stays on the narrow asphalt/paint gap between bus and pedestrian
+		# stream; the forward diagonal still sees open doors, stepping passengers,
+		# the shelter and physical stop sign without foreground-body occlusion.
+		var pickup_cam: Vector3 = bus_pos2 - bus_right2 * 2.80 + bus_fwd2 * 11.35 + Vector3(0.0, 2.36, 0.0)
+		_set_free_cam(pickup_cam, door_focus, 55.0)
 
 	if _frame_idx == 186 and not _saved_pickup:
 		_saved_pickup = true
@@ -350,11 +365,11 @@ func _process(delta: float) -> void:
 		_queue_ai_at_railway()
 	if _frame_idx > 255 and _frame_idx <= 295:
 		var t: float = clampf(float(_frame_idx - 255) / 39.0, 0.0, 1.0)
-		var cam_start := Vector3(8.6, 2.4, -63.5)
-		var cam_end := Vector3(-8.2, 2.9, -62.5)
+		var cam_start := Vector3(8.8, 1.86, -65.6)
+		var cam_end := Vector3(-8.15, 2.02, -64.8)
 		var cam_pos: Vector3 = cam_start.lerp(cam_end, t)
-		var look_target := Vector3(0.0, 1.7, -50.5)
-		_set_free_cam(cam_pos, look_target)
+		var look_target := Vector3(0.0, 1.48, -50.55)
+		_set_free_cam(cam_pos, look_target, 48.0)
 		if _frame_idx == 276 and not _saved_buses:
 			_saved_buses = true
 			_save_screenshot("phase3_custom_buses.png")
@@ -364,11 +379,12 @@ func _process(delta: float) -> void:
 		var t2: float = clampf(float(_frame_idx - 296) / 62.0, 0.0, 1.0)
 		if traffic_manager.railway != null:
 			var xc_pos: Vector3 = traffic_manager.railway.global_position
-			# Elevated three-quarter view DOWN the road: the striped booms and the
-			# queued northbound AI vehicles read in the foreground while the train
-			# sweeps across broadside in the mid-ground — never inside the consist.
-			var cam_pos2: Vector3 = xc_pos + Vector3(-8.6 + t2 * 1.7, 4.15, 20.5 - t2 * 2.7)
-			_set_free_cam(cam_pos2, xc_pos + Vector3(-0.7, 1.35, -2.4))
+			# Oblique road-level view down the queued lane.  Pulling the camera just
+			# behind the compact queue keeps four mixed vehicles, both striped booms
+			# and the crossing locomotive in one frame; the slight lateral offset
+			# prevents the queued vehicles from perfectly occluding one another.
+			var cam_pos2: Vector3 = xc_pos + Vector3(-4.3 + t2 * 0.65, 2.40, 35.0 - t2 * 1.45)
+			_set_free_cam(cam_pos2, xc_pos + Vector3(-1.35, 1.43, -1.55), 40.0)
 		# Capture once the locomotive is actually entering the crossing rather than
 		# during the approach: warning starts at frame 264, the short closing
 		# sequence finishes around frame 297, and at frame 320 the detailed LOD0
@@ -393,8 +409,8 @@ func _process(delta: float) -> void:
 
 
 func _queue_ai_at_railway() -> void:
-	# Choreograph REAL AI vehicles stopped at the lowered Ja-Ela barrier: a mixed
-	# queue northbound (car + van) and a tuk-tuk southbound.  These are genuine
+	# Choreograph REAL AI vehicles stopped at the lowered Ja-Ela barrier: a compact
+	# mixed northbound queue plus opposing motorcycle/lorry.  These are genuine
 	# TrafficVehicle instances — they remain curve/railway-state driven and pull
 	# away naturally when the boom reopens after the train passes.
 	if traffic_manager == null or traffic_manager.railway == null:
@@ -402,19 +418,25 @@ func _queue_ai_at_railway() -> void:
 	var xc_off: float = traffic_manager.railway.curve_offset
 	var nb_done: int = 0
 	var sb_done: int = 0
-	var nb_keys: Array[String] = ["prius", "hiace"]
+	var nb_keys: Array[String] = ["prius", "alto", "hiace", "tuktuk"]
+	var sb_keys: Array[String] = ["motorcycle", "lorry"]
+	var nb_cursor: float = 7.6
 	for tv: TrafficVehicle in traffic_manager.vehicles:
 		if not is_instance_valid(tv):
 			continue
 		var key: String = tv.name.get_slice("_", 1)
 		if tv.direction_sign > 0 and nb_done < nb_keys.size() and key == nb_keys[nb_done]:
-			tv.curve_offset = xc_off - 13.0 - float(nb_done) * (tv.length_m + 3.2)
+			# Tight mixed queue: compact car, hatchback, van and tuk-tuk.  A
+			# cumulative cursor keeps realistic small gaps while ensuring all four
+			# fit inside the cinematic frame rather than stretching behind the camera.
+			tv.curve_offset = xc_off - nb_cursor
 			tv._lateral = tv._base_lateral()
 			tv.current_speed_kmh = 0.0
 			tv.visible = true
+			nb_cursor += tv.length_m + 1.2
 			nb_done += 1
-		elif tv.direction_sign < 0 and sb_done < 1 and key == "tuktuk":
-			tv.curve_offset = xc_off + 12.5
+		elif tv.direction_sign < 0 and sb_done < sb_keys.size() and key == sb_keys[sb_done]:
+			tv.curve_offset = xc_off + 11.8 + float(sb_done) * (tv.length_m + 2.4)
 			tv._lateral = tv._base_lateral()
 			tv.current_speed_kmh = 0.0
 			tv.visible = true
@@ -428,23 +450,31 @@ func _seed_opening_traffic(spawn_off: float) -> void:
 	# lane so oncoming traffic visibly streams past during the whole segment.
 	var nb_plan: Array = [
 		# [model_key, delta_offset ahead of spawn, speed_kmh]
-		["motorcycle", 17.0, 40.0],
-		["alto", 27.0, 32.0],
-		["prius", 34.0, 32.0],
-		["hiace", 44.0, 30.0],
-		["sltb", 57.0, 27.0],
-		["prius", 68.0, 27.0],
-		["lorry", 82.0, 22.0],
+		["motorcycle", 12.0, 42.0],
+		["alto", 21.0, 35.0],
+		["prius", 30.0, 33.0],
+		["hiace", 41.0, 31.0],
+		["tuktuk", 52.0, 30.0],
+		["sltb", 64.0, 28.0],
+		["prius", 77.0, 28.0],
+		["lorry", 91.0, 24.0],
+		["alto", 106.0, 28.0],
+		["custom_bus", 124.0, 27.0],
 	]
 	var sb_plan: Array = [
-		["alto", 4.0, 45.0],
-		["motorcycle", 17.0, 54.0],
-		["prius", 31.0, 48.0],
-		["tuktuk", 45.0, 37.0],
-		["alto", 59.0, 44.0],
-		["hiace", 75.0, 46.0],
-		["motorcycle", 93.0, 52.0],
-		["prius", 114.0, 47.0],
+		["alto", 2.0, 47.0],
+		# Keep the first filtering motorcycle fully inside the cinematic frame at
+		# the 1.93s keyframe rather than clipping its wheel/body at the right edge.
+		["motorcycle", 24.0, 55.0],
+		["prius", 20.0, 49.0],
+		["tuktuk", 31.0, 39.0],
+		["hiace", 43.0, 46.0],
+		["lorry", 56.0, 36.0],
+		["alto", 70.0, 45.0],
+		["motorcycle", 84.0, 53.0],
+		["sltb", 99.0, 39.0],
+		["prius", 116.0, 47.0],
+		["tuktuk", 135.0, 38.0],
 	]
 	var curve_len: float = road_curve.get_baked_length()
 	var used: Dictionary = {}
@@ -501,14 +531,22 @@ func _log_traffic_debug() -> void:
 		if d < 90.0:
 			rows.append("%s(d=%.0f,spd=%.0f)" % [tv.name, d, tv.current_speed_kmh])
 	print("[record_phase3] frame=%d near-traffic(%d): %s" % [_frame_idx, rows.size(), ", ".join(rows)])
+	print("[record_phase3] render-info draw_calls=%d primitives=%d" % [
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+	])
 
 
-func _set_free_cam(cam_pos: Vector3, look_target: Vector3) -> void:
+func _set_free_cam(cam_pos: Vector3, look_target: Vector3, evidence_fov: float = 55.0) -> void:
 	var look_basis: Basis = Basis.looking_at((look_target - cam_pos).normalized(), Vector3.UP)
 	var eul: Vector3 = look_basis.get_euler()
 	camera_rig.free_pos = cam_pos
 	camera_rig.free_yaw = eul.y
 	camera_rig.free_pitch = eul.x
+	if camera_rig.camera != null:
+		# Moderate cinematic compression makes vehicle paint, passengers, train
+		# panelwork and traffic density legible without the wide-angle prototype look.
+		camera_rig.camera.fov = evidence_fov
 
 
 func _setup_custom_bus_showcase() -> void:
@@ -518,7 +556,10 @@ func _setup_custom_bus_showcase() -> void:
 	# Park the live Silver Arrow bus hero-center at Galle Face
 	vehicle.linear_velocity = Vector3.ZERO
 	vehicle.angular_velocity = Vector3.ZERO
-	var bus_basis := Basis(Vector3.UP, deg_to_rad(4.0))
+	# A modest three-quarter angle keeps the destination glass readable while
+	# exposing enough Silver Arrow flank that the physical weathered livery —
+	# not only a flat white nose — is visible in the 720p evidence frame.
+	var bus_basis := Basis(Vector3.UP, deg_to_rad(-13.0))
 	vehicle.global_transform = Transform3D(bus_basis, Vector3(0.4, 0.14, -52.0))
 	vehicle.set_headlights(true)
 
@@ -535,26 +576,36 @@ func _setup_custom_bus_showcase() -> void:
 	showcase_fill.name = "ShowcaseSoftFill"
 	showcase_fill.position = Vector3(0.0, 4.6, -61.0)
 	showcase_fill.light_color = Color(0.86, 0.91, 1.0)
-	showcase_fill.light_energy = 0.82
+	showcase_fill.light_energy = 1.05
 	showcase_fill.omni_range = 19.0
 	showcase_fill.omni_attenuation = 1.35
 	showcase_fill.shadow_enabled = false
 	showcase_group.add_child(showcase_fill)
 
-	# Emerald Express Modified on the left, Crimson Royal Special on the right
+	# Emerald Express Modified on the left, Crimson Royal Special on the right.
+	# They are staggered several metres behind the hero and pulled inward so the
+	# full buses remain inside the road-level frame instead of being edge-cropped.
 	_spawn_showcase_glb(
 		"res://assets/models/vehicles/emerald_express_bus.glb",
-		Vector3(-5.6, 0.02, -50.2),
-		deg_to_rad(16.0)
+		Vector3(-4.55, 0.02, -47.9),
+		deg_to_rad(22.0)
 	)
 	_spawn_showcase_glb(
 		"res://assets/models/vehicles/crimson_royal_bus.glb",
-		Vector3(6.2, 0.02, -50.0),
-		deg_to_rad(-14.0)
+		Vector3(4.75, 0.02, -47.75),
+		deg_to_rad(-20.0)
 	)
 
+	# Close roadside tropical planting breaks up the otherwise empty asphalt
+	# foreground and partially occludes the cardboard procedural palm backdrop
+	# with real alpha-textured LOD0 leaves.  These sit on the verge, outside the
+	# drivable carriageway and collision footprints.
+	_spawn_showcase_glb("res://assets/models/environment/banana_plant.glb", Vector3(-7.25, 0.0, -55.8), deg_to_rad(34.0))
+	_spawn_showcase_glb("res://assets/models/environment/tree_fern.glb", Vector3(7.25, 0.0, -56.4), deg_to_rad(-18.0))
+	_spawn_showcase_glb("res://assets/models/environment/elephant_ear_plant.glb", Vector3(7.1, 0.0, -57.4), deg_to_rad(51.0))
+
 	camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
-	_set_free_cam(Vector3(8.6, 2.4, -63.5), Vector3(0.0, 1.7, -50.5))
+	_set_free_cam(Vector3(8.8, 1.86, -65.6), Vector3(0.0, 1.48, -50.55), 48.0)
 
 
 func _cut_to_railway_crossing() -> void:
@@ -567,14 +618,30 @@ func _cut_to_railway_crossing() -> void:
 	if get_node_or_null("RailwaySoftFill") == null:
 		var rail_fill := OmniLight3D.new()
 		rail_fill.name = "RailwaySoftFill"
-		rail_fill.position = xc_pos + Vector3(-4.5, 5.2, 8.0)
+		rail_fill.position = xc_pos + Vector3(-4.5, 4.4, 8.0)
 		rail_fill.light_color = Color(0.88, 0.92, 1.0)
-		rail_fill.light_energy = 1.28
+		rail_fill.light_energy = 1.55
 		rail_fill.omni_range = 40.0
 		rail_fill.omni_attenuation = 1.45
 		rail_fill.shadow_enabled = false
 		add_child(rail_fill)
-	_set_free_cam(xc_pos + Vector3(-8.6, 4.15, 20.5), xc_pos + Vector3(-0.7, 1.35, -2.4))
+	var rail_cam_pos: Vector3 = xc_pos + Vector3(-4.3, 2.40, 35.0)
+	_hide_close_railway_occluders(rail_cam_pos)
+	_set_free_cam(rail_cam_pos, xc_pos + Vector3(-1.35, 1.43, -1.55), 40.0)
+
+
+func _hide_close_railway_occluders(_cam_pos: Vector3) -> void:
+	# Evidence-only clearance of the camera-side utility drop.  Even after the
+	# lateral reframing its nearest pole is only a few metres from the lens and
+	# reads as a huge clipped tan column while its wires carve across the train/
+	# queue skyline.  Normal gameplay keeps the full crossing furniture; the
+	# opposite utility line, crossbucks, lamps and striped booms remain visible.
+	if traffic_manager == null or traffic_manager.railway == null:
+		return
+	for child: Node in traffic_manager.railway.get_children():
+		var child_name: String = str(child.name)
+		if child_name.begins_with("UtilityPole_West") or child_name.begins_with("UtilityCrossarm_West") or child_name.begins_with("UtilityWire_West"):
+			(child as Node3D).visible = false
 
 
 func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float) -> void:
@@ -601,7 +668,7 @@ func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float) -> vo
 					dup.emission_enabled = true
 					if mi.name == "Headlights":
 						dup.emission = Color(1.0, 0.96, 0.84)
-					dup.emission_energy_multiplier = 3.6
+					dup.emission_energy_multiplier = 1.05
 					mi.set_surface_override_material(0, dup)
 		for c: Node in n.get_children():
 			stack.append(c)

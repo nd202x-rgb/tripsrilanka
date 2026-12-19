@@ -284,7 +284,10 @@ func _update_headlight_mesh_emission() -> void:
 			var smat: StandardMaterial3D = hmat as StandardMaterial3D
 			smat.emission_enabled = true
 			smat.emission = Color(1.0, 0.96, 0.84)
-			smat.emission_energy_multiplier = 4.2 if headlights_on else 0.18
+			# Keep the lamp lenses slightly hot enough to read as lit at dusk, but
+			# below bloom clipping; at high energy they become shapeless white cards
+			# in the road-level evidence instead of physical rectangular headlamps.
+			smat.emission_energy_multiplier = 1.32 if headlights_on else 0.18
 
 
 func toggle_doors() -> void:

@@ -1,0 +1,49 @@
+{
+  "generator": "tools/build_custom_buses.py",
+  "license_summary": "CC0 tevy.dev city-bus mesh derivative plus original procedurally generated liveries, textures, mechanical detail and occupant geometry. No copyrighted/reference-game assets are used.",
+  "base_asset": {
+    "file": "assets/models/cc0_bases/city-bus.norm.glb",
+    "source": "tevy.dev city-bus CC0/public-domain model, locally normalized",
+    "license": "CC0/public domain"
+  },
+  "coordinate_contract": "forward -Z, up +Y, tire contact patches at Y=0, target 10.30 x 2.44 x 3.15 m",
+  "rig_compatibility": {
+    "required_nodes_preserved": [
+      "Wheel_FL",
+      "Wheel_FR",
+      "Wheel_RL",
+      "Wheel_RR",
+      "Door_Front",
+      "Door_Rear",
+      "SteeringWheel"
+    ],
+    "wheel_hardware": "treaded tire, steel rim, brake rotor, lug nuts and ventilation detail are child nodes below the preserved wheel pivots",
+    "door_note": "sliding door node names and step nodes remain independent for vehicle_controller.gd animation"
+  },
+  "round3_visual_work": [
+    "donor body panels cut at the exact physics wheel positions to expose real wheel-arch openings",
+    "coplanar opaque donor glazing overlay converted to transparent smoked reflections",
+    "articulated seated driver/passenger interior silhouettes added behind glazing",
+    "underbody axles/chassis/driveshaft/fuel tank/muffler, mudflaps and windshield wipers added",
+    "lamp/LED/neon emission reduced below clipping and purple decorative livery replaced with muted gold/rust/teal",
+    "matching half-resolution metallic/roughness and micro-normal maps add clearcoat wear, panel relief and roughness variation",
+    "solid procedural material colors converted from authored sRGB to glTF linear factors for physically plausible rubber, skin, trim and paint response"
+  ],
+  "outputs": {
+    "assets/models/vehicles/silver_arrow_bus.glb": {
+      "sha256": "e1f06ec55e119583cf57dab0931832f8a9132edfb067914c5cd027d2b0320411",
+      "bytes": 5441076,
+      "theme": "silver_arrow_bus"
+    },
+    "assets/models/vehicles/emerald_express_bus.glb": {
+      "sha256": "3b16e6d40e2c8477b573e71d48c9be8f47762de59046e70a400a8c066c1b44a6",
+      "bytes": 6127820,
+      "theme": "emerald_express_bus"
+    },
+    "assets/models/vehicles/crimson_royal_bus.glb": {
+      "sha256": "4fea082c5d036baa7b03f8fcf3025ba72e5d3c288b8f09bbaed316fa24571ce5",
+      "bytes": 5729704,
+      "theme": "crimson_royal_bus"
+    }
+  }
+}

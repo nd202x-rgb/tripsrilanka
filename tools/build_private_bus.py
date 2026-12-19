@@ -41,7 +41,7 @@ MODEL_PATH = REPO_ROOT / "assets" / "models" / "vehicles" / "ashok_leyland_vikin
 FONT_SANS_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FONT_SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONT_MONO_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
-FONT_INDIC_BOLD = "/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf"
+FONT_INDIC_BOLD = str(Path(__file__).resolve().parent / "fonts" / "NotoSansSinhala-Bold.ttf")
 
 
 def load_font(path: str, size: int) -> ImageFont.FreeTypeFont:
@@ -173,7 +173,7 @@ def generate_led_board_texture() -> Image.Image:
 
     # Main destination text in bright Sri Lankan amber-gold LED color
     draw_centered_text(draw, 628, 82, "COLOMBO - NEGOMBO", load_font(FONT_SANS_BOLD, 58), (255, 214, 34), 2, (240, 145, 0))
-    draw_centered_text(draw, 628, 182, "කොළඹ  -  මීගමුව   |   A3 EXPRESS", load_font(FONT_INDIC_BOLD, 46), (255, 145, 225))
+    draw_centered_text(draw, 628, 182, "කොළඹ  -  මීගමුව", load_font(FONT_INDIC_BOLD, 46), (255, 145, 225))
 
     # Crisp dot-matrix LED grid mask that preserves high emissive brightness
     arr = np.asarray(img, dtype=np.float32)

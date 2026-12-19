@@ -28,6 +28,11 @@ var _route_update_accum: float = 0.0
 var _challenge_title: Label
 var _challenge_detail: Label
 var _challenge_score: Label
+var _challenge_panel: PanelContainer
+var _camera_panel: PanelContainer
+var _top_panel: PanelContainer
+var _route_panel: PanelContainer
+var _instrument_panel: PanelContainer
 
 var _active_vehicle_name: String = "Ashok Leyland Viking Private Bus"
 var _active_route_label: String = "ROUTE 187 • PRIVATE EXPRESS"
@@ -97,6 +102,7 @@ func _build_ui() -> void:
 	top_panel.offset_top = 14.0
 	top_panel.offset_bottom = 74.0
 	root.add_child(top_panel)
+	_top_panel = top_panel
 
 	var top_vbox := VBoxContainer.new()
 	top_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -128,6 +134,7 @@ func _build_ui() -> void:
 	route_panel.offset_top = 82.0
 	route_panel.offset_bottom = 152.0
 	root.add_child(route_panel)
+	_route_panel = route_panel
 
 	var rvbox := VBoxContainer.new()
 	rvbox.add_theme_constant_override("separation", 1)
@@ -172,6 +179,7 @@ func _build_ui() -> void:
 
 	# 1c. TOP-RIGHT CHALLENGE OBJECTIVE PANEL (input-driven, non-overlapping)
 	var ch_panel := PanelContainer.new()
+	ch_panel.name = "ChallengePanel"
 	ch_panel.add_theme_stylebox_override("panel", _make_glass_style(Color(0.32, 0.50, 1.0, 0.82)))
 	ch_panel.anchor_left = 1.0
 	ch_panel.anchor_right = 1.0
@@ -182,6 +190,7 @@ func _build_ui() -> void:
 	ch_panel.offset_top = 160.0
 	ch_panel.offset_bottom = 238.0
 	root.add_child(ch_panel)
+	_challenge_panel = ch_panel
 
 	var ch_vbox := VBoxContainer.new()
 	ch_vbox.add_theme_constant_override("separation", 1)
@@ -207,6 +216,7 @@ func _build_ui() -> void:
 
 	# 2. BOTTOM-LEFT CAMERA & AUXILIARY STATUS STRIP
 	var bl_panel := PanelContainer.new()
+	bl_panel.name = "CameraStatusPanel"
 	bl_panel.add_theme_stylebox_override("panel", _make_glass_style(Color(0.16, 0.54, 0.92, 0.78)))
 	bl_panel.anchor_left = 0.0
 	bl_panel.anchor_right = 0.0
@@ -217,6 +227,7 @@ func _build_ui() -> void:
 	bl_panel.offset_top = -92.0
 	bl_panel.offset_bottom = -18.0
 	root.add_child(bl_panel)
+	_camera_panel = bl_panel
 
 	var bl_vbox := VBoxContainer.new()
 	bl_panel.add_child(bl_vbox)
@@ -245,6 +256,7 @@ func _build_ui() -> void:
 	br_panel.offset_top = -152.0
 	br_panel.offset_bottom = -18.0
 	root.add_child(br_panel)
+	_instrument_panel = br_panel
 
 	var br_vbox := VBoxContainer.new()
 	br_vbox.add_theme_constant_override("separation", 5)
@@ -330,6 +342,25 @@ func _build_ui() -> void:
 	_temp_label.add_theme_color_override("font_color", Color(0.86, 0.92, 0.98))
 	_temp_label.text = "78°C"
 	metrics_row.add_child(_temp_label)
+
+
+func set_evidence_compact(enabled: bool) -> void:
+	# Beauty-evidence captures preserve the route/door/speed telemetry but remove
+	# nonessential challenge chrome and collapse camera-help text.  This is only a
+	# presentation mode; normal gameplay HUD functionality remains unchanged.
+	if _challenge_panel != null:
+		_challenge_panel.visible = not enabled
+	if _camera_panel != null:
+		_camera_panel.offset_top = -55.0 if enabled else -92.0
+	if _cam_label != null:
+		_cam_label.visible = not enabled
+	# Scale the necessary evidence telemetry around each panel centre.  At 720p
+	# it remains legible but no longer consumes the cinematic composition.
+	for spec: Array in [[_top_panel, Vector2(290.0, 30.0), 0.80], [_route_panel, Vector2(330.0, 35.0), 0.82], [_instrument_panel, Vector2(161.0, 67.0), 0.88]]:
+		var panel: PanelContainer = spec[0] as PanelContainer
+		if panel != null:
+			panel.pivot_offset = spec[1] as Vector2
+			panel.scale = Vector2.ONE * (float(spec[2]) if enabled else 1.0)
 
 
 func update_telemetry(data: Dictionary) -> void:

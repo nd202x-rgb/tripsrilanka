@@ -9,6 +9,8 @@ light/steering node names.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import sys
 from dataclasses import dataclass
@@ -40,6 +42,38 @@ from build_private_bus import (  # noqa: E402
     make_sculpted_tire_and_rim,
     make_wheel_arch_trim,
 )
+
+# glTF baseColorFactor values are linear-light multipliers, while the color
+# tuples used to author these procedural materials are familiar sRGB values.
+# The imported helper historically copied sRGB/255 directly, which made black
+# rubber read as brown-grey and skin/plastic read unnaturally pale in Godot.
+# Wrap it locally (without editing the shared legacy bus generator) so every
+# procedural solid-color material in this file uses physically correct linear
+# factors.  Texture-based materials are untouched because PNG/sRGB textures are
+# already decoded correctly by the renderer.
+_IMPORTED_MAKE_PBR_MAT = make_pbr_mat
+
+
+def srgb01_to_linear(v: float) -> float:
+    v = max(0.0, min(1.0, float(v)))
+    return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+
+
+def linear_rgb255(rgb: tuple[int, int, int] | list[int], alpha: float = 1.0) -> list[float]:
+    return [srgb01_to_linear(c / 255.0) for c in rgb[:3]] + [alpha]
+
+
+def make_pbr_mat(*args, **kwargs):  # type: ignore[no-untyped-def]
+    mat = _IMPORTED_MAKE_PBR_MAT(*args, **kwargs)
+    if getattr(mat, "baseColorTexture", None) is None and getattr(mat, "baseColorFactor", None) is not None:
+        f = list(mat.baseColorFactor)
+        # trimesh exposes solid PBR colours as uint8 (0..255), but as floats
+        # (0..1) for a few already-patched materials.  Accept both conventions.
+        srgb = [(float(c) / 255.0 if float(c) > 1.0 else float(c)) for c in f[:3]]
+        alpha = (float(f[3]) / 255.0 if len(f) > 3 and float(f[3]) > 1.0 else (float(f[3]) if len(f) > 3 else 1.0))
+        mat.baseColorFactor = [srgb01_to_linear(srgb[0]), srgb01_to_linear(srgb[1]), srgb01_to_linear(srgb[2]), alpha]
+    return mat
+
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VEHICLE_DIR = REPO_ROOT / "assets" / "models" / "vehicles"
@@ -123,12 +157,12 @@ THEMES = [
         tamil_sub="கொழும்பு - கம்பஹா",
         plate="ND-8652",
         seed=2408,
-        base_a=(34, 176, 88),
-        base_b=(0, 82, 48),
-        accent=(195, 0, 255),
-        accent2=(255, 0, 156),
-        accent3=(0, 235, 255),
-        roof=(18, 120, 70),
+        base_a=(24, 138, 76),
+        base_b=(0, 66, 42),
+        accent=(238, 172, 42),
+        accent2=(184, 42, 70),
+        accent3=(0, 154, 176),
+        roof=(13, 94, 56),
         metallic=0.34,
         roughness=0.18,
         led_colors=((108, 255, 52), (220, 60, 255)),
@@ -221,7 +255,7 @@ def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
     xnoise = rng.normal(0.0, 0.14, (1, w)).astype(np.float32)
     low = np.clip((yfrac - 0.62) / 0.38, 0.0, 1.0) ** 1.45
     streak_columns = 0.72 + 0.28 * np.sin(xx * 0.021 + rng.normal(0, .3)) + xnoise
-    alpha = np.clip(low * streak_columns * 0.25, 0.0, 0.30)
+    alpha = np.clip(low * streak_columns * 0.34, 0.0, 0.42)
     dust = np.array((88, 72, 52), dtype=np.float32)
     arr = arr * (1.0 - alpha[:, :, None]) + dust[None, None, :] * alpha[:, :, None]
 
@@ -261,11 +295,22 @@ def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
         draw.line([(x, y), (x + ln, y + int(rng.integers(-2, 3)))], fill=(230, 230, 220, int(rng.integers(9, 27))), width=1)
 
     # Very broad warm/cool painted-metal tonal variation; avoids the perfectly
-    # flat digital gradient while preserving livery legibility.
+    # flat digital gradient while preserving livery legibility.  Round-3 final
+    # grading additionally compresses the clean vinyl highlights and very
+    # slightly binds saturated graphics into the underlying silver/coloured
+    # paint film.  This is deliberately a physical paint-response treatment —
+    # not removal of the Sri Lankan livery artwork.
     arr = np.asarray(img).astype(np.float32)
-    broad_x = np.sin((xx / w) * math.pi * 2.0 + .55) * 3.3
-    broad_y = np.cos((yy / h) * math.pi * 1.5) * 2.0
+    broad_x = np.sin((xx / w) * math.pi * 2.0 + .55) * 5.2
+    broad_y = np.cos((yy / h) * math.pi * 1.5) * 3.1
     arr += (broad_x + broad_y)[:, :, None]
+    # Slight controlled desaturation and lower-panel shading keep bright cyan,
+    # red and green graphics legible without reading as floating vector decals
+    # clipped independently of the body paint.
+    luma = arr[:, :, 0] * 0.2126 + arr[:, :, 1] * 0.7152 + arr[:, :, 2] * 0.0722
+    arr = arr * 0.91 + luma[:, :, None] * 0.09
+    vertical_response = 0.88 + 0.08 * (1.0 - yfrac) - 0.045 * low
+    arr *= vertical_response[:, :, None]
     return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
 
 
@@ -360,9 +405,9 @@ def generate_livery(theme: BusTheme, out_dir: Path) -> Image.Image:
     elif theme.key == "emerald_express_bus":
         # Feathered magenta/purple/cyan airbrush speed ribbons.
         for idx, (col, y0, amp, thick) in enumerate([
-            ((170, 0, 255, 150), 720, 115, 82),
-            ((255, 0, 150, 132), 655, 95, 58),
-            ((0, 225, 255, 150), 785, 72, 27),
+            ((214, 154, 38, 150), 720, 115, 82),
+            ((178, 48, 42, 132), 655, 95, 58),
+            ((0, 148, 166, 150), 785, 72, 27),
             ((255, 255, 255, 88), 615, 70, 13),
         ]):
             top, bot = [], []
@@ -381,13 +426,13 @@ def generate_livery(theme: BusTheme, out_dir: Path) -> Image.Image:
             for k in range(4):
                 radius = 2 + ((xx + k * 11) % 17) * 0.35
                 yy = base_y + (k - 1.5) * 24 + 14 * math.sin(xx * 0.021 + k)
-                col = (255, 0, 176, 135) if k % 2 else (0, 240, 255, 135)
+                col = (218, 154, 44, 135) if k % 2 else (0, 154, 176, 135)
                 draw.ellipse([xx - radius, yy - radius, xx + radius, yy + radius], fill=col)
         # Purple/black lower contrast skirt and grille-color strips.
-        draw.rectangle([0, 850, w, 940], fill=(45, 0, 70, 220))
+        draw.rectangle([0, 850, w, 940], fill=(0, 48, 38, 220))
         draw.rectangle([0, 840, w, 852], fill=(0, 235, 255, 235))
         text_col = (4, 42, 20)
-        shadow_col = (232, 0, 255)
+        shadow_col = (218, 154, 44)
     else:
         # Original layered gold/orange flame livery, sweeping backward into black.
         flame_bases = [(235, 820), (310, 725), (430, 795), (520, 665), (650, 748), (790, 610), (940, 710),
@@ -434,6 +479,78 @@ def generate_livery(theme: BusTheme, out_dir: Path) -> Image.Image:
     path = out_dir / "livery_albedo.png"
     img.save(path, optimize=True)
     return img
+
+
+def generate_livery_pbr_maps(theme: BusTheme, out_dir: Path) -> tuple[Image.Image, Image.Image]:
+    """Generate matching roughness/metallic and micro-normal maps for the livery.
+
+    The albedo atlas alone inevitably reads as a flat printed vector decal in GL
+    Compatibility.  These deterministic companion maps keep the artwork intact
+    but make the paint film respond like layered vinyl/clearcoat: polished high
+    panels, rougher dust accumulation near the skirt, slightly raised chrome /
+    fluorescent vinyl strokes, and very shallow grooves at manufactured panel
+    breaks.  The normal perturbation is deliberately small enough not to produce
+    shimmering or cartoon embossing at gameplay distance.
+    """
+    rng = np.random.default_rng(theme.seed + 1204)
+    # Half-resolution companion maps: UV scaling makes them cover the same
+    # side panel while adding only about 2 MiB GPU memory per map instead of
+    # duplicating the full 2048px albedo memory footprint.
+    w, h = 1024, 512
+    yy = np.arange(h, dtype=np.float32)[:, None]
+    xx = np.arange(w, dtype=np.float32)[None, :]
+
+    # Multi-scale non-repetitive roughness variation.  Low-frequency blotchiness
+    # is important at road-level distance; pixel noise alone disappears in mipmaps.
+    coarse = np.asarray(Image.fromarray(rng.normal(128, 42, (64, 128)).clip(0, 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32) - 128.0
+    medium = np.asarray(Image.fromarray(rng.normal(128, 30, (256, 512)).clip(0, 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32) - 128.0
+    fine = rng.normal(0.0, 7.0, (h, w)).astype(np.float32)
+    rough01 = np.full((h, w), theme.roughness, dtype=np.float32)
+    rough01 += coarse / 255.0 * .11 + medium / 255.0 * .07 + fine / 255.0 * .055
+    # Road dust and rubbed lower edges are rougher and less metallic; upper
+    # pressed panels retain a clearer coat.  This follows the same vertical UV
+    # layout as the albedo rather than object-space height.
+    vfrac = yy / float(h - 1)
+    lower = np.clip((vfrac - .60) / .40, 0.0, 1.0)
+    rough01 += lower * (.16 + .05 * np.sin(xx * .017))
+    rough01 -= (1.0 - lower) * .035
+    metal01 = np.full((h, w), theme.metallic, dtype=np.float32)
+    metal01 *= (1.0 - lower * .62)
+    metal01 += np.clip(medium / 255.0, -.08, .08) * .12
+    # Fine washed/polished horizontal clearcoat striations.
+    striation = (np.sin(yy * .115 + rng.normal(0, .015, (h, 1))) + 1.0) * .5
+    rough01 -= striation * .018
+    rough01 = np.clip(rough01, .08, .96)
+    metal01 = np.clip(metal01, 0.0, .88)
+    mr = np.zeros((h, w, 3), dtype=np.uint8)
+    mr[:, :, 0] = 0
+    mr[:, :, 1] = np.round(rough01 * 255).astype(np.uint8)  # glTF roughness = G
+    mr[:, :, 2] = np.round(metal01 * 255).astype(np.uint8)  # glTF metallic = B
+    mr_img = Image.fromarray(mr, "RGB")
+    mr_img.save(out_dir / "livery_metallic_roughness.png", optimize=True)
+
+    # Tangent-space micro-normal.  Seam positions mirror the manufactured panel
+    # cadence baked into the albedo, but vary slightly in intensity/width.  The
+    # center channel remains blue-dominant; this is a subtle relief cue only.
+    nx = rng.normal(0.0, 1.8, (h, w)).astype(np.float32)
+    ny = rng.normal(0.0, 1.4, (h, w)).astype(np.float32)
+    for sx in range(128, w, 128):
+        dist = np.abs(xx - sx)
+        groove = np.exp(-(dist / 1.5) ** 2) * (9.0 + 2.0 * math.sin(sx))
+        nx -= groove
+        # Slight raised lip beside each pressed seam.
+        nx += np.exp(-((dist - 4.5) / 1.6) ** 2) * 3.0
+    # Horizontal press lines around the roof cap and lower skirt.
+    for sy, strength in ((86, 5.5), (97, 4.0), (451, 6.5), (457, 4.5)):
+        disty = np.abs(yy - sy)
+        ny -= np.exp(-(disty / 2.4) ** 2) * strength
+    normal = np.zeros((h, w, 3), dtype=np.uint8)
+    normal[:, :, 0] = np.clip(128 + nx, 0, 255).astype(np.uint8)
+    normal[:, :, 1] = np.clip(128 + ny, 0, 255).astype(np.uint8)
+    normal[:, :, 2] = np.clip(248 + rng.normal(0, 1.2, (h, w)), 0, 255).astype(np.uint8)
+    nrm_img = Image.fromarray(normal, "RGB")
+    nrm_img.save(out_dir / "livery_micro_normal.png", optimize=True)
+    return mr_img, nrm_img
 
 
 def generate_led(theme: BusTheme, out_dir: Path) -> Image.Image:
@@ -563,6 +680,16 @@ def generate_gauges(theme: BusTheme, out_dir: Path) -> Image.Image:
 def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, object]:
     m = {}
     m["livery"] = make_pbr_mat("BusLivery", image=tex["livery"], metallic=theme.metallic, roughness=theme.roughness)
+    # The matching glTF ORM-style metallic/roughness and micro-normal maps make
+    # the painted vinyl respond as a worn clearcoat film instead of a flat
+    # vector decal.  UVs are identical to the albedo atlas by construction.
+    m["livery"].metallicRoughnessTexture = tex["livery_mr"]
+    m["livery"].normalTexture = tex["livery_normal"]
+    # glTF multiplies scalar factors by the texture.  The generated G/B channels
+    # already encode the desired absolute roughness/metallic response, so the
+    # scalar factors must be neutral rather than accidentally squared.
+    m["livery"].metallicFactor = 1.0
+    m["livery"].roughnessFactor = 1.0
     m["roof"] = make_pbr_mat("RoofPaint", rgba=theme.roof + (255,), metallic=theme.metallic * 0.7, roughness=theme.roughness + 0.08)
     m["chrome"] = make_pbr_mat("Chrome", rgba=(232, 238, 244, 255), metallic=0.92, roughness=0.13)
     m["alu"] = make_pbr_mat("BrushedAluminum", rgba=(190, 198, 206, 255), metallic=0.78, roughness=0.3)
@@ -595,6 +722,14 @@ def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, 
         m["curtain"] = make_pbr_mat("PleatedGreenCurtains", image=tex["curtain"], roughness=0.9, double_sided=True)
     if "crest" in tex:
         m["crest"] = make_pbr_mat("SpecialRoyalCrest", image=tex["crest"], metallic=.25, roughness=.32)
+    # Interior figure materials are deliberately matte/diffuse: they are depth
+    # cues visible through glazing, not standalone mannequin showcase geometry.
+    m["skin"] = make_pbr_mat("PassengerSkinTones", rgba=(126, 78, 52, 255), metallic=0.0, roughness=0.84)
+    m["hair"] = make_pbr_mat("PassengerHair", rgba=(18, 14, 12, 255), metallic=0.0, roughness=0.78)
+    m["shirt_a"] = make_pbr_mat("PassengerShirtCottonA", rgba=(58, 92, 132, 255), metallic=0.0, roughness=0.86)
+    m["shirt_b"] = make_pbr_mat("PassengerShirtCottonB", rgba=(164, 72, 48, 255), metallic=0.0, roughness=0.86)
+    m["shirt_c"] = make_pbr_mat("PassengerShirtCottonC", rgba=(204, 184, 132, 255), metallic=0.0, roughness=0.88)
+    m["trousers"] = make_pbr_mat("PassengerDarkTrousers", rgba=(28, 34, 42, 255), metallic=0.0, roughness=0.88)
     return m
 
 
@@ -631,8 +766,11 @@ def build_legacy_procedural_bus(theme: BusTheme) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     VEHICLE_DIR.mkdir(parents=True, exist_ok=True)
     print(f"[custom buses] generating textures for {theme.key}")
+    livery_mr, livery_normal = generate_livery_pbr_maps(theme, out_dir)
     tex = {
         "livery": generate_livery(theme, out_dir),
+        "livery_mr": livery_mr,
+        "livery_normal": livery_normal,
         "led": generate_led(theme, out_dir),
         "seat": generate_seat_texture(theme, out_dir),
         "plate_f": generate_plate(theme, out_dir, False),
@@ -978,7 +1116,7 @@ def build_legacy_procedural_bus(theme: BusTheme) -> Path:
     for mat in gltf.materials:
         if mat.name == "PrivacyTintedGlass":
             mat.alphaMode = "BLEND"; mat.doubleSided = True
-        elif mat.name in {"LEDDestinationBoard", "ThemeNeon", "ThemeNeonSecondary", "HeadlightEmissive", "AmberLamp", "RedTaillight"}:
+        elif mat.name in {"LEDDestinationBoard", "ThemeNeon", "ThemeNeonSecondary", "HeadlightEmissive", "AmberLamp", "RedTaillight", "DashboardGauges"}:
             if not mat.emissiveFactor or mat.emissiveFactor == [0.0, 0.0, 0.0]:
                 defaults = {
                     "LEDDestinationBoard": [1, 1, 1], "HeadlightEmissive": [.95, .9, .72],
@@ -1003,6 +1141,48 @@ CC0_CITY_BUS = REPO_ROOT / "assets" / "models" / "cc0_bases" / "city-bus.norm.gl
 BUS_TARGET_LENGTH = 10.30
 BUS_TARGET_WIDTH = 2.44
 BUS_TARGET_HEIGHT = 3.15
+
+
+def _cut_contract_wheel_arch_openings(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
+    """Cut real circular openings in donor body panels at the rig wheel positions.
+
+    The donor city bus was authored with wheel openings slightly behind the
+    project's heavy-bus physics contract.  Simply moving the detailed wheels to
+    the required Wheel_* pivots left the original sheet metal covering their
+    centres, producing the criticised pasted-on crescent/disc wheels.  The mesh
+    is finely tessellated but contains a few broad lower-panel triangles, so it
+    is first subdivided locally-uniformly and triangles whose centres fall inside
+    the 0.59 m arch cylinders are removed.  Separate black inner tubs and rubber
+    arch moldings (added later) provide the physically correct recessed depth.
+    The donor body materials are untextured colour/PBR factors, so replacement
+    UVs do not discard any painted detail.
+    """
+    original_faces = len(mesh.faces)
+    vertices, faces = trimesh.remesh.subdivide_to_size(
+        np.asarray(mesh.vertices), np.asarray(mesh.faces), max_edge=.115,
+    )
+    centres = trimesh.Trimesh(vertices=vertices, faces=faces, process=False).triangles_center
+    remove = np.zeros(len(faces), dtype=bool)
+    for wheel_z in (-3.15, 2.45):
+        radial = np.sqrt((centres[:, 1] - .50) ** 2 + (centres[:, 2] - wheel_z) ** 2)
+        remove |= (radial < .59) & (np.abs(centres[:, 0]) > .64)
+    if not np.any(remove):
+        return mesh
+    keep = np.flatnonzero(~remove)
+    unique, inverse = np.unique(faces[keep].reshape(-1), return_inverse=True)
+    out = trimesh.Trimesh(
+        vertices=vertices[unique].copy(),
+        faces=inverse.reshape((-1, 3)).astype(np.int64),
+        process=False,
+    )
+    material = getattr(getattr(mesh.visual, "material", None), "copy", lambda: getattr(mesh.visual, "material", None))()
+    out.visual = TextureVisuals(
+        uv=np.zeros((len(out.vertices), 2), dtype=np.float32),
+        material=material,
+    )
+    out.metadata["wheel_arch_cut_faces"] = int(np.count_nonzero(remove))
+    out.metadata["source_faces"] = int(original_faces)
+    return out
 
 
 def _normalized_cc0_city_bus() -> tuple[trimesh.Scene, dict[str, object]]:
@@ -1079,6 +1259,8 @@ def _normalized_cc0_city_bus() -> tuple[trimesh.Scene, dict[str, object]]:
         if wheel_key:
             wheel_groups[wheel_key].append((node, mesh))
         else:
+            if nlow.startswith("body"):
+                mesh = _cut_contract_wheel_arch_openings(mesh)
             scene.add_geometry(mesh, node_name=f"CC0_{node}", geom_name=f"cc0_{node}")
             if nlow.startswith("body"):
                 body_bounds_min.append(mesh.bounds[0]); body_bounds_max.append(mesh.bounds[1])
@@ -1239,6 +1421,180 @@ def _sin_side_band(side: float, x: float, z0: float, z1: float, base_y: float, a
         yy = base_y + amp * math.sin(f * math.pi * 2.15 + phase) + .10 * math.sin(f * math.pi * 5.0 + phase * .7)
         pts.append((zz, yy))
     return _side_band(side, x, pts, width)
+
+
+def _x_axis_cylinder(radius: float, depth: float, sections: int = 24) -> trimesh.Trimesh:
+    """Cylinder whose axle runs along local X (the bus wheel axle direction)."""
+    cyl = trimesh.creation.cylinder(radius=radius, height=depth, sections=sections)
+    cyl.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [0, 1, 0]))
+    return cyl
+
+
+def _add_detailed_wheel_hardware(scene: trimesh.Scene, meta: dict[str, object], mats: dict[str, object]) -> None:
+    """Attach rotating tire/rim/brake detail below the existing Wheel_* pivots."""
+    wheel_centers: dict[str, np.ndarray] = meta["wheel_centers"]  # type: ignore[assignment]
+    for wname, center in wheel_centers.items():
+        sign = -1.0 if float(center[0]) < 0.0 else 1.0
+        # Material regions are small enough that separate rubber/metal nodes are
+        # clearer than a compromise single material.  They remain children of the
+        # rigged wheel pivot and therefore inherit spin/steering transforms.
+        rubber_parts = []
+        metal_parts = []
+        # Split by radial distance from the axle: tread/tire carcass is rubber,
+        # everything close to the hub is metal.  This is build-time geometry, so
+        # component separation is deterministic and does not alter pivots.
+        # The concatenated overlay is re-created piecemeal here for material
+        # correctness while sharing exactly the same construction contract.
+        tire = trimesh.creation.torus(major_radius=.372, minor_radius=.096, major_sections=48, minor_sections=14)
+        tire.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [0, 1, 0]))
+        rubber_parts.append(tire)
+        for i in range(30):
+            a = math.tau * i / 30.0
+            block = make_box(0, .468, 0, .255, .040, .118)
+            block.apply_transform(trimesh.transformations.rotation_matrix(math.radians(10 if i % 2 else -10), [0, 1, 0]))
+            block.apply_transform(trimesh.transformations.rotation_matrix(a, [1, 0, 0]))
+            rubber_parts.append(block)
+        # Layered heavy-bus steel rim.  A shallow backing disc covers the donor
+        # mesh's broad flat/brown outer face; raised rim ring, spokes, hub, lug
+        # nuts and dark ventilation holes sit just proud of it.  Everything is
+        # still local to the wheel pivot and rotates as one rigid assembly.
+        rotor = _x_axis_cylinder(.215, .018, 36); rotor.apply_translation([sign * .040, 0, 0]); metal_parts.append(rotor)
+        backing = _x_axis_cylinder(.242, .020, 40); backing.apply_translation([sign * .104, 0, 0]); metal_parts.append(backing)
+        face_x = sign * .126
+        rim_ring = trimesh.creation.torus(major_radius=.205, minor_radius=.031, major_sections=36, minor_sections=10)
+        rim_ring.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [0, 1, 0])); rim_ring.apply_translation([face_x, 0, 0]); metal_parts.append(rim_ring)
+        hub = _x_axis_cylinder(.073, .130, 24); hub.apply_translation([face_x, 0, 0]); metal_parts.append(hub)
+        for k in range(8):
+            a = math.tau * k / 8.0
+            metal_parts.append(make_cylinder_between(np.array([face_x, math.cos(a) * .060, math.sin(a) * .060]), np.array([face_x, math.cos(a) * .196, math.sin(a) * .196]), .018, 8))
+            lug = trimesh.creation.icosphere(subdivisions=1, radius=.014)
+            lug.apply_translation([face_x + sign * .022, math.cos(a) * .050, math.sin(a) * .050]); metal_parts.append(lug)
+            vent = _x_axis_cylinder(.026, .010, 12)
+            vent.apply_translation([face_x + sign * .018, math.cos(a + math.pi / 8.0) * .136, math.sin(a + math.pi / 8.0) * .136])
+            rubber_parts.append(vent)
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(rubber_parts), mats["tire"]),
+                           node_name=f"{wname}_Treaded_Tire_Overlay", geom_name=f"{wname}_treaded_tire_overlay",
+                           parent_node_name=wname)
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(metal_parts), mats["rim"]),
+                           node_name=f"{wname}_Steel_Rim_Brake_Overlay", geom_name=f"{wname}_steel_rim_brake_overlay",
+                           parent_node_name=wname)
+
+
+def _person_piece_material(mats: dict[str, object], key: str, pieces: list[trimesh.Trimesh]) -> trimesh.Trimesh:
+    return apply_solid_mat(trimesh.util.concatenate(pieces), mats[key])
+
+
+def _append_seated_figure(groups: dict[str, list[trimesh.Trimesh]], x: float, z: float, shirt_key: str,
+                          scale: float, yaw_bias: float = 0.0) -> None:
+    """Append a small but articulated seated occupant inside the CC0 cabin.
+
+    These are intentionally interior depth figures: rounded head/hair, cloth
+    torso, upper arms, forearms, hips and folded legs.  At road-level gameplay
+    distance they read as passengers through the corrected transparent glazing
+    rather than as foreground mannequins.
+    """
+    s = scale
+    seat_y = 1.38
+    torso = make_chamfered_box(0, 0, 0, .31 * s, .48 * s, .20 * s, .045 * s)
+    torso.apply_transform(trimesh.transformations.rotation_matrix(math.radians(-5), [1, 0, 0]))
+    torso.apply_translation([x, seat_y + .31 * s, z])
+    groups[shirt_key].append(torso)
+
+    head = trimesh.creation.icosphere(subdivisions=2, radius=.092 * s)
+    head.apply_scale([.88, 1.10, .94])
+    head.apply_translation([x, seat_y + .62 * s, z - .018 * s])
+    groups["skin"].append(head)
+    hair = trimesh.creation.icosphere(subdivisions=1, radius=.099 * s)
+    hair.apply_scale([.96, .70, 1.00])
+    hair.apply_translation([x, seat_y + .675 * s, z + .004 * s])
+    groups["hair"].append(hair)
+
+    # Folded legs point forward (-Z); small offsets avoid identical cloned poses.
+    for side in (-1.0, 1.0):
+        sx = x + side * .075 * s
+        thigh = make_cylinder_between(np.array([sx, seat_y + .08 * s, z - .01 * s]),
+                                      np.array([sx + side * .012, seat_y + .02 * s, z - .27 * s]), .045 * s, 8)
+        shin = make_cylinder_between(np.array([sx + side * .012, seat_y + .02 * s, z - .27 * s]),
+                                     np.array([sx + side * .010, seat_y - .30 * s, z - .25 * s]), .038 * s, 8)
+        groups["trousers"].extend((thigh, shin))
+        shoulder = np.array([x + side * .17 * s, seat_y + .43 * s, z - .015 * s])
+        elbow = np.array([x + side * (.19 + .015 * yaw_bias) * s, seat_y + .25 * s, z - .10 * s])
+        hand = np.array([x + side * (.13 - .010 * yaw_bias) * s, seat_y + .14 * s, z - .22 * s])
+        groups[shirt_key].append(make_cylinder_between(shoulder, elbow, .035 * s, 8))
+        groups["skin"].append(make_cylinder_between(elbow, hand, .028 * s, 8))
+        palm = trimesh.creation.icosphere(subdivisions=1, radius=.032 * s)
+        palm.apply_translation(hand)
+        groups["skin"].append(palm)
+
+
+def _add_interior_occupants(scene: trimesh.Scene, meta: dict[str, object], theme: BusTheme, mats: dict[str, object]) -> None:
+    groups: dict[str, list[trimesh.Trimesh]] = {k: [] for k in ("skin", "hair", "shirt_a", "shirt_b", "shirt_c", "trousers")}
+    front_z = float(meta["front_z"])
+    # Right-hand-drive driver, with hands forward/down toward the separately
+    # rigged steering wheel.  A slightly larger scale reads through the windscreen.
+    _append_seated_figure(groups, .70, front_z + 1.02, "shirt_a", .98)
+    # Sparse believable seated passengers, staggered across the cabin and away
+    # from both door apertures.  Clothing colors/scale/pose biases vary so the
+    # silhouettes do not read as copied capsules.
+    placements = [
+        (-.58, -2.72, "shirt_b", .94, -1.0), (.56, -1.82, "shirt_c", .90, 1.0),
+        (-.60, -.76, "shirt_c", .96, .4), (.58, .18, "shirt_b", .88, -.6),
+        (-.57, 2.18, "shirt_a", .93, .8), (.57, 3.14, "shirt_c", .91, -1.0),
+        (-.28, 4.18, "shirt_b", .89, .2),
+    ]
+    for x, z, shirt, sc, bias in placements:
+        _append_seated_figure(groups, x, z, shirt, sc, bias)
+    for key, pieces in groups.items():
+        if pieces:
+            scene.add_geometry(_person_piece_material(mats, key, pieces), node_name=f"Interior_Occupants_{key}")
+
+
+def _add_underbody_and_weather_details(scene: trimesh.Scene, meta: dict[str, object], mats: dict[str, object]) -> None:
+    """Mechanical underside, mudflaps and windscreen wipers visible at road level."""
+    wheel_centers: dict[str, np.ndarray] = meta["wheel_centers"]  # type: ignore[assignment]
+    front_z = float(meta["front_z"])
+    side_x = float(meta["side_x"])
+    front_axle_z = float(wheel_centers.get("Wheel_FL", np.array([0, 0, -3.15]))[2])
+    rear_axle_z = float(wheel_centers.get("Wheel_RL", np.array([0, 0, 2.45]))[2])
+    chassis_parts = [
+        make_cylinder_between(np.array([-1.02, .50, front_axle_z]), np.array([1.02, .50, front_axle_z]), .065, 14),
+        make_cylinder_between(np.array([-1.00, .50, rear_axle_z]), np.array([1.00, .50, rear_axle_z]), .078, 14),
+        make_cylinder_between(np.array([0, .42, front_axle_z + .20]), np.array([0, .42, rear_axle_z - .15]), .045, 12),
+        make_chamfered_box(.58, .35, .35, .48, .30, 1.15, .045),  # fuel tank
+        make_cylinder_between(np.array([-.50, .32, 1.15]), np.array([-.50, .32, 2.55]), .095, 18),  # muffler
+        make_cylinder_between(np.array([-.50, .34, 2.52]), np.array([-.50, .34, 4.80]), .035, 10),
+    ]
+    # Longitudinal chassis rails and crossmembers peek beneath the skirt.
+    for x in (-.62, .62):
+        chassis_parts.append(make_box(x, .45, 0, .10, .16, 8.85))
+    for z in (-3.6, -1.8, 0, 1.8, 3.6):
+        chassis_parts.append(make_box(0, .47, z, 1.34, .11, .10))
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(chassis_parts), mats["chassis"]), node_name="Detailed_Underbody_Chassis")
+
+    flap_parts = []
+    strip_parts = []
+    for wname, center in wheel_centers.items():
+        x = float(center[0]); z = float(center[2]) + .59
+        flap_parts.append(make_chamfered_box(x, .285, z, .34, .43, .035, .012))
+        strip_parts.append(make_box(x, .135, z - .021, .25, .035, .008))
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(flap_parts), mats["black"]), node_name="Rubber_Mudflaps")
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(strip_parts), mats["alu"]), node_name="Mudflap_Reflective_Strips")
+
+    # Two articulated front wipers with separate pivot arms and rubber blades.
+    # Their shallow diagonal pose breaks the flat windscreen rectangle without
+    # hiding the driver or destination display.
+    wiper_parts = []
+    for x, phase in ((-.48, 0.0), (.43, 1.0)):
+        base = np.array([x, 1.55, front_z - .082])
+        elbow = np.array([x + .10 - .05 * phase, 1.94, front_z - .094])
+        tip = np.array([x + .36 - .05 * phase, 2.15, front_z - .098])
+        wiper_parts.append(make_cylinder_between(base, elbow, .014, 8))
+        wiper_parts.append(make_cylinder_between(elbow, tip, .010, 8))
+        wiper_parts.append(make_cylinder_between(tip + np.array([-.16, -.035, -.002]), tip + np.array([.16, .035, -.002]), .012, 8))
+        pivot = trimesh.creation.icosphere(subdivisions=1, radius=.027)
+        pivot.apply_translation(base)
+        wiper_parts.append(pivot)
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(wiper_parts), mats["black"]), node_name="Front_Windshield_Wipers")
 
 
 def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object], theme: BusTheme, mats: dict[str, object]) -> None:
@@ -1449,9 +1805,9 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
     # RHD dashboard, texture-mapped illuminated gauge cluster and steering
     # wheel.  The CC0 interior seats/poles remain visible underneath.
     dash_parts = [
-        make_chamfered_box(.58, 1.28, front_z + .48, .92, .48, .42, .045),
+        make_chamfered_box(.62, 1.19, front_z + .48, .72, .32, .38, .040),
         make_chamfered_box(.70, 1.63, front_z + .53, .70, .16, .34, .025),
-        make_chamfered_box(-.30, 1.24, front_z + .52, .92, .42, .34, .04),
+        make_chamfered_box(-.48, 1.15, front_z + .52, .52, .26, .30, .035),
         make_cylinder_between(np.array([.72, 1.12, front_z + .54]), np.array([.72, 1.57, front_z + .77]), .045, 12),
     ]
     scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(dash_parts), mats["dash"]), node_name="RHD_Dashboard")
@@ -1488,6 +1844,13 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
     for zz in (-3.50, -1.0, 1.5, 4.32):
         rails.append(make_cylinder_between(np.array([-.89, roof_y + .13, zz]), np.array([.89, roof_y + .13, zz]), .017, 8))
     scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(rails), mats["chrome"]), node_name="Roof_Luggage_Rails")
+
+    # Round-3 mechanical/interior depth additions.  Wheel hardware is parented
+    # beneath the preserved Wheel_* pivots; occupants and chassis details are
+    # static visual geometry and do not intersect the sliding door volumes.
+    _add_detailed_wheel_hardware(scene, meta, mats)
+    _add_interior_occupants(scene, meta, theme, mats)
+    _add_underbody_and_weather_details(scene, meta, mats)
 
 
 def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: BusTheme, mats: dict[str, object]) -> None:
@@ -1529,8 +1892,8 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
             bands1.append(_sin_side_band(side, side_x, -4.62, 4.62, 1.12, .13, .15, .17))
             bands2.append(_sin_side_band(side, side_x + .005, -4.58, 4.58, 1.14, .11, 1.25, .085))
             bands3.append(_sin_side_band(side, side_x + .010, -4.54, 4.54, 1.18, .085, 2.40, .030))
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands1), make_pbr_mat("EmeraldMagentaAirbrush", rgba=(154, 0, 196, 255), metallic=.24, roughness=.27, emissive_factor=[.045, 0, .060])), node_name="Purple_Airbrush_Swooshes")
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands2), make_pbr_mat("EmeraldPinkAirbrush", rgba=(205, 0, 112, 255), metallic=.22, roughness=.27, emissive_factor=[.055, 0, .028])), node_name="Magenta_Airbrush_Swooshes")
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands1), make_pbr_mat("EmeraldMagentaAirbrush", rgba=(176, 116, 26, 255), metallic=.24, roughness=.27, emissive_factor=[.010, .002, .003])), node_name="Purple_Airbrush_Swooshes")
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands2), make_pbr_mat("EmeraldPinkAirbrush", rgba=(178, 58, 36, 255), metallic=.22, roughness=.27, emissive_factor=[.012, .002, .001])), node_name="Magenta_Airbrush_Swooshes")
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands3), make_pbr_mat("EmeraldTealPaint", rgba=(0, 154, 174, 255), metallic=.32, roughness=.26)), node_name="Cyan_Airbrush_Pinstripes")
 
         # Geometric pleated curtains behind the side glass; sinusoidal sheets
@@ -1609,8 +1972,8 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
 
 def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
     gltf = pygltflib.GLTF2().load(str(path))
-    base_rgb = [theme.base_a[0] / 255, theme.base_a[1] / 255, theme.base_a[2] / 255, 1.0]
-    roof_rgb = [theme.roof[0] / 255, theme.roof[1] / 255, theme.roof[2] / 255, 1.0]
+    base_rgb = linear_rgb255(theme.base_a)
+    roof_rgb = linear_rgb255(theme.roof)
     for mat in gltf.materials:
         name = mat.name or ""
         if mat.pbrMetallicRoughness is None:
@@ -1636,25 +1999,36 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             # Regrade exterior trim (not interior trim or panel gaps) to layered
             # graphite/chrome silver, retaining black panel gaps for depth.
             if name == "trim_matte_body":
-                pbr.baseColorFactor = [.34, .39, .44, 1.0]
+                pbr.baseColorFactor = [srgb01_to_linear(.34), srgb01_to_linear(.39), srgb01_to_linear(.44), 1.0]
                 pbr.metallicFactor = .24; pbr.roughnessFactor = .38
             else:
-                pbr.baseColorFactor = [.58, .64, .70, 1.0]
+                pbr.baseColorFactor = [srgb01_to_linear(.58), srgb01_to_linear(.64), srgb01_to_linear(.70), 1.0]
                 pbr.metallicFactor = .38; pbr.roughnessFactor = .23
         elif name in {"roof_paint_body", "roof_paint"}:
             pbr.baseColorFactor = roof_rgb; pbr.metallicFactor = theme.metallic; pbr.roughnessFactor = theme.roughness + .05
+        elif name == "trim_gloss":
+            # The donor uses a second glossy sheet exactly coplanar with every
+            # glazing primitive.  In the source PBR renderer it is a subtle
+            # reflection overlay, but exported as opaque black it became the
+            # large featureless windshield rectangle criticised in round 2.
+            # Convert it to a very light smoked-glass reflection layer so the
+            # physically separate glass mesh, seats, passengers, poles and RHD
+            # cab remain visible while low-angle highlights still read.
+            pbr.baseColorFactor = [srgb01_to_linear(.055), srgb01_to_linear(.105), srgb01_to_linear(.135), .20]
+            pbr.metallicFactor = .30; pbr.roughnessFactor = .035
+            mat.alphaMode = "BLEND"; mat.doubleSided = True
         elif name == "glass":
             # Dark, low-roughness glazing with substantial transparency.  The
             # prior 56%-alpha blue-grey sheet became a pale opaque windshield
             # under even mild showcase fill; this tuning preserves specular
             # reflections while allowing seats, poles, curtains and the RHD cab
             # to remain visible through the glass.
-            pbr.baseColorFactor = [.12, .24, .31, .38]
+            pbr.baseColorFactor = [srgb01_to_linear(.12), srgb01_to_linear(.24), srgb01_to_linear(.31), .38]
             pbr.metallicFactor = .22; pbr.roughnessFactor = .028
             mat.alphaMode = "BLEND"; mat.doubleSided = True
         elif name in {"light_front_body", "lamp_amber_body", "lamp_red_body", "light_rear_body"}:
             pbr.roughnessFactor = .08
-            mat.emissiveFactor = {"light_front_body": [.85, .82, .62], "lamp_amber_body": [.9, .32, .02], "lamp_red_body": [.75, .015, .01], "light_rear_body": [.8, .02, .015]}[name]
+            mat.emissiveFactor = {"light_front_body": [.42, .40, .29], "lamp_amber_body": [.48, .17, .01], "lamp_red_body": [.40, .008, .005], "light_rear_body": [.42, .01, .008]}[name]
         elif name in {"rim_paint", "rim_machined"}:
             # Polished but not mirror-flat: moderate metalness/roughness plus
             # the inset/scaled rim geometry preserves a readable rubber sidewall.
@@ -1664,12 +2038,17 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             pbr.metallicFactor = max(.75, pbr.metallicFactor or 0); pbr.roughnessFactor = min(.26, pbr.roughnessFactor or .3)
         elif name == "PrivacyTintedGlass":
             mat.alphaMode = "BLEND"; mat.doubleSided = True
-        elif name in {"LEDDestinationBoard", "ThemeNeon", "ThemeNeonSecondary", "HeadlightEmissive", "AmberLamp", "RedTaillight"}:
+        elif name in {"LEDDestinationBoard", "ThemeNeon", "ThemeNeonSecondary", "HeadlightEmissive", "AmberLamp", "RedTaillight", "DashboardGauges"}:
+            # Compatibility-mode emissive factors are deliberately below the
+            # white clipping threshold.  Lamp lenses should read as glass plus
+            # warm filaments/LED dots, not large bloom-like white blobs; neon
+            # cabin rails retain colour identity at only 32% emission strength.
             defaults = {
-                "LEDDestinationBoard": [1, 1, 1], "HeadlightEmissive": [.95, .9, .72],
-                "AmberLamp": [.9, .43, .03], "RedTaillight": [.9, .05, .04],
+                "LEDDestinationBoard": [.58, .58, .58], "HeadlightEmissive": [.46, .43, .32],
+                "AmberLamp": [.48, .22, .015], "RedTaillight": [.46, .025, .02],
+                "DashboardGauges": [.48, .48, .48],
             }
-            mat.emissiveFactor = defaults.get(name, [v / 255 for v in theme.accent])
+            mat.emissiveFactor = defaults.get(name, [v / 255 * .32 for v in theme.accent])
     gltf.save(str(path))
 
 
@@ -1679,8 +2058,11 @@ def build_bus(theme: BusTheme) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     VEHICLE_DIR.mkdir(parents=True, exist_ok=True)
     print(f"[custom buses] generating original livery/PBR textures for {theme.key}")
+    livery_mr, livery_normal = generate_livery_pbr_maps(theme, out_dir)
     tex = {
         "livery": generate_livery(theme, out_dir),
+        "livery_mr": livery_mr,
+        "livery_normal": livery_normal,
         "led": generate_led(theme, out_dir),
         "seat": generate_seat_texture(theme, out_dir),
         "plate_f": generate_plate(theme, out_dir, False),
@@ -1705,10 +2087,57 @@ def build_bus(theme: BusTheme) -> Path:
     return model_path
 
 
+def write_custom_bus_manifest(outputs: list[Path]) -> Path:
+    """Write machine-readable provenance/rig metadata for the CC0 bus derivatives."""
+    def sha256(path: Path) -> str:
+        h = hashlib.sha256()
+        with path.open("rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                h.update(chunk)
+        return h.hexdigest()
+
+    manifest = {
+        "generator": "tools/build_custom_buses.py",
+        "license_summary": "CC0 tevy.dev city-bus mesh derivative plus original procedurally generated liveries, textures, mechanical detail and occupant geometry. No copyrighted/reference-game assets are used.",
+        "base_asset": {
+            "file": "assets/models/cc0_bases/city-bus.norm.glb",
+            "source": "tevy.dev city-bus CC0/public-domain model, locally normalized",
+            "license": "CC0/public domain",
+        },
+        "coordinate_contract": "forward -Z, up +Y, tire contact patches at Y=0, target 10.30 x 2.44 x 3.15 m",
+        "rig_compatibility": {
+            "required_nodes_preserved": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Door_Front", "Door_Rear", "SteeringWheel"],
+            "wheel_hardware": "treaded tire, steel rim, brake rotor, lug nuts and ventilation detail are child nodes below the preserved wheel pivots",
+            "door_note": "sliding door node names and step nodes remain independent for vehicle_controller.gd animation",
+        },
+        "round3_visual_work": [
+            "donor body panels cut at the exact physics wheel positions to expose real wheel-arch openings",
+            "coplanar opaque donor glazing overlay converted to transparent smoked reflections",
+            "articulated seated driver/passenger interior silhouettes added behind glazing",
+            "underbody axles/chassis/driveshaft/fuel tank/muffler, mudflaps and windshield wipers added",
+            "lamp/LED/neon emission reduced below clipping and purple decorative livery replaced with muted gold/rust/teal",
+            "matching half-resolution metallic/roughness and micro-normal maps add clearcoat wear, panel relief and roughness variation",
+            "solid procedural material colors converted from authored sRGB to glTF linear factors for physically plausible rubber, skin, trim and paint response",
+        ],
+        "outputs": {
+            str((path if path.is_absolute() else REPO_ROOT / path).relative_to(REPO_ROOT)): {
+                "sha256": sha256(path if path.is_absolute() else REPO_ROOT / path),
+                "bytes": (path if path.is_absolute() else REPO_ROOT / path).stat().st_size,
+                "theme": path.stem,
+            } for path in outputs
+        },
+    }
+    out = VEHICLE_DIR / "custom_bus_asset_manifest.json"
+    out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return out
+
+
 def main() -> None:
     outputs = [build_bus(theme) for theme in THEMES]
+    manifest_path = write_custom_bus_manifest(outputs)
     for path in outputs:
         print(f"{path}: {path.stat().st_size} bytes")
+    print(f"[custom buses] wrote {manifest_path}")
 
 
 if __name__ == "__main__":

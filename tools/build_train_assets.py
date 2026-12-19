@@ -30,12 +30,14 @@ TRAIN_SPECS = [
         "source": "diesel-locomotive-lod0.dequant.glb",
         "source_url": "https://tevy.dev/models/diesel-locomotive/v1/lod0.glb",
         "kind": "detailed grimy diesel locomotive LOD0",
+        "bounce": 0.215,
     },
     {
         "output": "metro_train_car.glb",
         "source": "metro-train-car-lod0.dequant.glb",
         "source_url": "https://tevy.dev/models/metro-train-car/v1/lod0.glb",
         "kind": "detailed metro/passenger train car LOD0",
+        "bounce": 0.105,
     },
 ]
 
@@ -54,7 +56,7 @@ def measured_min_y(src: Path) -> float:
     return float(scene.bounds[0, 1])
 
 
-def normalize_train_copy(src: Path, final: Path) -> dict[str, object]:
+def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[str, object]:
     """Patch the single root node with 180° yaw and exact ground translation.
 
     The tevy hierarchy has one scene root whose children already carry their
@@ -91,10 +93,16 @@ def normalize_train_copy(src: Path, final: Path) -> dict[str, object]:
                 index=pbr.baseColorTexture.index,
                 texCoord=pbr.baseColorTexture.texCoord or 0,
             )
-            mat.emissiveFactor = [0.160, 0.150, 0.132]
+            # A warm albedo-referenced bounce approximates sky/fill light in
+            # GL Compatibility.  The locomotive needs a stronger lift than the
+            # pale metro car because its scanned green/black paint otherwise
+            # crushes into a silhouette at dusk.
+            mat.emissiveFactor = [bounce, bounce * 0.935, bounce * 0.825]
             # Painted/weathered metal: mostly dielectric, but not chalk-flat.
-            pbr.metallicFactor = 0.12
-            pbr.roughnessFactor = 0.72
+            pbr.metallicFactor = 0.16
+            pbr.roughnessFactor = 0.64
+            if mat.normalTexture is not None:
+                mat.normalTexture.scale = 1.18
         elif name == "glass":
             # Lift the nearly black window factors and use true transparency so
             # cab/interior structure and reflections remain visible instead of a
@@ -110,12 +118,24 @@ def normalize_train_copy(src: Path, final: Path) -> dict[str, object]:
             pbr.baseColorFactor = [0.34, 0.37, 0.39, 1.0]
             pbr.metallicFactor = 0.72
             pbr.roughnessFactor = 0.24
+        elif name == "lamp":
+            # Lamps must read as small lens elements rather than blown white
+            # orbs in 720p evidence.  Keep a warm filament core below clipping.
+            pbr.baseColorFactor = [0.58, 0.55, 0.43, 1.0]
+            pbr.roughnessFactor = 0.16
+            mat.emissiveFactor = [0.46, 0.40, 0.29]
+        elif name == "red":
+            mat.emissiveFactor = [0.24, 0.006, 0.004]
+        elif name in ("screen", "beacon"):
+            mat.emissiveFactor = [v * 0.55 for v in (mat.emissiveFactor or [0.2, 0.2, 0.2])]
+        elif name == "ceiling":
+            mat.emissiveFactor = [0.48, 0.46, 0.42]
 
     final.parent.mkdir(parents=True, exist_ok=True)
     gltf.save(str(final))
     return {
         "method": "single-root transform patched; geometry, pivots and KTX2 textures preserved byte-for-byte",
-        "material_readability": "body baseColor reused as 15% warm bounce emissive; mild painted-metal response; translucent lifted glass; legible dark chrome",
+        "material_readability": f"body baseColor reused as {bounce:.1%} warm bounce emissive; strengthened normal response; restrained non-clipping lamps; translucent lifted glass; legible dark chrome",
         "yaw_degrees": 180.0,
         "ground_translation_y": -min_y,
         "source_min_y": min_y,
@@ -155,7 +175,7 @@ def main() -> None:
     for spec in TRAIN_SPECS:
         src = STAGING / spec["source"]
         final = OUT_DIR / spec["output"]
-        normalization = normalize_train_copy(src, final)
+        normalization = normalize_train_copy(src, final, float(spec.get("bounce", 0.16)))
         verification = inspect_gltf(final)
         print(
             f"[train] {spec['output']}: {verification['extents_xyz']} "

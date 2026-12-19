@@ -45,7 +45,7 @@ USER_TUKTUK_GLB = Path("/home/ubuntu/attachments/e9963a18-feae-4de0-8adb-754d078
 FONT_SANS_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FONT_SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONT_MONO_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
-FONT_INDIC_BOLD = "/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf"
+FONT_INDIC_BOLD = str(Path(__file__).resolve().parent / "fonts" / "NotoSansSinhala-Bold.ttf")
 
 
 def load_font(path: str, size: int) -> ImageFont.FreeTypeFont:
@@ -144,7 +144,7 @@ def generate_visor_sticker_texture() -> Image.Image:
                 draw.rectangle([side_x + col * 32, 46 + row * 41, side_x + (col + 1) * 32, 46 + (row + 1) * 41], fill=c)
 
     draw_centered_text(draw, w // 2, 100, "METER TAXI - HIRE", load_font(FONT_SANS_BOLD, 66), (255, 222, 46), 4, (18, 22, 18))
-    draw_centered_text(draw, w // 2, 178, "මීටර් ටැක්සි  •  COLOMBO", load_font(FONT_INDIC_BOLD, 40), (255, 255, 255), 2, (12, 40, 24))
+    draw_centered_text(draw, w // 2, 178, "මීටර් ටැක්සි", load_font(FONT_INDIC_BOLD, 40), (255, 255, 255), 2, (12, 40, 24))
 
     img.save(TEX_DIR / "tuktuk_visor_sticker.png", format="PNG", optimize=True)
     return img

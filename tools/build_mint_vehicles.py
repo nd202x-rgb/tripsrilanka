@@ -489,13 +489,13 @@ def enhance_pedestrian_materials(path: Path) -> None:
             mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
         pbr = mat.pbrMetallicRoughness
         pbr.metallicFactor = 0.0
-        pbr.roughnessFactor = 0.78
+        pbr.roughnessFactor = 0.84
         if pbr.baseColorTexture is not None:
             mat.emissiveTexture = pygltflib.TextureInfo(
                 index=pbr.baseColorTexture.index,
                 texCoord=pbr.baseColorTexture.texCoord or 0,
             )
-            mat.emissiveFactor = [0.034, 0.030, 0.024]
+            mat.emissiveFactor = [0.027, 0.024, 0.020]
     gltf.save(str(path))
 
 
@@ -555,6 +555,40 @@ def prepare_animated_walker(final: Path) -> dict[str, object]:
         "target_height_m": 1.80,
         "animations": [a.name for a in gltf.animations],
     }
+
+def prepare_walker_variants(base: Path) -> dict[str, dict[str, object]]:
+    """Create rigged walker wardrobe/skin-tone derivatives without touching bones.
+
+    The tevy walker uses one carefully authored PBR texture for skin and clothing,
+    so independent cloth recoloring is not possible by material assignment alone.
+    These restrained whole-albedo multipliers provide visibly distinct crowd
+    instances while preserving the original CC0 texture detail, skeleton and all
+    four animation clips byte-for-byte.  They are intended as runtime variants so
+    a stop group never shows identical hoodie clones.
+    """
+    variants = {
+        "casual_walker_animated_warm.glb": ([0.94, 0.84, 0.72, 1.0], "warm brown/ochre crowd variant"),
+        "casual_walker_animated_cool.glb": ([0.76, 0.84, 0.92, 1.0], "cool blue-grey crowd variant"),
+        "casual_walker_animated_deep.glb": ([0.70, 0.66, 0.60, 1.0], "deep earth-tone crowd variant"),
+    }
+    result: dict[str, dict[str, object]] = {}
+    for filename, (factor, description) in variants.items():
+        gltf = pygltflib.GLTF2().load(str(base))
+        for mat in gltf.materials:
+            if mat.pbrMetallicRoughness is None:
+                mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
+            mat.pbrMetallicRoughness.baseColorFactor = factor
+        out = PASSENGER_DIR / filename
+        gltf.save(str(out))
+        result[str(out.relative_to(REPO_ROOT))] = {
+            "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
+            "description": description,
+            "base_color_factor": factor,
+            "animations": [a.name for a in gltf.animations],
+            "license": "CC0/public domain derivative of tevy.dev casual-walker",
+        }
+    return result
+
 
 def copy_sources() -> dict[str, dict[str, str]]:
     SOURCE_COPY_DIR.mkdir(parents=True, exist_ok=True)
@@ -620,6 +654,9 @@ def main() -> None:
     manifest["outputs"][str(animated.relative_to(REPO_ROOT))] = {  # type: ignore[index]
         "kind": "rigged animated pedestrian", "normalization": anim_info, "verification": anim_verify,
     }
+    walker_variants = prepare_walker_variants(animated)
+    manifest["outputs"].update(walker_variants)  # type: ignore[index]
+    print(f"[mint] wrote {len(walker_variants)} rigged walker variants with preserved idle/look_around/walk/wave clips")
 
     manifest_path = SOURCE_COPY_DIR / "mint_asset_manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

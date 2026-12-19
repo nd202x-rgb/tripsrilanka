@@ -32,6 +32,7 @@ func build_world() -> void:
 	_build_road_wear_decals()
 	_build_sidewalks_and_curbs()
 	_build_laterite_shoulders()
+	_build_verge_relief_and_ground_cover()
 	_build_gantries()
 	_build_bus_stop_shelters()
 	_build_street_lamps()
@@ -69,13 +70,15 @@ func _setup_environment_and_lighting() -> void:
 		var env := Environment.new()
 		var sky := Sky.new()
 		var sky_mat := ProceduralSkyMaterial.new()
-		sky_mat.sky_top_color = Color(0.16, 0.235, 0.34)
-		sky_mat.sky_horizon_color = Color(0.82, 0.53, 0.34)
-		sky_mat.sky_curve = 0.16
-		sky_mat.ground_bottom_color = Color(0.09, 0.15, 0.11)
-		sky_mat.ground_horizon_color = Color(0.38, 0.28, 0.20)
-		sky_mat.sun_angle_max = 28.0
-		sky_mat.sun_curve = 0.12
+		sky_mat.sky_top_color = Color(0.23, 0.29, 0.36)
+		sky_mat.sky_horizon_color = Color(0.73, 0.53, 0.38)
+		sky_mat.sky_curve = 0.19
+		sky_mat.ground_bottom_color = Color(0.10, 0.13, 0.105)
+		sky_mat.ground_horizon_color = Color(0.34, 0.27, 0.21)
+		# A compact sun disk reads as a low tropical sun rather than the huge
+		# blown white orb produced by the default wide procedural disk.
+		sky_mat.sun_angle_max = 5.5
+		sky_mat.sun_curve = 0.20
 		sky.sky_material = sky_mat
 
 		env.background_mode = Environment.BG_SKY
@@ -86,26 +89,26 @@ func _setup_environment_and_lighting() -> void:
 		# concrete and vehicle paint keep their natural gray/white/material colors
 		# in shade — a key part of the reference image's photographic read.
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		env.ambient_light_color = Color(0.60, 0.62, 0.66)
-		env.ambient_light_energy = 0.44
+		env.ambient_light_color = Color(0.62, 0.64, 0.68)
+		env.ambient_light_energy = 0.52
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 0.91
-		env.tonemap_white = 1.35
+		env.tonemap_exposure = 0.86
+		env.tonemap_white = 1.28
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.68, 0.61, 0.54)
-		env.fog_light_energy = 0.86
-		env.fog_density = 0.00062
-		env.fog_sky_affect = 0.55
-		env.fog_height = 22.0
-		env.fog_height_density = 0.0048
+		env.fog_light_color = Color(0.63, 0.58, 0.52)
+		env.fog_light_energy = 0.78
+		env.fog_density = 0.00078
+		env.fog_sky_affect = 0.50
+		env.fog_height = 24.0
+		env.fog_height_density = 0.0056
 
 		# Phase 3 graphics bar: bloom for emissive LEDs/headlights, warm color grade,
 		# soft contrast+saturation for a premium driving-game look (GL Compatibility safe).
 		env.glow_enabled = true
-		env.glow_intensity = 0.42
-		env.glow_strength = 1.05
-		env.glow_bloom = 0.08
+		env.glow_intensity = 0.24
+		env.glow_strength = 0.82
+		env.glow_bloom = 0.045
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 		env.adjustment_enabled = true
 		env.adjustment_brightness = 1.0
@@ -119,16 +122,19 @@ func _setup_environment_and_lighting() -> void:
 	if not has_node("SunLight"):
 		var sun := DirectionalLight3D.new()
 		sun.name = "SunLight"
-		sun.light_color = Color(1.0, 0.82, 0.62)
-		sun.light_energy = 1.34
+		sun.light_color = Color(1.0, 0.79, 0.56)
+		sun.light_energy = 1.58
 		sun.shadow_enabled = true
-		sun.shadow_bias = 0.18
-		sun.shadow_normal_bias = 1.6
-		sun.shadow_blur = 1.25
-		sun.directional_shadow_max_distance = 100.0
+		sun.shadow_bias = 0.15
+		sun.shadow_normal_bias = 1.25
+		sun.shadow_blur = 1.45
+		sun.directional_shadow_max_distance = 118.0
+		# Two well-chosen cascades retain the low warm contact shadows needed for
+		# the cinematic evidence without rasterising the dense LOD0 corridor four
+		# extra times on the xvfb/llvmpipe validation path.
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.shadow_opacity = 0.88
-		sun.rotation_degrees = Vector3(-19.0, -48.0, 0.0)
+		sun.shadow_opacity = 0.84
+		sun.rotation_degrees = Vector3(-15.5, -41.0, 0.0)
 		add_child(sun)
 
 	if not has_node("CounterFillLight"):
@@ -139,7 +145,7 @@ func _setup_environment_and_lighting() -> void:
 		var fill := DirectionalLight3D.new()
 		fill.name = "CounterFillLight"
 		fill.light_color = Color(0.82, 0.88, 1.0)
-		fill.light_energy = 0.20
+		fill.light_energy = 0.38
 		fill.shadow_enabled = false
 		# Keep the counter-fill out of the procedural sky: without this Godot
 		# renders it as a second soft dark/light sun disk in the camera backdrop.
@@ -159,29 +165,32 @@ func _load_tex(path: String) -> Texture2D:
 
 
 func _prepare_materials() -> void:
-	# Asphalt road PBR
-	var mat_asphalt := StandardMaterial3D.new()
-	mat_asphalt.albedo_texture = _load_tex("res://assets/textures/world/asphalt_albedo.png")
-	mat_asphalt.roughness_texture = _load_tex("res://assets/textures/world/asphalt_roughness.png")
-	var asp_norm: Texture2D = _load_tex("res://assets/textures/world/asphalt_normal.png")
-	if asp_norm != null:
-		mat_asphalt.normal_enabled = true
-		mat_asphalt.normal_texture = asp_norm
-		mat_asphalt.normal_scale = 0.32
-	var asp_ao: Texture2D = _load_tex("res://assets/textures/world/asphalt_ao.png")
-	if asp_ao != null:
-		mat_asphalt.ao_enabled = true
-		mat_asphalt.ao_texture = asp_ao
-		mat_asphalt.ao_light_affect = 0.35
-	# The ribbon UVs already repeat along distance; repeat the square asphalt
-	# patch across the carriageway as well so aggregate is close-up scale rather
-	# than one stretched texture across the full road width.
-	mat_asphalt.uv1_scale = Vector3(2.0, 1.0, 1.0)
-	mat_asphalt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	mat_asphalt.albedo_color = Color(0.72, 0.72, 0.72)
-	mat_asphalt.roughness = 0.96
-	mat_asphalt.metallic = 0.0
-	_mat_cache["asphalt"] = mat_asphalt
+	# Photogrammetric asphalt with a second warm/bleached tile blended by the
+	# round-3 macro mask.  A real shader is used rather than a single tiled
+	# StandardMaterial so roughness, aggregate scale and tonal variation do not
+	# phase-lock into a visible repeating overlay.
+	var mat_asphalt := ShaderMaterial.new()
+	var asphalt_shader: Shader = load("res://assets/shaders/road_asphalt_splat.gdshader") as Shader
+	if asphalt_shader != null:
+		mat_asphalt.shader = asphalt_shader
+		mat_asphalt.set_shader_parameter("albedo_primary", _load_tex("res://assets/textures/world/asphalt_albedo.png"))
+		mat_asphalt.set_shader_parameter("normal_primary", _load_tex("res://assets/textures/world/asphalt_normal.png"))
+		mat_asphalt.set_shader_parameter("roughness_primary", _load_tex("res://assets/textures/world/asphalt_roughness.png"))
+		mat_asphalt.set_shader_parameter("ao_primary", _load_tex("res://assets/textures/world/asphalt_ao.png"))
+		mat_asphalt.set_shader_parameter("albedo_variant", _load_tex("res://assets/textures/world/asphalt_variant_albedo.png"))
+		mat_asphalt.set_shader_parameter("normal_variant", _load_tex("res://assets/textures/world/asphalt_variant_normal.png"))
+		mat_asphalt.set_shader_parameter("roughness_variant", _load_tex("res://assets/textures/world/asphalt_variant_roughness.png"))
+		mat_asphalt.set_shader_parameter("ao_variant", _load_tex("res://assets/textures/world/asphalt_variant_ao.png"))
+		mat_asphalt.set_shader_parameter("macro_blend", _load_tex("res://assets/textures/world/asphalt_macro_blend.png"))
+		mat_asphalt.set_shader_parameter("wheel_polish", _load_tex("res://assets/textures/world/road_wheel_polish_roughness.png"))
+	else:
+		# Defensive fallback only; the shader is part of the committed runtime.
+		mat_asphalt = null
+		var fallback_asphalt := StandardMaterial3D.new()
+		fallback_asphalt.albedo_texture = _load_tex("res://assets/textures/world/asphalt_albedo.png")
+		_mat_cache["asphalt"] = fallback_asphalt
+	if mat_asphalt != null:
+		_mat_cache["asphalt"] = mat_asphalt
 
 	# Tropical grass (desaturated natural Sri Lankan olive-green, large UV scale to eliminate grid tiling)
 	var mat_grass := StandardMaterial3D.new()
@@ -269,7 +278,8 @@ func _prepare_materials() -> void:
 		mat_sidewalk.ao_enabled = true
 		mat_sidewalk.ao_texture = sidewalk_ao
 		mat_sidewalk.ao_light_affect = 0.3
-	mat_sidewalk.roughness = 0.86
+	mat_sidewalk.albedo_color = Color(0.68, 0.66, 0.61)
+	mat_sidewalk.roughness = 0.89
 	_mat_cache["sidewalk"] = mat_sidewalk
 
 	var mat_bridge := StandardMaterial3D.new()
@@ -328,20 +338,29 @@ func _prepare_materials() -> void:
 	mat_bus_sign.roughness = 0.42
 	_mat_cache["bus_sign"] = mat_bus_sign
 
-	# Road markings — deliberately aged rather than freshly painted white.
-	_mat_cache["mark_white"] = _make_flat_mat(Color(0.58, 0.60, 0.61), 0.91)
-	_mat_cache["mark_yellow"] = _make_flat_mat(Color(0.56, 0.39, 0.075), 0.90)
+	# Road markings — deliberately aged and asphalt-stained rather than freshly
+	# painted white/yellow geometric overlays.
+	_mat_cache["mark_white"] = _make_flat_mat(Color(0.265, 0.285, 0.295), 0.94)
+	_mat_cache["mark_yellow"] = _make_flat_mat(Color(0.29, 0.18, 0.026), 0.94)
 
 	# Additional architectural detail materials used by recessed windows,
 	# shutters, wiring, roof hardware and street clutter.
-	_mat_cache["window_recess"] = _make_flat_mat(Color(0.035, 0.048, 0.052), 0.28, 0.12)
-	_mat_cache["window_glass"] = _make_flat_mat(Color(0.10, 0.19, 0.22), 0.12, 0.34)
+	_mat_cache["window_recess"] = _make_flat_mat(Color(0.055, 0.068, 0.070), 0.34, 0.08)
+	_mat_cache["window_glass"] = _make_flat_mat(Color(0.13, 0.22, 0.24), 0.16, 0.28)
 	_mat_cache["wood_shutter"] = _make_flat_mat(Color(0.22, 0.105, 0.055), 0.78)
 	_mat_cache["roller_shutter"] = _make_flat_mat(Color(0.35, 0.38, 0.39), 0.56, 0.32)
 	_mat_cache["wire_dark"] = _make_flat_mat(Color(0.018, 0.021, 0.022), 0.62, 0.25)
 	_mat_cache["signage_red"] = _make_flat_mat(Color(0.54, 0.055, 0.038), 0.62)
 	_mat_cache["signage_blue"] = _make_flat_mat(Color(0.035, 0.20, 0.43), 0.58)
 	_mat_cache["plastic_chair"] = _make_flat_mat(Color(0.58, 0.12, 0.065), 0.66)
+	# Transparent accumulated edge grime/rain streaks used sparingly at plinths,
+	# parapets and recesses.  This is geometric atmospheric occlusion rather than
+	# another flat wallpaper facade print.
+	var mat_grime := _make_flat_mat(Color(0.055, 0.045, 0.032, 0.24), 0.97)
+	mat_grime.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_grime.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat_grime.render_priority = 1
+	_mat_cache["grime"] = mat_grime
 
 	# Architectural & natural solid PBR materials (warmer heritage tones that avoid ACES white blowout)
 	_mat_cache["terracotta"] = _make_flat_mat(Color(0.54, 0.22, 0.13), 0.84)
@@ -362,7 +381,7 @@ func _prepare_materials() -> void:
 	mat_lamp_glow.albedo_color = Color(1.0, 0.94, 0.78)
 	mat_lamp_glow.emission_enabled = true
 	mat_lamp_glow.emission = Color(1.0, 0.88, 0.60)
-	mat_lamp_glow.emission_energy_multiplier = 1.6
+	mat_lamp_glow.emission_energy_multiplier = 0.85
 	_mat_cache["lamp_glow"] = mat_lamp_glow
 
 	var mat_red_glow := StandardMaterial3D.new()
@@ -415,10 +434,10 @@ func _create_bush_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var clusters: Array[Array] = [
-		[Vector3(0.0, 0.65, 0.0), 1.15, Color(0.14, 0.36, 0.14)],
-		[Vector3(0.75, 0.50, 0.35), 0.85, Color(0.18, 0.42, 0.16)],
-		[Vector3(-0.70, 0.52, -0.30), 0.90, Color(0.12, 0.33, 0.13)],
-		[Vector3(0.15, 0.55, -0.68), 0.80, Color(0.20, 0.44, 0.17)],
+		[Vector3(0.0, 0.65, 0.0), 1.15, Color(0.12, 0.28, 0.12)],
+		[Vector3(0.75, 0.50, 0.35), 0.85, Color(0.15, 0.32, 0.13)],
+		[Vector3(-0.70, 0.52, -0.30), 0.90, Color(0.10, 0.26, 0.11)],
+		[Vector3(0.15, 0.55, -0.68), 0.80, Color(0.17, 0.34, 0.14)],
 	]
 	for cl: Array in clusters:
 		_add_foliage_cluster(st, cl[0] as Vector3, float(cl[1]), cl[2] as Color)
@@ -492,8 +511,8 @@ func _create_coconut_palm_mesh() -> ArrayMesh:
 			var w1: float = 0.62 * sin(clampf(t1 * 1.05, 0.08, 0.96) * PI)
 			var drop0: float = 0.16 * w0
 			var drop1: float = 0.16 * w1
-			var c_base := Color(0.14, 0.44, 0.15).lerp(Color(0.28, 0.62, 0.18), t0)
-			var c_tip := Color(0.14, 0.44, 0.15).lerp(Color(0.32, 0.66, 0.20), t1)
+			var c_base := Color(0.13, 0.31, 0.115).lerp(Color(0.27, 0.43, 0.15), t0)
+			var c_tip := Color(0.13, 0.31, 0.115).lerp(Color(0.31, 0.46, 0.17), t1)
 
 			# Left V-blade & Right V-blade (gives authentic arched coconut leaflet silhouette)
 			var l0: Vector3 = p0 - side_h * w0 - Vector3(0.0, drop0, 0.0)
@@ -526,12 +545,12 @@ func _create_tropical_tree_mesh() -> ArrayMesh:
 
 	# Multi-cluster layered tropical rain-tree canopy
 	var clusters: Array[Array] = [
-		[Vector3(0.0, 7.1, 0.0), 2.5, Color(0.14, 0.42, 0.16)],
-		[Vector3(2.0, 6.1, 1.0), 2.0, Color(0.18, 0.48, 0.18)],
-		[Vector3(-1.9, 6.3, 0.9), 2.1, Color(0.12, 0.39, 0.15)],
-		[Vector3(0.1, 6.4, -2.0), 2.0, Color(0.16, 0.46, 0.17)],
-		[Vector3(1.2, 6.8, -1.1), 1.8, Color(0.22, 0.52, 0.20)],
-		[Vector3(-1.1, 6.7, -1.2), 1.8, Color(0.15, 0.44, 0.16)],
+		[Vector3(0.0, 7.1, 0.0), 2.5, Color(0.13, 0.31, 0.13)],
+		[Vector3(2.0, 6.1, 1.0), 2.0, Color(0.16, 0.35, 0.15)],
+		[Vector3(-1.9, 6.3, 0.9), 2.1, Color(0.11, 0.29, 0.12)],
+		[Vector3(0.1, 6.4, -2.0), 2.0, Color(0.14, 0.34, 0.14)],
+		[Vector3(1.2, 6.8, -1.1), 1.8, Color(0.19, 0.38, 0.16)],
+		[Vector3(-1.1, 6.7, -1.2), 1.8, Color(0.13, 0.32, 0.13)],
 	]
 	for cl: Array in clusters:
 		_add_foliage_cluster(st, cl[0] as Vector3, float(cl[1]), cl[2] as Color)
@@ -845,7 +864,15 @@ func _build_road_wear_decals() -> void:
 		"tar": _make_road_decal_material("res://assets/textures/world/road_tar_seams_decal.png", Color(0.48, 0.48, 0.47, 0.72)),
 		"oil": _make_road_decal_material("res://assets/textures/world/road_oil_stains_decal.png", Color(0.36, 0.35, 0.33, 0.68)),
 		"dust": _make_road_decal_material("res://assets/textures/world/road_edge_dust_decal.png", Color(0.72, 0.48, 0.27, 0.56)),
+		"crack": _make_road_decal_material("res://assets/textures/world/road_crack_decal.png", Color(0.30, 0.30, 0.29, 0.70)),
+		"patch": _make_road_decal_material("res://assets/textures/world/road_patch_repair_decal.png", Color(0.45, 0.45, 0.44, 0.78)),
+		"puddle": _make_road_decal_material("res://assets/textures/world/road_puddle_decal.png", Color(0.28, 0.31, 0.34, 0.54)),
 	}
+	# Rain puddles are shallow reflective roughness variation, not blue decals.
+	if mats["puddle"] is StandardMaterial3D:
+		(mats["puddle"] as StandardMaterial3D).roughness = 0.18
+		(mats["puddle"] as StandardMaterial3D).metallic = 0.04
+		(mats["puddle"] as StandardMaterial3D).specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	for mat: StandardMaterial3D in mats.values():
 		if mat.albedo_texture == null:
 			return
@@ -878,6 +905,19 @@ func _build_road_wear_decals() -> void:
 
 		if i % 2 == 0 or absf(off - rail_offset) < 120.0:
 			_add_decal_strip(root, xf, right, rng.randf_range(-0.42, 0.42), seg_len * rng.randf_range(0.74, 1.0), 2.45, mats["tar"], 0.021)
+		if i % 3 == 0:
+			# Fine branching shrinkage cracks wander across part of a lane.  Their
+			# sparse alpha keeps them physical rather than a repeating dark texture.
+			_add_decal_strip(root, xf, right, rng.randf_range(-1.5, 1.5), seg_len * rng.randf_range(0.65, 1.05), 2.75, mats["crack"], 0.024)
+		if i % 4 == 2:
+			# Cut-and-patch bitumen repairs have ragged edges and aggregate variation,
+			# like the patched worn asphalt in the quality target.
+			_add_decal_strip(root, xf, right, lane_side * rng.randf_range(0.7, 2.2), rng.randf_range(8.0, 14.0), rng.randf_range(2.0, 3.0), mats["patch"], 0.026)
+		if i % 7 == 3 or (absf(off - rail_offset) < 90.0 and i % 5 == 1):
+			# Very occasional shallow rain sheets near low edges: restrained alpha and
+			# low roughness give a sunset reflection without turning the road wet.
+			var puddle_side: float = -1.0 if i % 2 == 0 else 1.0
+			_add_decal_strip(root, xf, right, puddle_side * (half_w - rng.randf_range(1.2, 2.3)), rng.randf_range(5.5, 9.0), rng.randf_range(1.5, 2.4), mats["puddle"], 0.028)
 		if i % 3 == 1:
 			# Oil/drip patches congregate near lane centres and slow traffic areas.
 			_add_decal_strip(root, xf, right, lane_side * rng.randf_range(1.0, 2.4), rng.randf_range(7.0, 13.0), 2.15, mats["oil"], 0.023)
@@ -1038,6 +1078,135 @@ func _build_laterite_shoulders() -> void:
 	sh_mi.mesh = st.commit()
 	sh_mi.material_override = _mat_cache["laterite"]
 	add_child(sh_mi)
+
+
+func _build_verge_relief_and_ground_cover() -> void:
+	# Close roadside terrain is no longer a single mathematical plane.  A
+	# low-amplitude ribbon mesh outside the footpath/shoulder uses the round-3
+	# tileable verge relief mask for broad undulation, while the verge splat
+	# shader breaks grass into lush/dry/bare patches.  The road, footpath and
+	# shoulder collision/gameplay surfaces remain completely unchanged.
+	var relief_tex: Texture2D = _load_tex("res://assets/textures/world/verge_relief_height.png")
+	var relief_img: Image = null
+	if relief_tex != null:
+		relief_img = relief_tex.get_image()
+
+	var terrain_shader: Shader = load("res://assets/shaders/terrain_verge_splat.gdshader") as Shader
+	if terrain_shader == null:
+		return
+	var terrain_mat := ShaderMaterial.new()
+	terrain_mat.shader = terrain_shader
+	terrain_mat.set_shader_parameter("grass_albedo", _load_tex("res://assets/textures/world/grass_tropical.png"))
+	terrain_mat.set_shader_parameter("grass_normal", _load_tex("res://assets/textures/world/grass_tropical_normal.png"))
+	terrain_mat.set_shader_parameter("grass_roughness", _load_tex("res://assets/textures/world/grass_tropical_roughness.png"))
+	terrain_mat.set_shader_parameter("laterite_albedo", _load_tex("res://assets/textures/world/laterite_soil.png"))
+	terrain_mat.set_shader_parameter("macro_blend", _load_tex("res://assets/textures/world/grass_macro_blend.png"))
+
+	var length: float = road_curve.get_baked_length()
+	var start_lat: float = ColomboNegomboData.ROAD_WIDTH * 0.5 + ColomboNegomboData.SIDEWALK_WIDTH + 2.9
+	var rows: Array[float] = [0.0, 3.4, 7.4, 12.2, 18.5]
+	var step: float = 8.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	for side: float in [-1.0, 1.0]:
+		var d0: float = 0.0
+		while d0 < length - step:
+			var d1: float = minf(d0 + step, length)
+			var xf0: Transform3D = road_curve.sample_baked_with_rotation(d0, true)
+			var xf1: Transform3D = road_curve.sample_baked_with_rotation(d1, true)
+			# The Kelaniya bridge already has engineered flat embankment geometry;
+			# undulating soil would clip the elevated deck and water channel.
+			if xf0.origin.y < 1.1 and xf1.origin.y < 1.1:
+				var r0: Vector3 = xf0.basis.x.normalized() * side
+				var r1: Vector3 = xf1.basis.x.normalized() * side
+				for row: int in range(rows.size() - 1):
+					var u0: float = rows[row]
+					var u1: float = rows[row + 1]
+					var p00: Vector3 = _verge_point(xf0, r0, start_lat + u0, relief_img)
+					var p01: Vector3 = _verge_point(xf0, r0, start_lat + u1, relief_img)
+					var p10: Vector3 = _verge_point(xf1, r1, start_lat + u0, relief_img)
+					var p11: Vector3 = _verge_point(xf1, r1, start_lat + u1, relief_img)
+					var uv00 := Vector2(start_lat + u0, d0)
+					var uv01 := Vector2(start_lat + u1, d0)
+					var uv10 := Vector2(start_lat + u0, d1)
+					var uv11 := Vector2(start_lat + u1, d1)
+					# Mirroring the outward vector for the west/left verge also mirrors
+					# triangle winding.  Reverse that side explicitly: culling is disabled,
+					# so the old inverted faces still rasterised but were shaded as a huge
+					# featureless black plane in the road-level railway evidence.
+					var quads: Array = [[p00, p11, p01, uv00, uv11, uv01], [p00, p10, p11, uv00, uv10, uv11]]
+					if side < 0.0:
+						quads = [[p00, p01, p11, uv00, uv01, uv11], [p00, p11, p10, uv00, uv11, uv10]]
+					for quad: Array in quads:
+						for vi: int in range(3):
+							st.set_normal(Vector3.UP)
+							st.set_uv(quad[vi + 3] as Vector2)
+							st.add_vertex(quad[vi] as Vector3)
+			d0 += step
+
+	var verge_mesh: ArrayMesh = st.commit()
+	if verge_mesh.get_surface_count() > 0:
+		verge_mesh.surface_set_material(0, terrain_mat)
+		var mi := MeshInstance3D.new()
+		mi.name = "UndulatingTropicalVerges"
+		mi.mesh = verge_mesh
+		add_child(mi)
+
+	# Leaf litter and organic debris tie the detailed plants into the soil.  The
+	# patches are concentrated where evidence cameras actually travel rather than
+	# becoming another uniform full-corridor overlay.
+	if ResourceLoader.exists("res://assets/textures/world/leaf_litter_material.tres"):
+		var litter_mat: Material = load("res://assets/textures/world/leaf_litter_material.tres") as Material
+		if litter_mat != null:
+			var litter_root := Node3D.new()
+			litter_root.name = "VergeLeafLitterPatches"
+			add_child(litter_root)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 771203
+			var rail_off: float = road_curve.get_closest_offset(ColomboNegomboData.get_railway_crossing_pos())
+			var centers: Array[float] = []
+			var dd: float = 42.0
+			while dd < 980.0:
+				centers.append(dd)
+				dd += rng.randf_range(24.0, 42.0)
+			for delta: float in [-154.0, -108.0, -66.0, -21.0, 29.0, 76.0, 129.0]:
+				centers.append(clampf(rail_off + delta, 18.0, length - 18.0))
+			for c: float in centers:
+				var xf: Transform3D = road_curve.sample_baked_with_rotation(c, true)
+				if xf.origin.y > 1.1:
+					continue
+				var side2: float = -1.0 if rng.randf() < 0.52 else 1.0
+				var rr: Vector3 = xf.basis.x.normalized() * side2
+				var lateral: float = start_lat + rng.randf_range(0.8, 6.8)
+				var pos: Vector3 = xf.origin + rr * lateral
+				pos += (-xf.basis.z).normalized() * rng.randf_range(-4.0, 4.0)
+				pos.y = maxf(xf.origin.y, 0.0) + 0.018
+				var patch := MeshInstance3D.new()
+				patch.name = "LeafLitterPatch"
+				var pm := PlaneMesh.new()
+				pm.size = Vector2(rng.randf_range(3.0, 5.8), rng.randf_range(6.0, 13.0))
+				patch.mesh = pm
+				patch.material_override = litter_mat
+				patch.transform = Transform3D(xf.basis, pos)
+				litter_root.add_child(patch)
+
+
+func _verge_point(xf: Transform3D, outward: Vector3, lateral: float, relief_img: Image) -> Vector3:
+	var pos: Vector3 = xf.origin + outward * lateral
+	# Fade height to zero at the engineered shoulder so the mesh never z-fights
+	# the laterite strip; the outer verge then rises/falls by roughly ±0.45m.
+	var fade: float = smoothstep(0.0, 8.0, lateral - (ColomboNegomboData.ROAD_WIDTH * 0.5 + ColomboNegomboData.SIDEWALK_WIDTH + 2.4))
+	var n: float = 0.5
+	if relief_img != null and relief_img.get_width() > 0 and relief_img.get_height() > 0:
+		var px: int = int(floor(absf(pos.x) * 0.23)) % relief_img.get_width()
+		var pz: int = int(floor(absf(pos.z) * 0.23)) % relief_img.get_height()
+		n = relief_img.get_pixel(px, pz).r
+	else:
+		n = 0.5 + 0.5 * sin(pos.x * 0.071 + pos.z * 0.043)
+	var broad: float = sin(pos.z * 0.013 + pos.x * 0.021) * 0.16
+	pos.y = xf.origin.y - 0.10 + ((n - 0.5) * 0.78 + broad) * fade
+	return pos
 
 
 # =============================================================================
@@ -1607,11 +1776,17 @@ func _add_colonial_architectural_detail(parent: Node3D, size: Vector3) -> void:
 		var z: float = lerpf(-size.z * 0.42, size.z * 0.42, float(bay) / float(maxi(1, bay_count - 1)))
 		# Ground-floor arcade openings behind the colonnade.
 		_add_recessed_window(parent, face_x, 1.72, z, 1.38, 2.18, false, true)
-		# Upper timber-shuttered windows and small wrought balcony rails.
+		# Upper timber-shuttered windows sit behind small projecting balconies:
+		# real slab depth, front rails, side returns and separate vertical bars.
 		_add_recessed_window(parent, face_x, size.y * 0.68, z, 1.10, 1.48, true, true)
-		_add_box_mesh(parent, Vector3(face_x - 0.19, size.y * 0.52, z), Vector3(0.065, 0.055, 1.36), _mat_cache["dark_steel"])
-		for rail_i: int in range(4):
-			_add_box_mesh(parent, Vector3(face_x - 0.19, size.y * 0.52 + 0.18, z - 0.54 + float(rail_i) * 0.36), Vector3(0.045, 0.36, 0.035), _mat_cache["dark_steel"])
+		_add_box_mesh(parent, Vector3(face_x - 0.48, size.y * 0.535, z), Vector3(0.82, 0.11, 1.56), _mat_cache["cream_stone"])
+		_add_box_mesh(parent, Vector3(face_x - 0.86, size.y * 0.70, z), Vector3(0.055, 0.075, 1.52), _mat_cache["dark_steel"])
+		for rail_i: int in range(5):
+			_add_box_mesh(parent, Vector3(face_x - 0.86, size.y * 0.59, z - 0.61 + float(rail_i) * 0.305), Vector3(0.045, 0.28, 0.035), _mat_cache["dark_steel"])
+		for side_z: float in [-1.0, 1.0]:
+			_add_box_mesh(parent, Vector3(face_x - 0.48, size.y * 0.67, z + side_z * 0.74), Vector3(0.72, 0.055, 0.045), _mat_cache["dark_steel"])
+		# Rain streak/grime accumulation below the balcony and at the sill line.
+		_add_box_mesh(parent, Vector3(face_x - 0.018, size.y * 0.46, z), Vector3(0.018, 0.42, 1.28), _mat_cache["grime"])
 
 	# Fine terracotta ridge/eave strips break the otherwise featureless roof mass.
 	for row: int in range(5):
@@ -1619,6 +1794,15 @@ func _add_colonial_architectural_detail(parent: Node3D, size: Vector3) -> void:
 		var xx: float = -size.x * 0.23 + float(row) * size.x * 0.10
 		_add_box_mesh(parent, Vector3(xx, yy, 0.0), Vector3(0.075, 0.075, size.z + 1.72), _mat_cache["terracotta"])
 	_add_box_mesh(parent, Vector3(0.0, size.y + 3.72, 0.0), Vector3(0.22, 0.18, size.z + 1.85), _mat_cache["terracotta"])
+
+	# Continuous gutter/downspouts make the roof edge architectural rather than a
+	# clean extruded cap.  They catch narrow warm highlights at sunset.
+	_add_box_mesh(parent, Vector3(face_x - 0.20, size.y + 0.48, 0.0), Vector3(0.18, 0.15, size.z + 1.15), _mat_cache["dark_steel"])
+	for down_z: float in [-size.z * 0.43, size.z * 0.43]:
+		_add_box_mesh(parent, Vector3(face_x - 0.22, size.y * 0.47, down_z), Vector3(0.095, size.y * 0.88, 0.095), _mat_cache["dark_steel"])
+	# Plinth splash grime and parapet shadowing break the clean box silhouette.
+	_add_box_mesh(parent, Vector3(face_x - 0.025, 0.42, 0.0), Vector3(0.018, 0.62, size.z * 0.95), _mat_cache["grime"])
+	_add_box_mesh(parent, Vector3(face_x - 0.025, size.y - 0.20, 0.0), Vector3(0.018, 0.34, size.z * 0.93), _mat_cache["grime"])
 
 	# Frontage clutter: a planter, crate and leaning sign create street-scale life
 	# without affecting gameplay collision (visual-only small meshes).
@@ -1631,8 +1815,12 @@ func _add_shop_architectural_detail(parent: Node3D, size: Vector3, facade_idx: i
 	var bay_count: int = maxi(2, int(size.z / 5.0))
 	for bay: int in range(bay_count):
 		var z: float = lerpf(-size.z * 0.39, size.z * 0.39, float(bay) / float(maxi(1, bay_count - 1)))
-		# Recessed upper windows with shutters.
+		# Recessed upper windows with shutters and small projecting shop balconies.
 		_add_recessed_window(parent, face_x, size.y * 0.69, z, 1.02, 1.34, true, false)
+		_add_box_mesh(parent, Vector3(face_x - 0.42, size.y * 0.555, z), Vector3(0.68, 0.095, 1.34), _mat_cache["cream_stone"])
+		_add_box_mesh(parent, Vector3(face_x - 0.74, size.y * 0.685, z), Vector3(0.045, 0.065, 1.28), _mat_cache["dark_steel"])
+		for baluster: int in range(4):
+			_add_box_mesh(parent, Vector3(face_x - 0.74, size.y * 0.61, z - 0.48 + float(baluster) * 0.32), Vector3(0.035, 0.22, 0.03), _mat_cache["dark_steel"])
 		# Ground-floor roller shutter/recessed doorway.  Horizontal ribs are separate
 		# geometry, visible at road level instead of a flat printed rectangle.
 		_add_box_mesh(parent, Vector3(face_x - 0.01, 1.36, z), Vector3(0.08, 2.28, 1.82), _mat_cache["window_recess"])
@@ -1669,9 +1857,15 @@ func _add_shop_architectural_detail(parent: Node3D, size: Vector3, facade_idx: i
 	parent.add_child(tank)
 	_add_box_mesh(parent, Vector3(face_x - 0.18, size.y * 0.49, size.z * 0.36), Vector3(0.34, 0.42, 0.72), _mat_cache["roller_shutter"])
 
-	# Front utility wires/cable drops and modest pavement clutter.
+	# Front utility wires/cable drops, rain gutter/downpipes, modest pavement
+	# clutter and plinth/parapet grime.  These small independent silhouettes are
+	# what keep the buildings readable at road level rather than wallpapered boxes.
 	for wire_i: int in range(3):
 		_add_box_mesh(parent, Vector3(face_x - 0.24, size.y * (0.61 + float(wire_i) * 0.08), 0.0), Vector3(0.025, 0.025, size.z + 0.7), _mat_cache["wire_dark"])
+	_add_box_mesh(parent, Vector3(face_x - 0.21, size.y + 0.67, 0.0), Vector3(0.16, 0.13, size.z + 0.55), _mat_cache["dark_steel"])
+	for down_z2: float in [-size.z * 0.44, size.z * 0.44]:
+		_add_box_mesh(parent, Vector3(face_x - 0.24, size.y * 0.48, down_z2), Vector3(0.085, size.y * 0.88, 0.085), _mat_cache["dark_steel"])
+	_add_box_mesh(parent, Vector3(face_x - 0.025, 0.40, 0.0), Vector3(0.018, 0.58, size.z * 0.94), _mat_cache["grime"])
 	_add_box_mesh(parent, Vector3(face_x - 1.35, 0.25, -size.z * 0.31), Vector3(0.58, 0.50, 0.58), _mat_cache["wood"])
 	_add_box_mesh(parent, Vector3(face_x - 1.22, 0.34, size.z * 0.26), Vector3(0.48, 0.68, 0.48), _mat_cache["plastic_chair"])
 
@@ -1903,7 +2097,9 @@ func _build_detailed_cc0_environment(rng: RandomNumberGenerator, length: float, 
 	var d: float = 18.0
 	while d < minf(length - 20.0, 1080.0):
 		offsets.append(d)
-		d += 30.0
+		# Evidence-close vegetation is deliberately continuous through the first
+		# opening/pickup corridor, then relaxes into larger natural gaps.
+		d += 19.0 if d < 620.0 else 32.0
 
 	var rail_offset: float = road_curve.get_closest_offset(ColomboNegomboData.get_railway_crossing_pos())
 	for delta: float in [-165.0, -118.0, -72.0, -28.0, 32.0, 82.0, 136.0, 178.0]:
@@ -1924,16 +2120,27 @@ func _build_detailed_cc0_environment(rng: RandomNumberGenerator, length: float, 
 		_place_environment_asset(large_path, large_pos, rng.randf_range(0.0, TAU), rng.randf_range(0.88, 1.22))
 
 		# Dense low tropical undergrowth close enough to read in the driving shots,
-		# but outside the carriageway and pedestrian walking line.
-		if index % 3 != 2 or near_rail:
+		# but outside the carriageway and pedestrian walking line.  Both verges are
+		# populated in the evidence corridor; asymmetrical longitudinal jitter and
+		# species rotation prevent a planted-grid look.
+		if true:
 			for side_idx: int in range(2):
 				var side: float = -1.0 if side_idx == 0 else 1.0
 				var low_path: String = undergrowth_assets[(index * 2 + side_idx * 3) % undergrowth_assets.size()]
-				var low_dist: float = half_w + rng.randf_range(3.6, 6.0)
+				var low_dist: float = half_w + rng.randf_range(3.6, 6.4)
 				var low_pos: Vector3 = xf.origin + right * (side * low_dist)
-				low_pos += (-xf.basis.z).normalized() * rng.randf_range(-5.0, 5.0)
+				low_pos += (-xf.basis.z).normalized() * rng.randf_range(-6.5, 6.5)
 				low_pos.y = maxf(xf.origin.y - 0.12, -0.14)
-				_place_environment_asset(low_path, low_pos, rng.randf_range(0.0, TAU), rng.randf_range(0.82, 1.22))
+				_place_environment_asset(low_path, low_pos, rng.randf_range(0.0, TAU), rng.randf_range(0.78, 1.28))
+			# A second small grass/fern layer fills the gaps between the larger
+			# banana/bamboo clumps without hiding the road hardware or sidewalks.
+			if index % 2 == 0 or near_rail:
+				var fill_path: String = undergrowth_assets[(index + 2) % undergrowth_assets.size()]
+				var fill_side: float = -1.0 if index % 4 == 0 else 1.0
+				var fill_pos: Vector3 = xf.origin + right * (fill_side * (half_w + rng.randf_range(4.0, 7.8)))
+				fill_pos += (-xf.basis.z).normalized() * rng.randf_range(-8.0, 8.0)
+				fill_pos.y = maxf(xf.origin.y - 0.12, -0.14)
+				_place_environment_asset(fill_path, fill_pos, rng.randf_range(0.0, TAU), rng.randf_range(0.68, 1.05))
 
 		# A few large specimen trees create the layered tropical canopy visible in
 		# the reference, while staying behind the detailed foreground plants.
@@ -1976,22 +2183,79 @@ func _place_environment_asset(path: String, pos: Vector3, yaw: float, uniform_sc
 	inst.position = pos
 	inst.rotation.y = yaw
 	inst.scale = Vector3.ONE * uniform_scale
+	# These are genuine LOD0 meshes, not billboard substitutes.  In the software
+	# GL Compatibility capture path, however, there is no benefit rasterizing a
+	# 20k-40k triangle grass/bamboo clump hundreds of metres down the corridor;
+	# procedural Multimesh canopy already carries that deep background.  Apply
+	# conservative visibility ranges only after the close cinematic layers so
+	# foreground density is unchanged while xvfb capture remains practical.
+	var vis_end: float = 175.0
+	var small_dense_undergrowth: bool = path.contains("grass") or path.contains("fern") or path.contains("elephant_ear") or path.contains("red_oat")
+	if small_dense_undergrowth:
+		vis_end = 112.0
+	elif path.contains("banana") or path.contains("bamboo") or path.contains("tree_fern"):
+		vis_end = 150.0
+	var stack: Array[Node] = [inst]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi3d: MeshInstance3D = n as MeshInstance3D
+			mi3d.visibility_range_end = vis_end
+			# Detailed photogrammetric plants/rocks do not rasterise into the two
+			# directional shadow cascades.  The procedural palm/rain-tree canopy,
+			# vehicles, buildings and street furniture still provide the long dusk
+			# shadow shapes; repeating tens of thousands of LOD0 leaf triangles in
+			# every cascade would otherwise dominate llvmpipe recording time while
+			# contributing only contact-scale detail.  This is a shadow optimisation,
+			# not a LOD substitution: the LOD0 meshes remain fully visible in camera.
+			mi3d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for child: Node in n.get_children():
+			stack.append(child)
 	add_child(inst)
 
 
 func _spawn_multimesh(node_name: String, mesh: Mesh, xforms: Array[Transform3D]) -> void:
 	if xforms.is_empty():
 		return
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = node_name
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = xforms.size()
-	for i: int in range(xforms.size()):
-		mm.set_instance_transform(i, xforms[i])
-	mmi.multimesh = mm
-	add_child(mmi)
+	# MultiMesh instances are spatially indexed as one object.  A single
+	# corridor-long MultiMesh therefore submits palms/trees kilometres outside
+	# the camera frustum to the software rasteriser.  Split them into short
+	# longitudinal chunks and provide explicit conservative AABBs: visuals and
+	# instance transforms are unchanged, but off-screen chunks now cull correctly.
+	var groups: Dictionary = {}
+	for xf: Transform3D in xforms:
+		# Z is monotonic along the A3 corridor; 220m chunks are large enough to
+		# avoid draw-call churn and small enough for effective frustum culling.
+		var key: int = int(floor(xf.origin.z / 220.0))
+		if not groups.has(key):
+			groups[key] = []
+		(groups[key] as Array).append(xf)
+
+	for key: int in groups.keys():
+		var group: Array = groups[key] as Array
+		if group.is_empty():
+			continue
+		var minp: Vector3 = (group[0] as Transform3D).origin
+		var maxp: Vector3 = minp
+		for xf2: Transform3D in group:
+			minp = minp.min(xf2.origin)
+			maxp = maxp.max(xf2.origin)
+		# Account for palm/rain-tree crown radius and height.  The margin is
+		# conservative but still tiny compared with the former whole-corridor box.
+		minp -= Vector3(13.0, 1.0, 13.0)
+		maxp += Vector3(13.0, 17.0, 13.0)
+
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "%s_Chunk%d" % [node_name, key]
+		mmi.custom_aabb = AABB(minp, maxp - minp)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = group.size()
+		for i: int in range(group.size()):
+			mm.set_instance_transform(i, group[i] as Transform3D)
+		mmi.multimesh = mm
+		add_child(mmi)
 
 
 func _build_railway_rocky_verges() -> void:
@@ -2010,7 +2274,11 @@ func _build_railway_rocky_verges() -> void:
 	var rail_off: float = road_curve.get_closest_offset(ColomboNegomboData.get_railway_crossing_pos())
 	var half_w: float = ColomboNegomboData.ROAD_WIDTH * 0.5
 	for spec: Array in [
-		[-24.0, -1.0, 8.5, 34.0], [18.0, 1.0, 9.0, 38.0],
+		# Keep the closest camera-side mineral texture beyond the immediate lens
+		# foreground; a large rectangular plane directly under the railway camera
+		# reads as a coarse carpet rather than a rocky embankment.  Smaller offset
+		# patches plus boulders/ballast still carry the rocky verge in-frame.
+		[-42.0, -1.0, 7.0, 22.0], [18.0, 1.0, 9.0, 38.0],
 		[42.0, -1.0, 7.0, 24.0], [-48.0, 1.0, 7.5, 27.0],
 	]:
 		var off: float = clampf(rail_off + float(spec[0]), 5.0, road_curve.get_baked_length() - 5.0)
