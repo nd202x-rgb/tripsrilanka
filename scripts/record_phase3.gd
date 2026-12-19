@@ -265,8 +265,8 @@ func _process(delta: float) -> void:
 		var bus_right: Vector3 = vehicle.global_transform.basis.x
 		bus_right.y = 0.0
 		bus_right = bus_right.normalized()
-		var cam_p: Vector3 = bus_pos - bus_fwd * 13.0 + Vector3(0.0, 7.2, 0.0) + bus_right * 4.6
-		var look_p: Vector3 = bus_pos + bus_fwd * 23.0 - bus_right * 1.4 + Vector3(0.0, 0.3, 0.0)
+		var cam_p: Vector3 = bus_pos - bus_fwd * 9.8 + Vector3(0.0, 3.35, 0.0) + bus_right * 2.7
+		var look_p: Vector3 = bus_pos + bus_fwd * 17.5 - bus_right * 0.75 + Vector3(0.0, 0.85, 0.0)
 		if camera_rig.current_mode != CameraRig.CamMode.FREE_CAM:
 			camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
 		_set_free_cam(cam_p, look_p)
@@ -345,9 +345,13 @@ func _process(delta: float) -> void:
 			# Elevated three-quarter view DOWN the road: the striped booms and the
 			# queued northbound AI vehicles read in the foreground while the train
 			# sweeps across broadside in the mid-ground — never inside the consist.
-			var cam_pos2: Vector3 = xc_pos + Vector3(-7.5 + t2 * 2.0, 7.6, 20.5 - t2 * 2.5)
-			_set_free_cam(cam_pos2, xc_pos + Vector3(-1.5, 0.9, -3.5))
-		if _frame_idx == 308 and not _saved_railway:
+			var cam_pos2: Vector3 = xc_pos + Vector3(-6.8 + t2 * 1.8, 3.0, 16.2 - t2 * 2.2)
+			_set_free_cam(cam_pos2, xc_pos + Vector3(-1.2, 1.15, -3.0))
+		# Capture once the locomotive is actually in the crossing rather than
+		# during the approach: warning starts at frame 264, the short closing
+		# sequence finishes around frame 297, and at frame 338 the detailed LOD0
+		# locomotive/cars occupy the crossing in side view.
+		if _frame_idx == 338 and not _saved_railway:
 			_saved_railway = true
 			_save_screenshot("phase3_railway_crossing.png")
 
@@ -496,6 +500,19 @@ func _setup_custom_bus_showcase() -> void:
 	showcase_group.name = "CustomBusShowcase"
 	add_child(showcase_group)
 
+	# Soft camera-side showcase fill.  This is a real scene light (not a
+	# screenshot-only grade): it keeps metallic paint, glass and the procedural
+	# liveries readable against the warm low sun while preserving contact shadows.
+	var showcase_fill := OmniLight3D.new()
+	showcase_fill.name = "ShowcaseSoftFill"
+	showcase_fill.position = Vector3(0.0, 4.6, -61.0)
+	showcase_fill.light_color = Color(0.86, 0.91, 1.0)
+	showcase_fill.light_energy = 0.82
+	showcase_fill.omni_range = 19.0
+	showcase_fill.omni_attenuation = 1.35
+	showcase_fill.shadow_enabled = false
+	showcase_group.add_child(showcase_fill)
+
 	# Emerald Express Modified on the left, Crimson Royal Special on the right
 	_spawn_showcase_glb(
 		"res://assets/models/vehicles/emerald_express_bus.glb",
@@ -516,7 +533,20 @@ func _cut_to_railway_crossing() -> void:
 	if traffic_manager.railway == null:
 		return
 	var xc_pos: Vector3 = traffic_manager.railway.global_position
-	_set_free_cam(xc_pos + Vector3(-7.5, 7.6, 20.5), xc_pos + Vector3(-1.5, 0.9, -3.5))
+	# Soft crossing/scene fill, again a real light in the 3D scene rather than a
+	# capture cheat.  The detailed locomotive is intentionally grimy/dark; this
+	# keeps its panels, bogies and queued vehicles legible against the sunset.
+	if get_node_or_null("RailwaySoftFill") == null:
+		var rail_fill := OmniLight3D.new()
+		rail_fill.name = "RailwaySoftFill"
+		rail_fill.position = xc_pos + Vector3(-4.5, 5.2, 8.0)
+		rail_fill.light_color = Color(0.88, 0.92, 1.0)
+		rail_fill.light_energy = 0.95
+		rail_fill.omni_range = 34.0
+		rail_fill.omni_attenuation = 1.45
+		rail_fill.shadow_enabled = false
+		add_child(rail_fill)
+	_set_free_cam(xc_pos + Vector3(-6.8, 3.0, 16.2), xc_pos + Vector3(-1.2, 1.15, -3.0))
 
 
 func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float) -> void:

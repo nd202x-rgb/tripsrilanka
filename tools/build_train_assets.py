@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Build runtime diesel/metro train derivatives from staged tevy.dev CC0 GLBs.
+
+License/provenance: tevy.dev distributes these model packs as CC0/public-domain
+assets. Inputs are the orchestrator-staged dequantized LOD0 GLBs because the
+original downloads also use mesh quantization. Their embedded KTX2/BasisU PBR
+textures are preserved byte-for-byte; trimesh round-tripping would strip those
+textures, so normalization is applied to the single root node instead.
+
+Runtime contract: forward -Z, up +Y, X/Z centered, lowest wheel vertex at Y=0.
+The detailed multi-node hierarchy is retained (body, bogies, wheelsets, doors),
+so later integration can animate wheelsets or doors without replacing assets.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import pygltflib
+import trimesh
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+STAGING = Path("/home/ubuntu/cc0_graphics_staging/dequantized")
+OUT_DIR = REPO_ROOT / "assets" / "models" / "train"
+
+TRAIN_SPECS = [
+    {
+        "output": "diesel_locomotive.glb",
+        "source": "diesel-locomotive-lod0.dequant.glb",
+        "source_url": "https://tevy.dev/models/diesel-locomotive/v1/lod0.glb",
+        "kind": "detailed grimy diesel locomotive LOD0",
+    },
+    {
+        "output": "metro_train_car.glb",
+        "source": "metro-train-car-lod0.dequant.glb",
+        "source_url": "https://tevy.dev/models/metro-train-car/v1/lod0.glb",
+        "kind": "detailed metro/passenger train car LOD0",
+    },
+]
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def measured_min_y(src: Path) -> float:
+    """Measure world-space minimum Y with trimesh (geometry-only is enough)."""
+    scene = trimesh.load(str(src), force="scene")
+    return float(scene.bounds[0, 1])
+
+
+def normalize_train_copy(src: Path, final: Path) -> dict[str, object]:
+    """Patch the single root node with 180° yaw and exact ground translation.
+
+    The tevy hierarchy has one scene root whose children already carry their
+    own pivots/scales. Patching that root preserves every mesh accessor, node
+    pivot and KTX2 texture exactly. X/Z are already centered symmetrically in
+    the source; validation below verifies that contract numerically.
+    """
+    gltf = pygltflib.GLTF2().load(str(src))
+    if len(gltf.scenes[0].nodes) != 1:
+        raise RuntimeError(f"{src} does not have the expected single-root scene")
+    root_index = int(gltf.scenes[0].nodes[0])
+    root = gltf.nodes[root_index]
+    min_y = measured_min_y(src)
+    # glTF quaternions are x,y,z,w; [0,1,0,0] is 180 degrees about +Y.
+    root.rotation = [0.0, 1.0, 0.0, 0.0]
+    root.translation = [0.0, -min_y, 0.0]
+    final.parent.mkdir(parents=True, exist_ok=True)
+    gltf.save(str(final))
+    return {
+        "method": "single-root transform patched; geometry, pivots and KTX2 textures preserved byte-for-byte",
+        "yaw_degrees": 180.0,
+        "ground_translation_y": -min_y,
+        "source_min_y": min_y,
+        "scale": "unchanged real-world source scale",
+    }
+
+
+def inspect_gltf(path: Path) -> dict[str, object]:
+    gltf = pygltflib.GLTF2().load(str(path))
+    scene = trimesh.load(str(path), force="scene")
+    node_names = [n.name or "" for n in gltf.nodes]
+    extents = scene.bounds[1] - scene.bounds[0]
+    center_xz = (scene.bounds[0] + scene.bounds[1]) * 0.5
+    return {
+        "bytes": path.stat().st_size,
+        "extents_xyz": [round(float(v), 4) for v in extents],
+        "min_y": round(float(scene.bounds[0, 1]), 5),
+        "center_xz": [round(float(center_xz[0]), 5), round(float(center_xz[2]), 5)],
+        "geometry_count": len(scene.geometry),
+        "material_count": len(gltf.materials),
+        "image_count": len(gltf.images),
+        "image_mime_types": sorted({str(i.mimeType) for i in gltf.images}),
+        "wheelset_nodes": len([n for n in node_names if "wheelset" in n.lower()]),
+        "door_nodes": len([n for n in node_names if "door" in n.lower()]),
+    }
+
+
+def main() -> None:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    manifest: dict[str, object] = {
+        "generator": "tools/build_train_assets.py",
+        "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest wheel vertex at Y=0",
+        "license_summary": "Inputs are tevy.dev CC0/public-domain LOD0 train models, staged in dequantized form.",
+        "texture_note": "Original embedded KTX2/BasisU textures are intentionally preserved; lossy recompression or trimesh export would destroy them.",
+        "outputs": {},
+    }
+    for spec in TRAIN_SPECS:
+        src = STAGING / spec["source"]
+        final = OUT_DIR / spec["output"]
+        normalization = normalize_train_copy(src, final)
+        verification = inspect_gltf(final)
+        print(
+            f"[train] {spec['output']}: {verification['extents_xyz']} "
+            f"minY={verification['min_y']} images={verification['image_count']} "
+            f"wheelsets={verification['wheelset_nodes']} doors={verification['door_nodes']} "
+            f"{verification['bytes']/1024/1024:.2f}MiB"
+        )
+        manifest["outputs"][str(final.relative_to(REPO_ROOT))] = {  # type: ignore[index]
+            "kind": spec["kind"],
+            "source_file": spec["source"],
+            "source_url": spec["source_url"],
+            "source_sha256": sha256(src),
+            "license": "CC0/public domain (tevy.dev)",
+            "normalization": normalization,
+            "verification": verification,
+        }
+    manifest_path = OUT_DIR / "train_asset_manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print(f"[train] wrote {manifest_path}")
+
+
+if __name__ == "__main__":
+    main()

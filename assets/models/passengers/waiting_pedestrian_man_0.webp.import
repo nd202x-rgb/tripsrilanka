@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://x37ofhfecujp"
+path="res://.godot/imported/waiting_pedestrian_man_0.webp-19556c94f3a363cc1a6d89f387d3b91a.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "53d6e32ffc81a297e66781b43f914758"
+}
+
+[deps]
+
+source_file="res://assets/models/passengers/waiting_pedestrian_man_0.webp"
+dest_files=["res://.godot/imported/waiting_pedestrian_man_0.webp-19556c94f3a363cc1a6d89f387d3b91a.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

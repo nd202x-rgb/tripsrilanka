@@ -11,13 +11,15 @@ from __future__ import annotations
 
 import math
 import os
+import zipfile
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "assets" / "textures" / "world"
+CC0_STAGING = Path(os.environ.get("CC0_GRAPHICS_STAGING", "/home/ubuntu/cc0_graphics_staging"))
 
 FONT_SANS_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FONT_SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -105,8 +107,180 @@ def save_gray(arr: np.ndarray, filename: str) -> None:
     img.save(OUT_DIR / filename, format="PNG", optimize=True)
 
 
+def save_image(img: Image.Image, filename: str) -> None:
+    """Save a runtime texture with deterministic PNG settings."""
+    img.save(OUT_DIR / filename, format="PNG", optimize=True)
+
+
+def load_ambientcg_map(asset_id: str, suffix: str) -> Image.Image:
+    """Load one map from an extracted ambientCG CC0 1K-JPG set (or directly from its zip).
+
+    ambientCG releases these files under CC0.  Only the linear-color data files are
+    copied/derived here; no proprietary or reference-game content is used.
+    """
+    folder = CC0_STAGING / f"{asset_id}_1K-JPG"
+    filename = f"{asset_id}_1K-JPG_{suffix}.jpg"
+    path = folder / filename
+    if path.exists():
+        return Image.open(path).convert("RGB")
+
+    zip_path = CC0_STAGING / f"{asset_id}_1K-JPG.zip"
+    if zip_path.exists():
+        with zipfile.ZipFile(zip_path) as zf:
+            names = [n for n in zf.namelist() if n.endswith(filename)]
+            if names:
+                with zf.open(names[0]) as fh:
+                    return Image.open(fh).copy().convert("RGB")
+    raise FileNotFoundError(f"Missing ambientCG map {asset_id}/{suffix}; expected in {folder} or {zip_path}")
+
+
+def normalized_array(img: Image.Image) -> np.ndarray:
+    arr = np.asarray(img.convert("L"), dtype=np.float32) / 255.0
+    mn, mx = float(arr.min()), float(arr.max())
+    if mx - mn > 1e-6:
+        arr = (arr - mn) / (mx - mn)
+    return arr
+
+
+def synthesize_ao_from_height(height_img: Image.Image, strength: float = 0.34) -> Image.Image:
+    """Create a conservative AO approximation when a CC0 set lacks an AO map."""
+    h = normalized_array(height_img)
+    ao = 1.0 - strength + h * strength
+    return Image.fromarray(np.clip(ao * 255.0, 0, 255).astype(np.uint8), mode="L")
+
+
+def pack_orm(ao_img: Image.Image, roughness_img: Image.Image, filename: str, metallic: int = 0) -> None:
+    """Pack Godot-friendly ORM data: R=AO, G=roughness, B=metallic."""
+    size = roughness_img.size
+    ao = np.asarray(ao_img.convert("L").resize(size, Image.Resampling.BILINEAR), dtype=np.uint8)
+    rough = np.asarray(roughness_img.convert("L"), dtype=np.uint8)
+    metal = np.full_like(rough, metallic, dtype=np.uint8)
+    save_rgb(np.stack([ao, rough, metal], axis=-1), filename)
+
+
+def write_material(path: Path, texture_prefix: str, uv_scale: tuple[float, float, float], roughness: float, normal_scale: float) -> None:
+    """Write an optional runtime material preset; scene integration is intentionally left to the implementer."""
+    lines = [
+        '[gd_resource type="StandardMaterial3D" load_steps=5 format=3]',
+        '',
+        f'[ext_resource type="Texture2D" path="res://assets/textures/world/{texture_prefix}_albedo.png" id="1"]',
+        f'[ext_resource type="Texture2D" path="res://assets/textures/world/{texture_prefix}_normal.png" id="2"]',
+        f'[ext_resource type="Texture2D" path="res://assets/textures/world/{texture_prefix}_roughness.png" id="3"]',
+        f'[ext_resource type="Texture2D" path="res://assets/textures/world/{texture_prefix}_ao.png" id="4"]',
+        '',
+        '[resource]',
+        'albedo_texture = ExtResource("1")',
+        'roughness_texture = ExtResource("3")',
+        'roughness_texture_channel = 4',
+        f'roughness = {roughness:.3f}',
+        'normal_enabled = true',
+        'normal_texture = ExtResource("2")',
+        f'normal_scale = {normal_scale:.3f}',
+        'ao_enabled = true',
+        'ao_texture = ExtResource("4")',
+        'ao_texture_channel = 4',
+        'texture_filter = 4',
+        f'uv1_scale = Vector3({uv_scale[0]:.3f}, {uv_scale[1]:.3f}, {uv_scale[2]:.3f})',
+    ]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def configure_world_texture_imports() -> None:
+    """Enable mipmaps on generated 3D world textures when Godot import sidecars exist.
+
+    Godot's default PNG import preset disables mipmaps, which makes road/ground detail
+    shimmer badly at low cinematic camera angles.  The sidecar files are part of the
+    runtime texture assets; this preserves their existing UIDs and importer choices.
+    """
+    patterns = [
+        "asphalt_", "concrete_sidewalk", "concrete_curb", "bridge_concrete",
+        "grass_tropical", "laterite_soil", "rock_ground", "road_wear_grime",
+        "tropical_dust_noise", "mud_splatter_noise",
+    ]
+    for path in OUT_DIR.glob("*.png.import"):
+        if not any(path.name.startswith(prefix) for prefix in patterns):
+            continue
+        text = path.read_text(encoding="utf-8")
+        updated = text.replace("mipmaps/generate=false", "mipmaps/generate=true")
+        if updated != text:
+            path.write_text(updated, encoding="utf-8")
+
+
 def generate_asphalt_set(size: int = 1024) -> None:
-    """Generate worn Sri Lankan A3 dark asphalt albedo, roughness, and normal maps."""
+    """Build the marking-free A3 asphalt PBR set from ambientCG Asphalt031/030 (CC0).
+
+    Asphalt031 is the darker neutral base (closer to the cinematic target road);
+    when available, Asphalt030 contributes only a restrained amount of warm mineral
+    variation.  The previous generator painted center/edge lines into albedo.  This
+    derivative deliberately contains only asphalt, tar variation, aggregate and grime:
+    all lane paint remains separate geometry in the scene.
+    """
+    try:
+        color = load_ambientcg_map("Asphalt031", "Color").resize((size, size), Image.Resampling.LANCZOS)
+        normal = load_ambientcg_map("Asphalt031", "NormalGL").resize((size, size), Image.Resampling.BILINEAR)
+        roughness = load_ambientcg_map("Asphalt031", "Roughness").resize((size, size), Image.Resampling.BILINEAR)
+        ao = load_ambientcg_map("Asphalt031", "AmbientOcclusion").resize((size, size), Image.Resampling.BILINEAR)
+        displacement = load_ambientcg_map("Asphalt031", "Displacement").resize((size, size), Image.Resampling.BILINEAR)
+        try:
+            warm = np.asarray(load_ambientcg_map("Asphalt030", "Color").resize((size, size), Image.Resampling.LANCZOS), dtype=np.float32)
+            base0 = np.asarray(color, dtype=np.float32)
+            warm_luma = warm.mean(axis=2, keepdims=True)
+            warm_detail = (warm - warm_luma) * 0.12
+            color = Image.fromarray(np.clip(base0 + warm_detail, 0, 255).astype(np.uint8), mode="RGB")
+        except FileNotFoundError:
+            pass
+    except FileNotFoundError:
+        # Deterministic unmarked fallback; normally unused because Asphalt031/030 are staged.
+        macro = tileable_fbm(size, [(4, 0.5), (16, 0.35), (64, 0.15)], seed=910)
+        fine = tileable_fbm(size, [(128, 0.65), (256, 0.35)], seed=911)
+        base = 74.0 + (macro - 0.5) * 34.0 + (fine - 0.5) * 28.0
+        arr = np.stack([base * 0.96, base * 0.98, base], axis=-1)
+        color = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
+        roughness = Image.fromarray(np.clip((0.76 + (fine - 0.5) * 0.18) * 255.0, 0, 255).astype(np.uint8), mode="L").convert("RGB")
+        displacement = Image.fromarray(np.clip((macro * 0.55 + fine * 0.45) * 255.0, 0, 255).astype(np.uint8), mode="L").convert("RGB")
+        normal = Image.fromarray(height_to_normal(macro * 0.5 + fine * 0.5, strength=3.5), mode="RGB")
+        ao = synthesize_ao_from_height(displacement, 0.24).convert("RGB")
+
+    # Preserve the photogrammetric aggregate while adding very subtle tropical tar
+    # patching and laterite dust.  All modulation is organic and contains no lane paint.
+    arr = np.asarray(color, dtype=np.float32)
+    macro = tileable_fbm(size, [(3, 0.48), (7, 0.34), (19, 0.18)], seed=912)
+    micro = tileable_fbm(size, [(61, 0.62), (127, 0.38)], seed=913)
+    patch = np.clip((macro - 0.48) * 1.8, 0.0, 1.0)
+    luminance_scale = 0.91 + (macro - 0.5) * 0.13 + (micro - 0.5) * 0.07 - patch * 0.075
+    arr *= luminance_scale[:, :, None]
+
+    dust = np.clip((tileable_fbm(size, [(5, 0.55), (23, 0.45)], seed=914) - 0.59) * 1.45, 0.0, 0.28)
+    dust_col = np.array([145.0, 119.0, 88.0], dtype=np.float32)
+    arr = arr * (1.0 - dust[:, :, None] * 0.35) + dust_col[None, None, :] * (dust[:, :, None] * 0.20)
+
+    # Fine irregular dark bitumen/oil freckles, deliberately directionless.
+    grime_mask = np.clip((tileable_fbm(size, [(11, 0.52), (43, 0.48)], seed=915) - 0.68) * 3.1, 0.0, 0.35)
+    arr *= (1.0 - grime_mask[:, :, None] * 0.24)
+
+    color_out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
+    save_image(color_out, "asphalt_albedo.png")
+    save_image(normal, "asphalt_normal.png")
+    # Asphalt031's raw roughness mean is only ~0.52; multiplied by the material
+    # scalar it reads wet/glossy at grazing sunset angles.  Preserve its aggregate
+    # variation but remap the useful range into matte road asphalt (~0.70-0.95).
+    rough_arr = np.asarray(roughness.convert("L"), dtype=np.float32) / 255.0
+    roughness = Image.fromarray(np.clip((0.70 + rough_arr * 0.25) * 255.0, 0, 255).astype(np.uint8), mode="L")
+    save_image(roughness, "asphalt_roughness.png")
+    save_image(ao.convert("L"), "asphalt_ao.png")
+    save_image(displacement.convert("L"), "asphalt_height.png")
+    pack_orm(ao, roughness, "asphalt_orm.png")
+
+    # Separate reusable tileable grime/wear overlay for decals or shader blending.
+    wear = tileable_fbm(size, [(4, 0.40), (13, 0.35), (47, 0.25)], seed=916)
+    pores = tileable_fbm(size, [(89, 0.55), (173, 0.45)], seed=917)
+    overlay = np.clip((wear - 0.38) * 1.15 + (pores - 0.5) * 0.35, 0.0, 1.0)
+    save_gray(overlay * 255.0, "road_wear_grime.png")
+    write_material(OUT_DIR / "asphalt_a3_material.tres", "asphalt", (6.0, 1.0, 1.0), 0.78, 0.72)
+
+
+def _generate_asphalt_marked_legacy(size: int = 1024) -> None:
+    """Legacy procedural asphalt experiment (unused; it baked markings into albedo)."""
     rng = np.random.default_rng(101)
 
     # Multi-scale aggregate + broad tar patching
@@ -194,8 +368,94 @@ def generate_asphalt_set(size: int = 1024) -> None:
     save_rgb(normal, "asphalt_normal.png")
 
 
+def _draw_tileable_grass_fibers(img: Image.Image, size: int, seed: int = 520) -> Image.Image:
+    """Overlay thousands of short wrapped grass fibres without breaking tileability."""
+    rng = np.random.default_rng(seed)
+    out = img.copy()
+    draw = ImageDraw.Draw(out, "RGBA")
+    palette = [
+        (43, 78, 31, 86), (58, 96, 38, 92), (74, 113, 45, 88),
+        (91, 124, 52, 82), (111, 127, 61, 72), (124, 119, 62, 58),
+    ]
+    count = 5200
+    for i in range(count):
+        x = float(rng.random() * size)
+        y = float(rng.random() * size)
+        # Mostly upright/diagonal blade clusters with enough angular variation to avoid fabric-like grain.
+        angle = math.pi * 0.5 + float(rng.normal(0.0, 0.72))
+        length = float(rng.uniform(3.0, 10.5))
+        bend = float(rng.normal(0.0, 1.5))
+        x1 = x + math.cos(angle) * length + bend
+        y1 = y + math.sin(angle) * length
+        col = palette[int(rng.integers(0, len(palette)))]
+        width = 2 if i % 11 == 0 else 1
+        # Draw wrapped copies only when near an edge; interior blades need one draw.
+        xoffs = [0.0]
+        yoffs = [0.0]
+        if x < 14.0 or x > size - 14.0 or x1 < 0.0 or x1 > size:
+            xoffs += [-float(size), float(size)]
+        if y < 14.0 or y > size - 14.0 or y1 < 0.0 or y1 > size:
+            yoffs += [-float(size), float(size)]
+        for xo in xoffs:
+            for yo in yoffs:
+                draw.line([(x + xo, y + yo), (x1 + xo, y1 + yo)], fill=col, width=width)
+    return out
+
+
 def generate_grass_tropical(size: int = 1024) -> None:
-    """Natural, desaturated seamless tropical Sri Lankan grass texture without tiling artifacts."""
+    """High-frequency tropical turf with blade grain, dry thatch, soil breaks and full PBR maps."""
+    rng = np.random.default_rng(202)
+    macro = tileable_fbm(size, [(3, 0.42), (7, 0.36), (15, 0.22)], seed=31)
+    med = tileable_fbm(size, [(23, 0.48), (47, 0.34), (89, 0.18)], seed=47)
+    tuft = tileable_fbm(size, [(97, 0.56), (193, 0.44)], seed=48)
+
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32) / float(size)
+    # Integer-frequency sinusoidal blade striations are seamless; fBM phase breaks regularity.
+    blade_a = np.sin(2.0 * math.pi * (73.0 * xx + 11.0 * yy) + med * 7.0)
+    blade_b = np.sin(2.0 * math.pi * (-41.0 * xx + 67.0 * yy) + tuft * 6.0)
+    blade_c = np.sin(2.0 * math.pi * (17.0 * xx + 91.0 * yy) + macro * 5.0)
+    blades = blade_a * 0.42 + blade_b * 0.36 + blade_c * 0.22
+    blade_hi = np.clip(np.abs(blades), 0.0, 1.0)
+
+    # Botanical but restrained Sri Lankan olive-green, with yellowed dry leaf tips.
+    r = 57.0 + (macro - 0.5) * 17.0 + (med - 0.5) * 13.0 + blades * 9.0 + (tuft - 0.5) * 11.0
+    g = 91.0 + (macro - 0.5) * 20.0 + (med - 0.5) * 16.0 + blades * 11.0 + (tuft - 0.5) * 13.0
+    b = 39.0 + (macro - 0.5) * 10.0 + (med - 0.5) * 9.0 + blades * 5.0 + (tuft - 0.5) * 7.0
+
+    dry = np.clip((macro + med * 0.45 - 1.00) * 2.0, 0.0, 0.28)
+    r += dry * 48.0
+    g += dry * 31.0
+    b += dry * 7.0
+
+    # Small exposed laterite soil breaks keep close-up turf from reading as flat carpet.
+    soil_mask = np.clip((tileable_fbm(size, [(17, 0.48), (67, 0.52)], seed=52) - 0.80) * 4.4, 0.0, 0.24)
+    soil_col = np.array([105.0, 67.0, 43.0], dtype=np.float32)
+    arr = np.stack([r, g, b], axis=-1)
+    arr = arr * (1.0 - soil_mask[:, :, None]) + soil_col[None, None, :] * soil_mask[:, :, None]
+
+    # Uncorrelated mineral/leaf flecks are naturally seamless enough at pixel scale.
+    fleck_rng = rng.random((size, size))
+    pale = (fleck_rng > 0.988).astype(np.float32) * 24.0
+    dark = ((fleck_rng < 0.012).astype(np.float32)) * 22.0
+    arr[:, :, 0] += pale - dark
+    arr[:, :, 1] += pale * 0.88 - dark
+    arr[:, :, 2] += pale * 0.55 - dark * 0.7
+
+    grass_img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
+    grass_img = _draw_tileable_grass_fibers(grass_img, size)
+    save_image(grass_img, "grass_tropical.png")
+    save_image(grass_img, "grass_tropical_albedo.png")
+    height = np.clip(0.42 * tuft + 0.28 * med + 0.24 * blade_hi + 0.06 * macro - soil_mask * 0.34, 0.0, 1.0)
+    save_rgb(height_to_normal(height, strength=5.0), "grass_tropical_normal.png")
+    rough = np.clip(0.90 + (tuft - 0.5) * 0.08 + dry * 0.03, 0.78, 0.98)
+    save_gray(rough * 255.0, "grass_tropical_roughness.png")
+    ao = np.clip(0.72 + height * 0.28 - soil_mask * 0.12, 0.0, 1.0)
+    save_gray(ao * 255.0, "grass_tropical_ao.png")
+    write_material(OUT_DIR / "grass_tropical_material.tres", "grass_tropical", (48.0, 96.0, 1.0), 0.92, 0.82)
+
+
+def _generate_grass_tropical_legacy(size: int = 1024) -> None:
+    """Earlier low-frequency grass fallback retained only for provenance (unused)."""
     rng = np.random.default_rng(202)
     # Very gentle low-contrast macro variation so large expanses show zero grid/polka-dot seams
     macro = tileable_fbm(size, [(2, 0.45), (4, 0.35), (8, 0.20)], seed=31)
@@ -281,7 +541,48 @@ def generate_water_ocean(size: int = 1024) -> None:
 
 
 def generate_concrete_sidewalk(size: int = 1024) -> None:
-    """Sri Lankan tiled precast concrete sidewalk texture (4x4 slabs)."""
+    """Build sidewalk/curb concrete PBR maps from photogrammetric ambientCG Concrete034 (CC0)."""
+    color = load_ambientcg_map("Concrete034", "Color")
+    normal = load_ambientcg_map("Concrete034", "NormalGL")
+    roughness = load_ambientcg_map("Concrete034", "Roughness")
+    displacement = load_ambientcg_map("Concrete034", "Displacement")
+
+    # Concrete034 is supplied at 1024x512 (a physically rectangular cast-concrete sheet).
+    # Preserve that aspect rather than stretching it; the mesh UVs already repeat along the road.
+    arr = np.asarray(color, dtype=np.float32)
+    h, w = arr.shape[:2]
+    macro = tileable_fbm(max(h, w), [(4, 0.48), (13, 0.34), (37, 0.18)], seed=940)[:h, :w]
+    stain = tileable_fbm(max(h, w), [(7, 0.56), (31, 0.44)], seed=941)[:h, :w]
+    warm_dust = np.clip((stain - 0.61) * 1.5, 0.0, 0.22)
+    arr *= (0.93 + (macro - 0.5) * 0.10)[:, :, None]
+    dust_col = np.array([158.0, 137.0, 108.0], dtype=np.float32)
+    arr = arr * (1.0 - warm_dust[:, :, None] * 0.22) + dust_col[None, None, :] * (warm_dust[:, :, None] * 0.13)
+    color_out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
+
+    # Canonical sidewalk input used by the current scene plus a complete implementation-ready set.
+    save_image(color_out, "concrete_sidewalk.png")
+    save_image(color_out, "concrete_sidewalk_albedo.png")
+    save_image(normal, "concrete_sidewalk_normal.png")
+    save_image(roughness.convert("L"), "concrete_sidewalk_roughness.png")
+    ao = synthesize_ao_from_height(displacement, strength=0.28)
+    save_image(ao, "concrete_sidewalk_ao.png")
+    save_image(displacement.convert("L"), "concrete_sidewalk_height.png")
+    pack_orm(ao, roughness, "concrete_sidewalk_orm.png")
+
+    # A darker/grimier curb variant for vertical faces, gutters and rail-crossing concrete.
+    curb_arr = arr * np.array([0.72, 0.73, 0.74], dtype=np.float32)[None, None, :]
+    gutter = np.clip((stain - 0.50) * 1.8, 0.0, 0.35)
+    curb_arr *= (1.0 - gutter[:, :, None] * 0.18)
+    save_image(Image.fromarray(np.clip(curb_arr, 0, 255).astype(np.uint8), mode="RGB"), "concrete_curb_albedo.png")
+    save_image(normal, "concrete_curb_normal.png")
+    save_image(roughness.convert("L"), "concrete_curb_roughness.png")
+    save_image(ao, "concrete_curb_ao.png")
+    write_material(OUT_DIR / "concrete_sidewalk_material.tres", "concrete_sidewalk", (2.0, 8.0, 1.0), 0.86, 0.68)
+    write_material(OUT_DIR / "concrete_curb_material.tres", "concrete_curb", (2.0, 8.0, 1.0), 0.88, 0.72)
+
+
+def _generate_concrete_sidewalk_legacy(size: int = 1024) -> None:
+    """Earlier hand-drawn 4x4 slab texture (unused; too graphic/flat for close camera work)."""
     rng = np.random.default_rng(404)
     macro = tileable_fbm(size, [(4, 0.5), (8, 0.35), (16, 0.15)], seed=107)
     fine = rng.normal(0.0, 1.0, (size, size)).astype(np.float32)
@@ -317,7 +618,34 @@ def generate_concrete_sidewalk(size: int = 1024) -> None:
 
 
 def generate_bridge_concrete(size: int = 1024) -> None:
-    """Weathered cast-in-place highway bridge concrete with formwork seams & streaks."""
+    """Weathered bridge concrete derived from the same photogrammetric Concrete034 CC0 surface."""
+    color = load_ambientcg_map("Concrete034", "Color").resize((size, size // 2), Image.Resampling.LANCZOS)
+    arr = np.asarray(color, dtype=np.float32)
+    h, w = arr.shape[:2]
+
+    # Add broad vertical rain leaching without drawing cartoon formwork/tie holes.
+    xs = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
+    ys = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+    streak_seed = tileable_fbm(w, [(9, 0.62), (27, 0.38)], seed=950)[0:1, :]
+    vertical = np.clip((streak_seed - 0.52) * 1.9, 0.0, 0.32) * (0.35 + 0.65 * np.sin(ys * math.pi))
+    arr *= (1.0 - vertical[:, :, None] * 0.30)
+    arr *= 0.88 + 0.08 * np.sin(ys * math.pi)[:, :, None]
+
+    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
+    save_image(out, "bridge_concrete.png")
+    save_image(out, "bridge_concrete_albedo.png")
+    normal = load_ambientcg_map("Concrete034", "NormalGL").resize((w, h), Image.Resampling.BILINEAR)
+    roughness = load_ambientcg_map("Concrete034", "Roughness").resize((w, h), Image.Resampling.BILINEAR)
+    displacement = load_ambientcg_map("Concrete034", "Displacement").resize((w, h), Image.Resampling.BILINEAR)
+    ao = synthesize_ao_from_height(displacement, strength=0.30)
+    save_image(normal, "bridge_concrete_normal.png")
+    save_image(roughness.convert("L"), "bridge_concrete_roughness.png")
+    save_image(ao, "bridge_concrete_ao.png")
+    write_material(OUT_DIR / "bridge_concrete_material.tres", "bridge_concrete", (2.0, 2.0, 1.0), 0.88, 0.70)
+
+
+def _generate_bridge_concrete_legacy(size: int = 1024) -> None:
+    """Earlier hand-drawn formwork concrete (unused; too graphic for photoreal close-ups)."""
     rng = np.random.default_rng(505)
     macro = tileable_fbm(size, [(4, 0.5), (8, 0.35), (16, 0.15)], seed=131)
     med = tileable_fbm(size, [(24, 0.6), (48, 0.4)], seed=139)
@@ -360,6 +688,125 @@ def _add_plaster_grain(img: Image.Image, strength: float = 10.0, seed: int = 10)
     noise = rng.normal(0.0, strength, (h, w, 1)).astype(np.float32)
     arr = np.clip(arr + noise, 0, 255).astype(np.uint8)
     return Image.fromarray(arr, mode="RGB")
+
+
+def _apply_facade_weathering(img: Image.Image, seed: int, saturation: float = 0.82) -> Image.Image:
+    """Age procedural facades without obscuring their original Sri Lankan signs.
+
+    The line-art facade layout is intentional local signage/architecture, but
+    unmodified flat saturated fills read as vector clipart at road level.  This
+    deterministic post-pass adds plaster mineral variation, rain wash, awning
+    shadows and base dust while preserving the sign lettering and window shapes.
+    """
+    out = ImageEnhance.Color(img).enhance(saturation)
+    out = ImageEnhance.Contrast(out).enhance(0.94)
+    arr = np.asarray(out.convert("RGB"), dtype=np.float32)
+    h, w, _ = arr.shape
+    rng = np.random.default_rng(seed + 1700)
+
+    # Low-frequency plaster/stucco mottling plus fine mineral grain.
+    coarse = rng.normal(0.0, 1.0, (48, 48)).astype(np.float32)
+    coarse_img = Image.fromarray(np.clip(coarse * 32 + 128, 0, 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR)
+    coarse_n = (np.asarray(coarse_img, dtype=np.float32) - 128.0) / 32.0
+    fine = rng.normal(0.0, 1.35, (h, w, 1)).astype(np.float32)
+    arr += coarse_n[:, :, None] * 4.6 + fine
+
+    yy = np.arange(h, dtype=np.float32)[:, None]
+    xx = np.arange(w, dtype=np.float32)[None, :]
+
+    # Uneven vertical rain/dust wash.  Streaks are translucent and broken so
+    # they read as weathering rather than stripes.
+    for _ in range(18):
+        cx = float(rng.uniform(0.04, 0.96) * w)
+        y0 = float(rng.uniform(0.10, 0.58) * h)
+        length = float(rng.uniform(0.14, 0.42) * h)
+        width = float(rng.uniform(7.0, 24.0))
+        spatial = np.exp(-((xx - cx) / width) ** 2)
+        vertical = np.clip((yy - y0) / max(1.0, length), 0.0, 1.0) * np.clip((y0 + length - yy) / max(1.0, length), 0.0, 1.0) * 4.0
+        amount = np.clip(spatial * vertical * rng.uniform(4.0, 10.0), 0.0, 14.0)
+        arr -= amount[:, :, None]
+
+    # Soft shadow beneath horizontal projecting sign/awning/cornice bands.
+    for frac, strength, width in ((0.55, 0.10, 0.022), (0.65, 0.13, 0.026)):
+        center = frac * h
+        sigma = width * h
+        shade = np.exp(-((yy - center) / sigma) ** 2) * strength
+        arr *= (1.0 - shade)[:, :, None]
+
+    # Lateritic road dust and splash-back concentrate at the plinth/base.
+    base = np.clip((yy / float(h) - 0.78) / 0.22, 0.0, 1.0) ** 1.55
+    broken = 0.72 + 0.28 * np.sin(xx * 0.031 + rng.normal(0.0, 0.4))
+    mask = np.clip(base * broken * 0.20, 0.0, 0.24)
+    dust = np.array((116, 94, 68), dtype=np.float32)
+    arr = arr * (1.0 - mask[:, :, None]) + dust[None, None, :] * mask[:, :, None]
+
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+
+
+def generate_weathered_plaster(size: int = 1024) -> None:
+    """Seamless warm Sri Lankan plaster for building side/rear walls.
+
+    Facade art belongs on street-facing planes; using it on every face of a
+    BoxMesh stretches windows across side walls and leaves large flat graphic
+    areas.  This tileable plaster set gives those side/rear walls mineral grain,
+    hairline cracks, rain wash and roughness variation without signage.
+    """
+    rng = np.random.default_rng(7601)
+    macro = tileable_fbm(size, [(4, 0.50), (8, 0.30), (16, 0.20)], seed=7601)
+    med = tileable_fbm(size, [(32, 0.58), (64, 0.30), (128, 0.12)], seed=7607)
+    pores = tileable_fbm(size, [(256, 1.0)], seed=7613)
+    y = np.linspace(0.0, 1.0, size, dtype=np.float32)[:, None]
+    x = np.linspace(0.0, 1.0, size, dtype=np.float32)[None, :]
+
+    base = np.zeros((size, size, 3), dtype=np.float32)
+    plaster_col = np.array((192, 174, 142), dtype=np.float32)
+    warm_col = np.array((209, 188, 151), dtype=np.float32)
+    grey_col = np.array((166, 155, 136), dtype=np.float32)
+    blend1 = macro[:, :, None] * 0.55 + med[:, :, None] * 0.45
+    base[:] = plaster_col[None, None, :] * (1.0 - blend1) + warm_col[None, None, :] * blend1
+    grey_mix = np.clip((pores - 0.52) * 0.45 + 0.18, 0.0, 0.35)
+    base = base * (1.0 - grey_mix[:, :, None]) + grey_col[None, None, :] * grey_mix[:, :, None]
+
+    # Vertical monsoon wash, periodic enough for tiling horizontally.
+    wash = np.zeros((size, size), dtype=np.float32)
+    for cx, width, strength, top in ((0.18, 0.025, 0.20, 0.08), (0.47, 0.035, 0.15, 0.18), (0.76, 0.022, 0.18, 0.05)):
+        dist = np.minimum(np.abs(x - cx), 1.0 - np.abs(x - cx))
+        vertical = np.clip((y - top) / 0.72, 0.0, 1.0) * np.clip((0.96 - y) / 0.72, 0.0, 1.0) * 4.0
+        wash += np.exp(-(dist / width) ** 2) * vertical * strength
+    base *= (1.0 - np.clip(wash, 0.0, 0.32))[:, :, None]
+
+    # Dusty splashback near the bottom, also useful on large side walls.
+    base_dust = np.clip((y - 0.76) / 0.24, 0.0, 1.0) ** 1.5 * 0.22
+    dust_col = np.array((125, 101, 72), dtype=np.float32)
+    base = base * (1.0 - base_dust[:, :, None]) + dust_col[None, None, :] * base_dust[:, :, None]
+
+    # Sparse fine plaster cracks in the height/AO signal, visually restrained.
+    cracks = np.zeros((size, size), dtype=np.float32)
+    for k in range(18):
+        cx = float(rng.uniform(0.03, 0.97))
+        cy = float(rng.uniform(0.08, 0.84))
+        length = float(rng.uniform(0.035, 0.11))
+        angle = math.pi * 0.5 + float(rng.normal(0.0, 0.45))
+        steps = 18
+        px, py = cx, cy
+        for _s in range(steps):
+            px2 = px + math.cos(angle) * length / steps + float(rng.normal(0.0, 0.0018))
+            py2 = py + math.sin(angle) * length / steps + float(rng.normal(0.0, 0.0012))
+            x0 = min(max(int(px * size), 0), size - 1); x1 = min(max(int(px2 * size), 0), size - 1)
+            y0 = min(max(int(py * size), 0), size - 1); y1 = min(max(int(py2 * size), 0), size - 1)
+            for xx in range(min(x0, x1), max(x0, x1) + 1):
+                for yy in range(min(y0, y1), max(y0, y1) + 1):
+                    cracks[yy, xx] = max(cracks[yy, xx], 0.45)
+            px, py = px2, py2
+
+    height = np.clip(0.34 * macro + 0.40 * med + 0.26 * pores - cracks * 0.55, 0.0, 1.0)
+    base -= (cracks * 24.0)[:, :, None]
+    save_rgb(base, "plaster_wall.png")
+    save_rgb(height_to_normal(height, strength=3.8), "plaster_wall_normal.png")
+    rough = np.clip(0.82 + (pores - 0.5) * 0.10 + wash * 0.08, 0.72, 0.95) * 255.0
+    save_gray(rough, "plaster_wall_roughness.png")
+    ao = np.clip(0.70 + height * 0.30 - cracks * 0.14 - wash * 0.10, 0.0, 1.0) * 255.0
+    save_gray(ao, "plaster_wall_ao.png")
 
 
 def _draw_striped_awning(
@@ -501,6 +948,7 @@ def generate_shop_facade_1(size: int = 1024) -> None:
     draw.rectangle([0, 986, size, size], fill=(136, 132, 126))
 
     img = _add_plaster_grain(img, strength=7.0, seed=601)
+    img = _apply_facade_weathering(img, seed=601, saturation=0.82)
     img.save(OUT_DIR / "shop_facade_1.png", format="PNG", optimize=True)
 
 
@@ -558,6 +1006,7 @@ def generate_shop_facade_2(size: int = 1024) -> None:
 
     draw.rectangle([0, 984, size, size], fill=(128, 124, 118))
     img = _add_plaster_grain(img, strength=7.0, seed=602)
+    img = _apply_facade_weathering(img, seed=602, saturation=0.80)
     img.save(OUT_DIR / "shop_facade_2.png", format="PNG", optimize=True)
 
 
@@ -618,6 +1067,7 @@ def generate_shop_facade_3(size: int = 1024) -> None:
 
     draw.rectangle([0, 982, size, size], fill=(138, 144, 148))
     img = _add_plaster_grain(img, strength=5.5, seed=603)
+    img = _apply_facade_weathering(img, seed=603, saturation=0.84)
     img.save(OUT_DIR / "shop_facade_3.png", format="PNG", optimize=True)
 
 
@@ -683,6 +1133,7 @@ def generate_colonial_fort(size: int = 1024) -> None:
         draw.line([rx, 974, rx, size], fill=(104, 96, 84), width=3)
 
     img = _add_plaster_grain(img, strength=8.0, seed=604)
+    img = _apply_facade_weathering(img, seed=604, saturation=0.88)
     img.save(OUT_DIR / "colonial_fort.png", format="PNG", optimize=True)
 
 
@@ -742,8 +1193,95 @@ def generate_clock_face_fort(size: int = 512) -> None:
     img.save(OUT_DIR / "clock_face_fort.png", format="PNG", optimize=True)
 
 
-def generate_laterite_soil(size: int = 512) -> None:
-    """Authentic Sri Lankan red-brown laterite (kabook) roadside shoulder soil texture."""
+def generate_laterite_soil(size: int = 1024) -> None:
+    """Granular Sri Lankan red laterite/kabook with embedded gravel, erosion pores and PBR maps."""
+    rng = np.random.default_rng(709)
+    macro = tileable_fbm(size, [(3, 0.44), (7, 0.35), (17, 0.21)], seed=211)
+    med = tileable_fbm(size, [(29, 0.50), (61, 0.32), (127, 0.18)], seed=223)
+    grain = tileable_fbm(size, [(173, 0.55), (347, 0.45)], seed=224)
+
+    r = 126.0 + (macro - 0.5) * 34.0 + (med - 0.5) * 25.0 + (grain - 0.5) * 18.0
+    g = 70.0 + (macro - 0.5) * 22.0 + (med - 0.5) * 17.0 + (grain - 0.5) * 13.0
+    b = 43.0 + (macro - 0.5) * 15.0 + (med - 0.5) * 11.0 + (grain - 0.5) * 8.0
+    arr = np.stack([r, g, b], axis=-1)
+
+    # Rounded pale quartz/granite grit and dark ironstone fragments.
+    grit_rng = rng.random((size, size))
+    pale = (grit_rng > 0.978).astype(np.float32) * (18.0 + grain * 30.0)
+    dark = (grit_rng < 0.014).astype(np.float32) * (18.0 + med * 24.0)
+    arr[:, :, 0] += pale - dark * 0.6
+    arr[:, :, 1] += pale * 0.82 - dark * 0.72
+    arr[:, :, 2] += pale * 0.62 - dark * 0.80
+
+    # Fine eroded pores and root/organic flecks keep the surface non-uniform at road level.
+    pores = np.clip((tileable_fbm(size, [(19, 0.52), (83, 0.48)], seed=225) - 0.74) * 3.4, 0.0, 0.24)
+    arr *= (1.0 - pores[:, :, None] * 0.20)
+    dry_clay = np.clip((macro - 0.60) * 1.6, 0.0, 0.28)
+    arr[:, :, 0] += dry_clay * 30.0
+    arr[:, :, 1] += dry_clay * 17.0
+    arr[:, :, 2] += dry_clay * 7.0
+
+    save_rgb(arr, "laterite_soil.png")
+    save_rgb(arr, "laterite_soil_albedo.png")
+    height = np.clip(grain * 0.38 + med * 0.31 + macro * 0.18 + (pale + dark) / 90.0 - pores * 0.42, 0.0, 1.0)
+    save_rgb(height_to_normal(height, strength=5.7), "laterite_soil_normal.png")
+    rough = np.clip(0.91 + (grain - 0.5) * 0.08 + pores * 0.04, 0.80, 0.99)
+    save_gray(rough * 255.0, "laterite_soil_roughness.png")
+    ao = np.clip(0.68 + height * 0.30 - pores * 0.15, 0.0, 1.0)
+    save_gray(ao * 255.0, "laterite_soil_ao.png")
+    write_material(OUT_DIR / "laterite_soil_material.tres", "laterite_soil", (24.0, 72.0, 1.0), 0.94, 0.86)
+
+
+def generate_rock_ground(size: int = 1024) -> None:
+    """Procedural weathered granite/lateritic rock ground and boulder-detail PBR texture set."""
+    macro = tileable_fbm(size, [(3, 0.42), (7, 0.34), (15, 0.24)], seed=810)
+    med = tileable_fbm(size, [(23, 0.46), (47, 0.34), (97, 0.20)], seed=811)
+    fine = tileable_fbm(size, [(151, 0.58), (301, 0.42)], seed=812)
+    ridge = 1.0 - np.abs(tileable_fbm(size, [(5, 0.48), (19, 0.34), (53, 0.18)], seed=813) * 2.0 - 1.0)
+    cracks = np.clip((ridge - 0.91) * 7.0, 0.0, 0.62)
+
+    base = 100.0 + (macro - 0.5) * 23.0 + (med - 0.5) * 22.0 + (fine - 0.5) * 24.0
+    r = base * 1.08 + 15.0
+    g = base * 0.99 + 8.0
+    b = base * 0.88 + 4.0
+    arr = np.stack([r, g, b], axis=-1)
+
+    # Warm iron oxidation in fractured hollows; pale exposed granite on high ridges.
+    oxidation = np.clip((macro + med * 0.35 - 0.96) * 1.8, 0.0, 0.24)
+    arr[:, :, 0] += oxidation * 32.0
+    arr[:, :, 1] += oxidation * 10.0
+    arr[:, :, 2] -= oxidation * 6.0
+    arr *= (1.0 - cracks[:, :, None] * 0.24)
+    mineral = np.clip((fine - 0.66) * 2.6, 0.0, 0.28)
+    arr += mineral[:, :, None] * np.array([34.0, 32.0, 28.0], dtype=np.float32)[None, None, :]
+
+    save_rgb(arr, "rock_ground.png")
+    save_rgb(arr, "rock_ground_albedo.png")
+    height = np.clip(macro * 0.28 + med * 0.30 + fine * 0.18 + ridge * 0.24 - cracks * 0.52, 0.0, 1.0)
+    save_rgb(height_to_normal(height, strength=7.2), "rock_ground_normal.png")
+    rough = np.clip(0.87 + (fine - 0.5) * 0.10 + cracks * 0.08, 0.72, 0.98)
+    save_gray(rough * 255.0, "rock_ground_roughness.png")
+    ao = np.clip(0.60 + height * 0.38 - cracks * 0.16, 0.0, 1.0)
+    save_gray(ao * 255.0, "rock_ground_ao.png")
+    write_material(OUT_DIR / "rock_ground_material.tres", "rock_ground", (18.0, 18.0, 1.0), 0.89, 1.0)
+
+
+def generate_environment_noise_maps(size: int = 1024) -> None:
+    """Reusable procedural tropical dust, grime and splatter modulation maps."""
+    dust = tileable_fbm(size, [(3, 0.42), (11, 0.34), (43, 0.24)], seed=880)
+    speck = tileable_fbm(size, [(127, 0.60), (251, 0.40)], seed=881)
+    dust = np.clip((dust - 0.35) * 1.25 + (speck - 0.5) * 0.18, 0.0, 1.0)
+    save_gray(dust * 255.0, "tropical_dust_noise.png")
+
+    splash = np.clip((tileable_fbm(size, [(7, 0.50), (37, 0.34), (109, 0.16)], seed=882) - 0.54) * 2.2, 0.0, 1.0)
+    # Elongated vertical splatter suitable for curbs/rocks but still tileable horizontally.
+    yy = np.linspace(0.0, 1.0, size, dtype=np.float32)[:, None]
+    splash *= 0.72 + 0.28 * np.sin(yy * math.pi)
+    save_gray(splash * 255.0, "mud_splatter_noise.png")
+
+
+def _generate_laterite_soil_legacy(size: int = 512) -> None:
+    """Earlier low-resolution laterite fallback (unused)."""
     rng = np.random.default_rng(709)
     macro = tileable_fbm(size, [(4, 0.5), (8, 0.35), (16, 0.15)], seed=211)
     med = tileable_fbm(size, [(24, 0.55), (48, 0.45)], seed=223)
@@ -853,15 +1391,19 @@ def main() -> None:
     generate_water_ocean(1024)
     generate_concrete_sidewalk(1024)
     generate_bridge_concrete(1024)
+    generate_weathered_plaster(1024)
     generate_shop_facade_1(1024)
     generate_shop_facade_2(1024)
     generate_shop_facade_3(1024)
     generate_colonial_fort(1024)
     generate_clock_face_fort(512)
-    generate_laterite_soil(512)
+    generate_laterite_soil(1024)
+    generate_rock_ground(1024)
+    generate_environment_noise_maps(1024)
     generate_road_sign_a3(1024, 512)
     generate_bus_stop_sign(512, 1024)
-    print("[texture_gen] Done! Generated 17 world textures.")
+    configure_world_texture_imports()
+    print("[texture_gen] Done! Generated photogrammetric/procedural PBR world texture sets.")
 
 
 if __name__ == "__main__":

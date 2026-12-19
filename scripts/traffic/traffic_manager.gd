@@ -11,8 +11,8 @@ const MODELS: Dictionary = {
 	"hiace": {"path": "res://assets/models/traffic/toyota_hiace.glb", "len": 4.70, "wid": 1.70, "speed": 48.0, "edge": 0.1},
 	"lorry": {"path": "res://assets/models/traffic/lorry_truck.glb", "len": 6.20, "wid": 2.15, "speed": 34.0, "edge": 0.3},
 	"motorcycle": {"path": "res://assets/models/traffic/motorcycle.glb", "len": 2.05, "wid": 0.72, "speed": 55.0, "edge": 1.9},
-	"tuktuk": {"path": "res://assets/models/vehicles/bajaj_re_tuktuk.glb", "len": 2.54, "wid": 1.38, "speed": 38.0, "edge": 1.6},
-	"sltb": {"path": "res://assets/models/vehicles/sltb_red_bus.glb", "len": 9.75, "wid": 2.38, "speed": 44.0, "edge": 0.0},
+	"tuktuk": {"path": "res://assets/models/vehicles/mint_auto_rickshaw.glb", "len": 2.54, "wid": 1.38, "speed": 38.0, "edge": 1.6},
+	"sltb": {"path": "res://assets/models/traffic/sltb_city_bus.glb", "len": 9.75, "wid": 2.38, "speed": 44.0, "edge": 0.0},
 	"custom_bus": {"path": "res://assets/models/vehicles/emerald_express_bus.glb", "len": 10.40, "wid": 2.44, "speed": 47.0, "edge": 0.0},
 }
 

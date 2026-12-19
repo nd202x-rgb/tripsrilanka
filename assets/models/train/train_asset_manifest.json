@@ -1,0 +1,78 @@
+{
+  "generator": "tools/build_train_assets.py",
+  "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest wheel vertex at Y=0",
+  "license_summary": "Inputs are tevy.dev CC0/public-domain LOD0 train models, staged in dequantized form.",
+  "texture_note": "Original embedded KTX2/BasisU textures are intentionally preserved; lossy recompression or trimesh export would destroy them.",
+  "outputs": {
+    "assets/models/train/diesel_locomotive.glb": {
+      "kind": "detailed grimy diesel locomotive LOD0",
+      "source_file": "diesel-locomotive-lod0.dequant.glb",
+      "source_url": "https://tevy.dev/models/diesel-locomotive/v1/lod0.glb",
+      "source_sha256": "db2106b04d8784d5b6ba636556763cf447963f9298e242dad7142a09fc41d016",
+      "license": "CC0/public domain (tevy.dev)",
+      "normalization": {
+        "method": "single-root transform patched; geometry, pivots and KTX2 textures preserved byte-for-byte",
+        "yaw_degrees": 180.0,
+        "ground_translation_y": -0.6060456120179509,
+        "source_min_y": 0.6060456120179509,
+        "scale": "unchanged real-world source scale"
+      },
+      "verification": {
+        "bytes": 4633100,
+        "extents_xyz": [
+          3.3791,
+          4.6602,
+          19.9
+        ],
+        "min_y": 0.0,
+        "center_xz": [
+          0.0,
+          0.0
+        ],
+        "geometry_count": 19,
+        "material_count": 7,
+        "image_count": 3,
+        "image_mime_types": [
+          "image/ktx2"
+        ],
+        "wheelset_nodes": 12,
+        "door_nodes": 6
+      }
+    },
+    "assets/models/train/metro_train_car.glb": {
+      "kind": "detailed metro/passenger train car LOD0",
+      "source_file": "metro-train-car-lod0.dequant.glb",
+      "source_url": "https://tevy.dev/models/metro-train-car/v1/lod0.glb",
+      "source_sha256": "ace04b767bb2521f1e9bf58fd2ad422cfdeb1a715712a891279dbc1717a84fec",
+      "license": "CC0/public domain (tevy.dev)",
+      "normalization": {
+        "method": "single-root transform patched; geometry, pivots and KTX2 textures preserved byte-for-byte",
+        "yaw_degrees": 180.0,
+        "ground_translation_y": -0.6059587533073518,
+        "source_min_y": 0.6059587533073518,
+        "scale": "unchanged real-world source scale"
+      },
+      "verification": {
+        "bytes": 4594888,
+        "extents_xyz": [
+          2.8387,
+          3.88,
+          19.64
+        ],
+        "min_y": 0.0,
+        "center_xz": [
+          0.0,
+          0.04
+        ],
+        "geometry_count": 39,
+        "material_count": 7,
+        "image_count": 3,
+        "image_mime_types": [
+          "image/ktx2"
+        ],
+        "wheelset_nodes": 8,
+        "door_nodes": 48
+      }
+    }
+  }
+}

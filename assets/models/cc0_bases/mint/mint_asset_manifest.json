@@ -1,0 +1,376 @@
+{
+  "generator": "tools/build_mint_vehicles.py",
+  "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest vertex at Y=0",
+  "license_summary": "All inputs are Mint.gg CC0 1.0 GLBs with embedded PBR textures.",
+  "sources": {
+    "mint_silver_sedan.glb": {
+      "sha256": "2d8ddf500d0c52fba30eb434afc0cf8d1efec6136ce9acc344c4c94a64041e63",
+      "source_url": "https://mint.gg/free-3d-models/silver-sedan-car",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_compact_hatchback.glb": {
+      "sha256": "2c76a7b21e214308b4b941ce457a7cd5acee422e5bf0030657a0c7c5e064c62f",
+      "source_url": "https://mint.gg/free-3d-models/teal-compact-hatchback",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_delivery_van.glb": {
+      "sha256": "c3ee05226957ba82ae948b67933f40a586e00145b873397116b0ccf344b3828e",
+      "source_url": "https://mint.gg/free-3d-models/white-delivery-van",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_decorated_truck.glb": {
+      "sha256": "1b72ade1c383ca4756d4ea1c02212acf279a70b574c86c407690b05e538747c5",
+      "source_url": "https://mint.gg/free-3d-models/pakistani-decorated-truck",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_commuter_motorcycle.glb": {
+      "sha256": "1354db680d7574aedd3e92696de48b984e748afbe19e692a3c5a26885564e181",
+      "source_url": "https://mint.gg/free-3d-models/red-commuter-motorcycle",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_city_transit_bus.glb": {
+      "sha256": "2498c2f138bc887eabe8faaaef969f859dd99b82ba788be438095f773dac713f",
+      "source_url": "https://mint.gg/free-3d-models/city-transit-bus",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_auto_rickshaw.glb": {
+      "sha256": "05b14288bd131c524a3383235c74b6b2820af9f111710b0b24b364ea0075bc11",
+      "source_url": "https://mint.gg/free-3d-models/auto-rickshaw",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_pedestrian_man.glb": {
+      "sha256": "02bedaa10f19ccaf907e8f7de7accdd09a6fc9393e8c4fb6f2c5b79b3d2a2ab2",
+      "source_url": "https://mint.gg/free-3d-models/walking-pedestrian-man",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_pedestrian_woman.glb": {
+      "sha256": "492eaed08a7a494749ae00959265510eee9c36f00a163425486fb5c4467fd1f9",
+      "source_url": "https://mint.gg/free-3d-models/walking-pedestrian-woman",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    }
+  },
+  "outputs": {
+    "assets/models/traffic/toyota_prius.glb": {
+      "kind": "traffic sedan",
+      "source": "mint_silver_sedan.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.8303651213645935,
+          0.6260630488395691,
+          1.898152232170105
+        ],
+        "scale_xyz": [
+          2.119549526728286,
+          2.363979159516337,
+          2.3601900438080987
+        ],
+        "normalized_extents_xyz": [
+          1.7599999999999998,
+          1.48,
+          4.48
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0
+      },
+      "verification": {
+        "bytes": 590772,
+        "extents_xyz": [
+          1.76,
+          1.48,
+          4.48
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/traffic/suzuki_alto.glb": {
+      "kind": "traffic hatchback",
+      "source": "mint_compact_hatchback.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.9164064526557922,
+          0.7427090406417847,
+          1.8989726305007935
+        ],
+        "scale_xyz": [
+          1.6150039054296106,
+          1.9792407518424087,
+          1.790441813320584
+        ],
+        "normalized_extents_xyz": [
+          1.48,
+          1.47,
+          3.4
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0
+      },
+      "verification": {
+        "bytes": 550912,
+        "extents_xyz": [
+          1.48,
+          1.47,
+          3.4
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/traffic/toyota_hiace.glb": {
+      "kind": "traffic van",
+      "source": "mint_delivery_van.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.8012378215789795,
+          0.8644683361053467,
+          1.8980218172073364
+        ],
+        "scale_xyz": [
+          2.1217171159617156,
+          2.2904251287217896,
+          2.4762623682141696
+        ],
+        "normalized_extents_xyz": [
+          1.7000000000000002,
+          1.98,
+          4.700000000000001
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0
+      },
+      "verification": {
+        "bytes": 548416,
+        "extents_xyz": [
+          1.7,
+          1.98,
+          4.7
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/traffic/lorry_truck.glb": {
+      "kind": "decorated South Asian lorry",
+      "source": "mint_decorated_truck.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.7502692937850952,
+          1.3801509141921997,
+          1.901132345199585
+        ],
+        "scale_xyz": [
+          2.8656377354233546,
+          2.137447412210447,
+          3.261214305072018
+        ],
+        "normalized_extents_xyz": [
+          2.1499999999999995,
+          2.95,
+          6.200000000000001
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0
+      },
+      "verification": {
+        "bytes": 921960,
+        "extents_xyz": [
+          2.15,
+          2.95,
+          6.2
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/traffic/motorcycle.glb": {
+      "kind": "commuter motorcycle",
+      "source": "mint_commuter_motorcycle.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.95489501953125,
+          1.2890836000442505,
+          1.9023517370224
+        ],
+        "scale_xyz": [
+          0.7540095877277085,
+          0.8921066096570647,
+          1.0776135454365037
+        ],
+        "normalized_extents_xyz": [
+          0.72,
+          1.15,
+          2.05
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0
+      },
+      "verification": {
+        "bytes": 776984,
+        "extents_xyz": [
+          0.72,
+          1.15,
+          2.05
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/traffic/sltb_city_bus.glb": {
+      "kind": "city transit bus",
+      "source": "mint_city_transit_bus.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.6108389496803284,
+          0.7152928709983826,
+          1.8936288356781006
+        ],
+        "scale_xyz": [
+          3.8962806828960894,
+          4.263987694638853,
+          5.148844280515282
+        ],
+        "normalized_extents_xyz": [
+          2.38,
+          3.05,
+          9.75
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0
+      },
+      "verification": {
+        "bytes": 565348,
+        "extents_xyz": [
+          2.38,
+          3.05,
+          9.75
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/vehicles/mint_auto_rickshaw.glb": {
+      "kind": "auto rickshaw",
+      "source": "mint_auto_rickshaw.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.9335904717445374,
+          1.410965085029602,
+          1.9021482467651367
+        ],
+        "scale_xyz": [
+          1.4781641862960397,
+          1.233198481281693,
+          1.3353323035255624
+        ],
+        "normalized_extents_xyz": [
+          1.38,
+          1.74,
+          2.54
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0
+      },
+      "verification": {
+        "bytes": 608072,
+        "extents_xyz": [
+          1.38,
+          1.74,
+          2.54
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/passengers/waiting_pedestrian_man.glb": {
+      "kind": "waiting pedestrian man",
+      "source": "mint_pedestrian_man.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.7163030505180359,
+          1.9022005796432495,
+          0.8558788895606995
+        ],
+        "scale_xyz": [
+          0.9357583101640271,
+          0.9357583101640271,
+          0.9357583101640271
+        ],
+        "normalized_extents_xyz": [
+          0.6702865321180951,
+          1.78,
+          0.800895783400384
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 461520,
+        "extents_xyz": [
+          0.6703,
+          1.78,
+          0.8009
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/passengers/waiting_pedestrian_woman.glb": {
+      "kind": "waiting pedestrian woman",
+      "source": "mint_pedestrian_woman.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.8228716850280762,
+          1.8977534770965576,
+          0.5885111689567566
+        ],
+        "scale_xyz": [
+          0.8957960138220334,
+          0.8957960138220334,
+          0.8957960138220334
+        ],
+        "normalized_extents_xyz": [
+          0.7371251753351704,
+          1.7,
+          0.5271859592412078
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 446316,
+        "extents_xyz": [
+          0.7371,
+          1.7,
+          0.5272
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/passengers/casual_walker_animated.glb": {
+      "kind": "rigged animated pedestrian",
+      "normalization": {
+        "method": "single-root scale/ground translation patched; skeleton, idle/look_around/walk/wave clips and KTX2 textures preserved",
+        "source": "casual-walker-lod0.dequant.glb",
+        "source_url": "https://tevy.dev/models/casual-walker/v1/lod0.glb",
+        "license": "CC0/public domain (tevy.dev)",
+        "target_height_m": 1.75,
+        "animations": [
+          "idle",
+          "look_around",
+          "walk",
+          "wave"
+        ]
+      },
+      "verification": {
+        "bytes": 2705800,
+        "extents_xyz": [
+          1.3383,
+          1.75,
+          0.3719
+        ],
+        "min_y": 0.0
+      }
+    }
+  }
+}

@@ -16,7 +16,7 @@ var boarding: bool = false
 var can_board: bool = false
 var prompt: String = ""
 
-var _beacon_ring: MeshInstance3D
+var _beacon_ring: Node3D
 var _beacon_shaft: MeshInstance3D
 var _beacon_arrow: MeshInstance3D
 var _beacon_mat: StandardMaterial3D
@@ -49,54 +49,77 @@ func setup(rm: RouteManager, player_vehicle: VehicleController) -> void:
 
 
 func _build_beacon() -> void:
+	# Restrained physical stop-zone treatment: a thin reflective painted bay
+	# outline plus one small illuminated bollard.  It replaces the earlier large
+	# translucent green holographic blob; passengers, the shelter and the bus
+	# doors carry the gameplay evidence instead of a volumetric beacon.
 	_beacon_mat = StandardMaterial3D.new()
-	_beacon_mat.albedo_color = Color(0.1, 0.85, 1.0, 0.65)
-	_beacon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_beacon_mat.albedo_color = Color(0.035, 0.34, 0.42)
 	_beacon_mat.emission_enabled = true
-	_beacon_mat.emission = Color(0.15, 0.85, 1.0)
-	_beacon_mat.emission_energy_multiplier = 2.2
-	_beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_beacon_mat.emission = Color(0.08, 0.48, 0.58)
+	_beacon_mat.emission_energy_multiplier = 0.85
+	_beacon_mat.roughness = 0.48
+	_beacon_mat.metallic = 0.05
 
-	# Glowing cyan bus-bay ring
-	_beacon_ring = MeshInstance3D.new()
-	_beacon_ring.name = "BusBayBeaconRing"
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.28
-	torus.outer_radius = 4.6
-	torus.rings = 48
-	torus.ring_segments = 10
-	_beacon_ring.mesh = torus
-	_beacon_ring.material_override = _beacon_mat
+	_beacon_ring = Node3D.new()
+	_beacon_ring.name = "BusBayPhysicalOutline"
 	add_child(_beacon_ring)
+	var strip_specs: Array[Array] = [
+		# local x center, z center, x width, z length — a 3.4 x 7.4m bus-bay frame
+		[-1.70, 0.0, 0.11, 7.40],
+		[1.70, 0.0, 0.11, 7.40],
+		[0.0, -3.68, 3.48, 0.11],
+		[0.0, 3.68, 3.48, 0.11],
+	]
+	for spec: Array in strip_specs:
+		var strip := MeshInstance3D.new()
+		strip.name = "ReflectiveBayPaint"
+		var bm := BoxMesh.new()
+		bm.size = Vector3(float(spec[2]), 0.026, float(spec[3]))
+		strip.mesh = bm
+		strip.material_override = _beacon_mat
+		strip.position = Vector3(float(spec[0]), 0.035, float(spec[1]))
+		_beacon_ring.add_child(strip)
 
-	# Vertical holographic light shaft
+	# Short steel/cyan lighted bollard at one rear corner of the stop zone.
 	_beacon_shaft = MeshInstance3D.new()
-	_beacon_shaft.name = "BusBayLightShaft"
+	_beacon_shaft.name = "BusBayLightedBollard"
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.22
-	cyl.bottom_radius = 0.38
-	cyl.height = 6.4
+	cyl.top_radius = 0.065
+	cyl.bottom_radius = 0.075
+	cyl.height = 1.24
 	cyl.radial_segments = 16
 	_beacon_shaft.mesh = cyl
-	var shaft_mat: StandardMaterial3D = _beacon_mat.duplicate() as StandardMaterial3D
-	shaft_mat.albedo_color = Color(0.2, 0.8, 1.0, 0.07)
-	shaft_mat.emission_energy_multiplier = 0.45
-	_beacon_shaft.material_override = shaft_mat
+	var bollard_mat := StandardMaterial3D.new()
+	bollard_mat.albedo_color = Color(0.12, 0.17, 0.19)
+	bollard_mat.metallic = 0.55
+	bollard_mat.roughness = 0.38
+	_beacon_shaft.material_override = bollard_mat
 	add_child(_beacon_shaft)
+	var cap := MeshInstance3D.new()
+	cap.name = "BollardLightCap"
+	var cap_mesh := SphereMesh.new()
+	cap_mesh.radius = 0.09
+	cap_mesh.height = 0.16
+	cap.mesh = cap_mesh
+	var cap_mat := StandardMaterial3D.new()
+	cap_mat.albedo_color = Color(0.08, 0.55, 0.64)
+	cap_mat.emission_enabled = true
+	cap_mat.emission = Color(0.1, 0.75, 0.88)
+	cap_mat.emission_energy_multiplier = 1.4
+	cap.material_override = cap_mat
+	cap.position = Vector3(0.0, 0.66, 0.0)
+	_beacon_shaft.add_child(cap)
 
-	# Floating gold arrow marker
+	# Legacy arrow node retained only for interface/scene compatibility; it is
+	# deliberately hidden so the evidence uses a physical stop rather than a
+	# floating game-like marker.
 	_beacon_arrow = MeshInstance3D.new()
-	_beacon_arrow.name = "BusBayArrow"
+	_beacon_arrow.name = "BusBayArrowLegacyHidden"
 	var prism := PrismMesh.new()
-	prism.size = Vector3(1.1, 0.8, 1.1)
+	prism.size = Vector3(0.28, 0.18, 0.28)
 	_beacon_arrow.mesh = prism
-	var arrow_mat := StandardMaterial3D.new()
-	arrow_mat.albedo_color = Color(1.0, 0.78, 0.15)
-	arrow_mat.emission_enabled = true
-	arrow_mat.emission = Color(1.0, 0.72, 0.1)
-	arrow_mat.emission_energy_multiplier = 2.6
-	_beacon_arrow.material_override = arrow_mat
-	_beacon_arrow.rotation.x = PI
+	_beacon_arrow.visible = false
 	add_child(_beacon_arrow)
 
 
@@ -106,12 +129,49 @@ func _build_waiting_group() -> void:
 	add_child(_waiting_group)
 
 
-func _make_passenger_figure(seed_val: int) -> Node3D:
-	# Original low-poly Sri Lankan waiting passenger: head, torso, arms, legs.
+func _make_passenger_figure(seed_val: int, prefer_animated: bool = false) -> Node3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val
 	var root := Node3D.new()
 	root.name = "Passenger"
+
+	# Use the rigged tevy CC0 casual walker sparingly for the closest/moving
+	# figures.  It carries real idle/walk clips, so even the short boarding and
+	# alighting walks read as people rather than sliding statues.  Static Mint
+	# pedestrians remain cheaper and provide crowd variety.
+	var animated_path := "res://assets/models/passengers/casual_walker_animated.glb"
+	if prefer_animated and ResourceLoader.exists(animated_path):
+		var anim_packed: PackedScene = load(animated_path) as PackedScene
+		if anim_packed != null:
+			var walker: Node3D = anim_packed.instantiate() as Node3D
+			if walker != null:
+				walker.name = "AnimatedPassengerModel"
+				# tevy/Mint people face +Z; passenger roots use project forward -Z.
+				walker.rotation.y = PI
+				root.add_child(walker)
+				root.set_meta("animated_passenger", true)
+				_play_passenger_clip(root, "idle")
+				root.scale = Vector3.ONE * rng.randf_range(0.96, 1.03)
+				return root
+
+	# Prefer the realistic CC0 textured pedestrians generated by
+	# tools/build_mint_vehicles.py.  The primitive capsule figure below remains
+	# only as a defensive fallback if the imported GLB is unavailable.
+	var ped_path: String = "res://assets/models/passengers/waiting_pedestrian_woman.glb" if rng.randi() % 2 == 0 else "res://assets/models/passengers/waiting_pedestrian_man.glb"
+	if ResourceLoader.exists(ped_path):
+		var packed: PackedScene = load(ped_path) as PackedScene
+		if packed != null:
+			var realistic: Node3D = packed.instantiate() as Node3D
+			if realistic != null:
+				realistic.name = "RealisticPassengerModel"
+				# Mint people face +Z; the walking logic drives roots with the
+				# project-wide -Z forward convention.
+				realistic.rotation.y = PI
+				root.add_child(realistic)
+				root.scale = Vector3.ONE * rng.randf_range(0.94, 1.04)
+				return root
+
+	# Original low-poly Sri Lankan waiting passenger fallback: head, torso, arms, legs.
 
 	var skin := StandardMaterial3D.new()
 	skin.albedo_color = Color(0.42, 0.28, 0.18) * rng.randf_range(0.85, 1.2)
@@ -181,6 +241,29 @@ func _make_passenger_figure(seed_val: int) -> Node3D:
 	return root
 
 
+func _find_passenger_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child: Node in node.get_children():
+		var found: AnimationPlayer = _find_passenger_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+
+func _play_passenger_clip(fig: Node3D, clip: String) -> void:
+	if fig == null or not is_instance_valid(fig) or not bool(fig.get_meta("animated_passenger", false)):
+		return
+	var ap: AnimationPlayer = _find_passenger_animation_player(fig)
+	if ap == null or not ap.has_animation(clip):
+		return
+	var anim: Animation = ap.get_animation(clip)
+	if anim != null:
+		anim.loop_mode = Animation.LOOP_LINEAR
+	if ap.current_animation != clip or not ap.is_playing():
+		ap.play(clip)
+
+
 func _on_route_started(_rid: String) -> void:
 	passengers_onboard = 0
 	boarding = false
@@ -209,10 +292,17 @@ func _refresh_stop_scene() -> void:
 	var trigger: Vector3 = stop.get("trigger_pos", Vector3.ZERO) as Vector3
 	_beacon_ring.visible = true
 	_beacon_shaft.visible = true
-	_beacon_arrow.visible = true
-	_beacon_ring.position = trigger + Vector3(0.0, 0.12, 0.0)
-	_beacon_shaft.position = trigger + Vector3(0.0, 3.5, 0.0)
-	_beacon_arrow.position = trigger + Vector3(0.0, 5.6, 0.0)
+	_beacon_arrow.visible = false
+	var stop_fwd: Vector3 = stop.get("forward", Vector3.FORWARD) as Vector3
+	stop_fwd.y = 0.0
+	if stop_fwd.length_squared() < 0.001:
+		stop_fwd = Vector3.FORWARD
+	stop_fwd = stop_fwd.normalized()
+	_beacon_ring.position = trigger + Vector3(0.0, 0.045, 0.0)
+	_beacon_ring.rotation.y = atan2(stop_fwd.x, stop_fwd.z)
+	var lateral: Vector3 = Vector3(stop_fwd.z, 0.0, -stop_fwd.x)
+	_beacon_shaft.position = trigger + lateral * 1.70 - stop_fwd * 3.68 + Vector3(0.0, 0.62, 0.0)
+	_beacon_arrow.position = trigger + Vector3(0.0, 3.65, 0.0)
 	_last_stop_id = str(stop.get("id", ""))
 
 	# Cluster waiting passengers at the shelter position
@@ -227,7 +317,7 @@ func _refresh_stop_scene() -> void:
 	if str(stop.get("job_phase", "")) == "dropoff":
 		count = 0
 	for i: int in range(count):
-		var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) + i * 77)
+		var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) + i * 77, i == 0 or (count > 3 and i == count - 1))
 		var spread: Vector3 = fwd * (float(i) * 0.9 - 1.0) + Vector3(0, 0, (float(i % 2) - 0.5) * 0.5)
 		fig.position = shelter + spread + Vector3(0.0, 0.0, 0.0)
 		fig.rotation.y = atan2(-fwd.x, -fwd.z) + PI + randf_range(-0.4, 0.4)
@@ -310,10 +400,9 @@ func _process(delta: float) -> void:
 func _animate_beacon(_delta: float) -> void:
 	if _beacon_ring == null or not _beacon_ring.visible:
 		return
-	var pulse: float = 1.0 + sin(_pulse_time * 2.6) * 0.07
-	_beacon_ring.scale = Vector3(pulse, 1.0, pulse)
-	_beacon_arrow.position.y = 5.6 + sin(_pulse_time * 2.1) * 0.35
-	_beacon_arrow.rotation.y = _pulse_time * 1.4
+	# Subtle reflective pulse in the paint only; the physical outline itself
+	# does not breathe or scale like a hologram.
+	_beacon_mat.emission_energy_multiplier = 0.78 + sin(_pulse_time * 2.2) * 0.12
 
 	# Turn ring gold/green when the player is correctly positioned
 	var correctly_positioned: bool = false
@@ -323,11 +412,11 @@ func _animate_beacon(_delta: float) -> void:
 			var trigger: Vector3 = stop.get("trigger_pos", Vector3.ZERO) as Vector3
 			correctly_positioned = player.global_position.distance_to(trigger) < TRIGGER_RADIUS and player.speed_kmh < 4.5
 	if correctly_positioned:
-		_beacon_mat.emission = Color(0.3, 1.0, 0.35)
-		_beacon_mat.albedo_color = Color(0.3, 1.0, 0.4, 0.7)
+		_beacon_mat.emission = Color(0.16, 0.58, 0.20)
+		_beacon_mat.albedo_color = Color(0.06, 0.34, 0.16)
 	else:
-		_beacon_mat.emission = Color(0.15, 0.85, 1.0)
-		_beacon_mat.albedo_color = Color(0.1, 0.85, 1.0, 0.65)
+		_beacon_mat.emission = Color(0.08, 0.48, 0.58)
+		_beacon_mat.albedo_color = Color(0.035, 0.34, 0.42)
 
 
 func _animate_passengers(_delta: float) -> void:
@@ -335,7 +424,10 @@ func _animate_passengers(_delta: float) -> void:
 	for i: int in range(_passenger_figures.size()):
 		var fig: Node3D = _passenger_figures[i]
 		if is_instance_valid(fig) and fig not in _boarding_passengers:
-			fig.rotation.z = sin(_pulse_time * 1.7 + float(i) * 1.3) * 0.03
+			if bool(fig.get_meta("animated_passenger", false)):
+				_play_passenger_clip(fig, "idle")
+			else:
+				fig.rotation.z = sin(_pulse_time * 1.7 + float(i) * 1.3) * 0.03
 
 
 func _start_boarding(stop: Dictionary, is_bus: bool) -> void:
@@ -368,7 +460,7 @@ func _start_boarding(stop: Dictionary, is_bus: bool) -> void:
 		var door_pos: Vector3 = player.global_position + player.global_transform.basis.x * -1.3 - player.global_transform.basis.z * 2.2
 		var shelter: Vector3 = stop.get("shelter_pos", player.global_position) as Vector3
 		for k: int in range(alight_count):
-			var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) * 3 + k * 131 + 17)
+			var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) * 3 + k * 131 + 17, k < 2)
 			fig.position = door_pos + Vector3(0.0, 0.0, 0.0)
 			_waiting_group.add_child(fig)
 			_alighting_passengers.append(fig)
@@ -401,6 +493,7 @@ func _update_boarding_animation(delta: float) -> void:
 			alight_done = false
 			afig.global_position += to_t.normalized() * 1.9 * delta
 			afig.rotation.y = atan2(-to_t.x, -to_t.z)
+			_play_passenger_clip(afig, "walk")
 		else:
 			# Arrived at the roadside: remove the alighted figure from the scene.
 			afig.queue_free()
@@ -421,6 +514,7 @@ func _update_boarding_animation(delta: float) -> void:
 		if to_door.length() > 0.4:
 			fig.global_position += to_door.normalized() * 2.2 * delta
 			fig.rotation.y = atan2(-to_door.x, -to_door.z)
+			_play_passenger_clip(fig, "walk")
 		var t: float = 1.0 - clampf(_board_timer / BOARD_TIME, 0.0, 1.0)
 		fig.scale = Vector3.ONE * clampf(1.0 - t * 0.55, 0.4, 1.0)
 

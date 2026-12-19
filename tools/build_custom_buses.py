@@ -98,12 +98,14 @@ THEMES = [
         tamil_sub="கொழும்பு - நீர்கொழும்பு",
         plate="SA-1871",
         seed=1871,
-        base_a=(204, 214, 226),
-        base_b=(88, 102, 118),
+        # Physically plausible silver paint albedo: bright enough to read as
+        # silver in golden-hour sun, but not a self-lit white blob under ACES.
+        base_a=(166, 179, 194),
+        base_b=(62, 77, 94),
         accent=(0, 190, 255),
         accent2=(0, 78, 255),
         accent3=(250, 252, 255),
-        roof=(196, 206, 216),
+        roof=(150, 163, 178),
         # Moderate metalness is deliberate: Godot GL Compatibility has weak
         # environment reflections, and very high metallic factors read as
         # charcoal rather than bright brushed silver.  The procedural striations
@@ -121,8 +123,8 @@ THEMES = [
         tamil_sub="கொழும்பு - கம்பஹா",
         plate="ND-8652",
         seed=2408,
-        base_a=(58, 255, 70),
-        base_b=(0, 112, 55),
+        base_a=(34, 176, 88),
+        base_b=(0, 82, 48),
         accent=(195, 0, 255),
         accent2=(255, 0, 156),
         accent3=(0, 235, 255),
@@ -140,8 +142,8 @@ THEMES = [
         tamil_sub="கொழும்பு - நீர்கொழும்பு",
         plate="NC-9901",
         seed=9901,
-        base_a=(222, 20, 36),
-        base_b=(102, 6, 14),
+        base_a=(184, 22, 34),
+        base_b=(82, 5, 13),
         accent=(252, 192, 44),
         accent2=(255, 92, 18),
         accent3=(10, 8, 8),
@@ -179,6 +181,92 @@ def composite_airbrush_polygon(img: Image.Image, points: list[tuple[float, float
     core = core_src.filter(ImageFilter.GaussianBlur(1.6))
     out = Image.alpha_composite(Image.alpha_composite(rgba, halo), core)
     return out.convert("RGB")
+
+
+
+def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
+    """Bake restrained real-world paint/vinyl aging into the livery atlas.
+
+    The procedural artwork remains original, but this pass removes the clean
+    vector-decal read: orange-peel paint grain, broad clearcoat tonal variation,
+    vertical wash streaks at panel breaks, chipped edges, rubber/road grime near
+    the skirt and slightly polished high points.  All noise is deterministic
+    per theme and generated at build time.
+    """
+    rng = np.random.default_rng(theme.seed + 910)
+    w, h = img.size
+    arr = np.asarray(img).astype(np.float32)
+
+    # Multi-scale orange-peel / metallic-flake grain.  The coarse octave is
+    # deliberately subtle; it reads as painted sheet-metal tension rather than
+    # television static.
+    coarse = rng.normal(0.0, 1.0, (64, 128)).astype(np.float32)
+    coarse_img = Image.fromarray(np.clip(coarse * 28 + 128, 0, 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR)
+    coarse_n = (np.asarray(coarse_img).astype(np.float32) - 128.0) / 28.0
+    fine = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
+    arr += (coarse_n[:, :, None] * 4.2) + (fine[:, :, None] * 1.45)
+
+    # Horizontal clearcoat/brush variation, stronger on the silver bus but
+    # present in every paint film.
+    yy = np.arange(h, dtype=np.float32)[:, None]
+    xx = np.arange(w, dtype=np.float32)[None, :]
+    brush_strength = 4.8 if theme.key == "silver_arrow_bus" else 2.8
+    brush = np.sin(yy * 0.115 + rng.normal(0, 0.025, (h, 1))) * brush_strength
+    brush = brush + np.sin((xx / w) * math.pi * 2.0 + yy * 0.009) * 2.1
+    arr += brush[:, :, None]
+
+    # Grime is physically concentrated at the lower skirt and trailing lower
+    # edges.  Blend toward a warm road-dust color, never a uniform black wash.
+    yfrac = yy / float(h - 1)
+    xnoise = rng.normal(0.0, 0.14, (1, w)).astype(np.float32)
+    low = np.clip((yfrac - 0.62) / 0.38, 0.0, 1.0) ** 1.45
+    streak_columns = 0.72 + 0.28 * np.sin(xx * 0.021 + rng.normal(0, .3)) + xnoise
+    alpha = np.clip(low * streak_columns * 0.25, 0.0, 0.30)
+    dust = np.array((88, 72, 52), dtype=np.float32)
+    arr = arr * (1.0 - alpha[:, :, None]) + dust[None, None, :] * alpha[:, :, None]
+
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    draw = ImageDraw.Draw(img, "RGBA")
+
+    # Vertical rain/wash streaks beginning around the window bottoms and panel
+    # seams.  They are narrow, translucent and uneven rather than graphic lines.
+    for sx in range(256, w, 256):
+        for k in range(7):
+            x = sx + int(rng.integers(-34, 35))
+            y0 = int(rng.integers(360, 590))
+            length = int(rng.integers(90, 390))
+            width = int(rng.integers(1, 3))
+            col = (30, 25, 20, int(rng.integers(12, 30)))
+            draw.line([(x, y0), (x + int(rng.integers(-5, 6)), min(h, y0 + length))], fill=col, width=width)
+            if k % 3 == 0:
+                draw.line([(x + 1, y0 + 12), (x + 1, min(h, y0 + length // 2))], fill=(160, 132, 82, 15), width=1)
+
+    # Paint chips and pin scratches concentrate along the lower panel edge and
+    # vertical seams; tiny bright metal flecks keep them readable at 720p.
+    for _ in range(260):
+        x = int(rng.integers(8, w - 8))
+        if rng.random() < 0.68:
+            y = int(rng.integers(812, h - 12))
+        else:
+            y = int(rng.integers(470, 930))
+            x = int(round(x / 256.0) * 256 + rng.integers(-5, 6)) % w
+        rw = float(rng.uniform(0.7, 2.7)); rh = float(rng.uniform(0.5, 1.8))
+        dark = (24, 22, 20, int(rng.integers(32, 82)))
+        draw.ellipse([x - rw, y - rh, x + rw, y + rh], fill=dark)
+        if rng.random() < .34:
+            draw.point((x + 1, y), fill=(210, 214, 214, 95))
+    for _ in range(95):
+        x = int(rng.integers(0, w - 45)); y = int(rng.integers(430, 930))
+        ln = int(rng.integers(8, 46))
+        draw.line([(x, y), (x + ln, y + int(rng.integers(-2, 3)))], fill=(230, 230, 220, int(rng.integers(9, 27))), width=1)
+
+    # Very broad warm/cool painted-metal tonal variation; avoids the perfectly
+    # flat digital gradient while preserving livery legibility.
+    arr = np.asarray(img).astype(np.float32)
+    broad_x = np.sin((xx / w) * math.pi * 2.0 + .55) * 3.3
+    broad_y = np.cos((yy / h) * math.pi * 1.5) * 2.0
+    arr += (broad_x + broad_y)[:, :, None]
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
 
 
 def shield_polygon(cx: float, cy: float, w: float, h: float) -> list[tuple[float, float]]:
@@ -272,10 +360,10 @@ def generate_livery(theme: BusTheme, out_dir: Path) -> Image.Image:
     elif theme.key == "emerald_express_bus":
         # Feathered magenta/purple/cyan airbrush speed ribbons.
         for idx, (col, y0, amp, thick) in enumerate([
-            ((170, 0, 255, 210), 720, 115, 95),
-            ((255, 0, 150, 195), 655, 95, 72),
-            ((0, 225, 255, 215), 785, 72, 42),
-            ((255, 255, 255, 145), 615, 70, 20),
+            ((170, 0, 255, 150), 720, 115, 82),
+            ((255, 0, 150, 132), 655, 95, 58),
+            ((0, 225, 255, 150), 785, 72, 27),
+            ((255, 255, 255, 88), 615, 70, 13),
         ]):
             top, bot = [], []
             for xx in range(0, w + 1, 28):
@@ -342,6 +430,7 @@ def generate_livery(theme: BusTheme, out_dir: Path) -> Image.Image:
         for yy in range(520, 960, 54):
             draw.ellipse([sx - 2, yy - 2, sx + 2, yy + 2], fill=(245, 245, 245, 70))
 
+    img = apply_paint_weathering(img, theme)
     path = out_dir / "livery_albedo.png"
     img.save(path, optimize=True)
     return img
@@ -479,8 +568,8 @@ def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, 
     m["alu"] = make_pbr_mat("BrushedAluminum", rgba=(190, 198, 206, 255), metallic=0.78, roughness=0.3)
     m["black"] = make_pbr_mat("BlackRubber", rgba=(24, 26, 30, 255), metallic=0.04, roughness=0.84)
     m["chassis"] = make_pbr_mat("ChassisDark", rgba=(30, 34, 40, 255), metallic=0.35, roughness=0.72)
-    glass_rgb = (135, 178, 205, 54) if theme.key == "silver_arrow_bus" else ((40, 112, 88, 58) if theme.key == "emerald_express_bus" else (88, 34, 36, 58))
-    m["glass"] = make_pbr_mat("PrivacyTintedGlass", rgba=glass_rgb, metallic=0.08, roughness=0.06, alpha_mode="BLEND", double_sided=True)
+    glass_rgb = (118, 164, 194, 106) if theme.key == "silver_arrow_bus" else ((58, 128, 112, 108) if theme.key == "emerald_express_bus" else (96, 48, 52, 108))
+    m["glass"] = make_pbr_mat("PrivacyTintedGlass", rgba=glass_rgb, metallic=0.16, roughness=0.045, alpha_mode="BLEND", double_sided=True)
     m["headlight"] = make_pbr_mat("HeadlightEmissive", rgba=(255, 250, 226, 255), metallic=0.1, roughness=0.12, emissive_factor=[0.95, 0.9, 0.72])
     m["amber"] = make_pbr_mat("AmberLamp", rgba=(255, 166, 18, 255), metallic=0.1, roughness=0.2, emissive_factor=[0.9, 0.43, 0.03])
     m["tail"] = make_pbr_mat("RedTaillight", rgba=(232, 20, 28, 255), metallic=0.1, roughness=0.2, emissive_factor=[0.9, 0.05, 0.04])
@@ -497,7 +586,7 @@ def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, 
     m["neon"] = make_pbr_mat("ThemeNeon", rgba=theme.accent + (255,), roughness=0.2, emissive_factor=a)
     m["neon2"] = make_pbr_mat("ThemeNeonSecondary", rgba=theme.accent2 + (255,), roughness=0.2, emissive_factor=a2)
     m["tire"] = make_pbr_mat("TireRubber", rgba=(24, 26, 30, 255), roughness=0.86)
-    m["rim"] = make_pbr_mat("PolishedWheelRim", rgba=(215, 222, 230, 255), metallic=0.86, roughness=0.22)
+    m["rim"] = make_pbr_mat("PolishedWheelRim", rgba=(226, 232, 238, 255), metallic=0.58, roughness=0.30)
     hub_col = theme.accent2 if theme.key != "crimson_royal_bus" else (150, 88, 10)
     m["hub"] = make_pbr_mat("PaintedWheelHub", rgba=hub_col + (255,), metallic=0.65, roughness=0.3)
     m["drum"] = make_pbr_mat("BrakeDrumIron", rgba=(42, 44, 50, 255), metallic=0.55, roughness=0.68)
@@ -1332,47 +1421,42 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
     roof_y = float(meta["roof_y"])
 
     if theme.key == "silver_arrow_bus":
-        path = [(4.62, .84), (3.25, 1.36), (2.12, 1.08), (.72, 1.55), (-.52, 1.18), (-1.85, 1.56), (-3.18, 1.28), (-4.42, 1.42)]
+        path = [(4.62, .80), (3.35, .92), (1.82, 1.02), (.12, 1.14), (-1.62, 1.28), (-3.10, 1.39), (-4.42, 1.47)]
         trim = []
         glow = []
         for side in (-1.0, 1.0):
-            trim.append(_side_band(side, side_x, path, .38))
-            glow.append(_side_band(side, side_x + .006, path, .145))
+            trim.append(_side_band(side, side_x, path, .21))
+            glow.append(_side_band(side, side_x + .006, path, .048))
             # forward arrowhead and a hot cyan edge tube
             trim.append(_side_triangle(side, side_x, (-4.76, 1.42), (-3.92, 1.77), (-3.92, 1.07)))
             pts = [np.array([side * (side_x + .012), y, z]) for z, y in path]
-            glow.append(tube_polyline(pts, .016, 8))
+            glow.append(tube_polyline(pts, .0075, 8))
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(trim), make_pbr_mat("SilverArrowBlueVinyl", rgba=(0, 68, 232, 255), metallic=.46, roughness=.20)),
                            node_name="Electric_Blue_Arrow_Vinyl")
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(glow), mats["neon"]), node_name="Lightning_Arrow_3D_Trim")
-        front_bolt = tube_polyline([
-            np.array([-.82, 1.19, front_z]), np.array([-.36, 1.40, front_z]), np.array([-.51, 1.40, front_z]),
-            np.array([.02, 1.21, front_z]), np.array([.48, 1.35, front_z]), np.array([.82, 1.15, front_z]),
-        ], .021, 8)
-        scene.add_geometry(apply_solid_mat(front_bolt, mats["neon"]), node_name="Front_Lightning_Arrow_Accent")
-        # Fine chrome scrollwork rails above and below the window line.
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(glow), make_pbr_mat("SilverArrowCyanPaint", rgba=(0, 128, 212, 255), metallic=.38, roughness=.24)), node_name="Lightning_Arrow_3D_Trim")
+        # The front arrow artwork is baked into the textured vinyl; a raised
+        # zigzag tube read as a vector sticker rather than painted bodywork.
+        # Straight stainless rub rails above and below the window line.  The
+        # previous sinusoidal scroll tubes read as vector squiggles rather than
+        # manufactured trim; real bus brightwork follows the body sill lines.
         scrolls = []
         for side in (-1.0, 1.0):
-            for ybase, phase in ((1.72, 0.0), (.72, math.pi)):
-                pts = []
-                for i in range(65):
-                    f = i / 64; zz = -4.55 + 9.1 * f
-                    yy = ybase + .055 * math.sin(f * math.pi * 14 + phase) + .022 * math.sin(f * math.pi * 31)
-                    pts.append(np.array([side * (side_x + .008), yy, zz]))
+            for ybase in (1.72, .72):
+                pts = [np.array([side * (side_x + .008), ybase, -4.55]), np.array([side * (side_x + .008), ybase, 4.55])]
                 scrolls.append(tube_polyline(pts, .0085, 6))
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(scrolls), mats["chrome"]), node_name="Ornate_Silver_Scrollwork")
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(scrolls), mats["chrome"]), node_name="Stainless_Rub_Rails")
         fins = [make_chamfered_box(x, roof_y + .18, .35, .065, .09, 1.72, .022) for x in (-.66, 0, .66)]
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(fins), mats["chrome"]), node_name="Roof_Pod_Fins")
 
     elif theme.key == "emerald_express_bus":
         bands1, bands2, bands3 = [], [], []
         for side in (-1.0, 1.0):
-            bands1.append(_sin_side_band(side, side_x, -4.62, 4.62, 1.16, .24, .15, .42))
-            bands2.append(_sin_side_band(side, side_x + .005, -4.58, 4.58, 1.18, .22, 1.25, .26))
-            bands3.append(_sin_side_band(side, side_x + .010, -4.54, 4.54, 1.22, .19, 2.40, .12))
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands1), make_pbr_mat("EmeraldMagentaAirbrush", rgba=(198, 0, 255, 255), metallic=.30, roughness=.20, emissive_factor=[.16, 0, .20])), node_name="Purple_Airbrush_Swooshes")
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands2), make_pbr_mat("EmeraldPinkAirbrush", rgba=(255, 0, 145, 255), metallic=.28, roughness=.20, emissive_factor=[.20, 0, .10])), node_name="Magenta_Airbrush_Swooshes")
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands3), mats["neon2"]), node_name="Cyan_Airbrush_Pinstripes")
+            bands1.append(_sin_side_band(side, side_x, -4.62, 4.62, 1.12, .13, .15, .17))
+            bands2.append(_sin_side_band(side, side_x + .005, -4.58, 4.58, 1.14, .11, 1.25, .085))
+            bands3.append(_sin_side_band(side, side_x + .010, -4.54, 4.54, 1.18, .085, 2.40, .030))
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands1), make_pbr_mat("EmeraldMagentaAirbrush", rgba=(154, 0, 196, 255), metallic=.24, roughness=.27, emissive_factor=[.045, 0, .060])), node_name="Purple_Airbrush_Swooshes")
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands2), make_pbr_mat("EmeraldPinkAirbrush", rgba=(205, 0, 112, 255), metallic=.22, roughness=.27, emissive_factor=[.055, 0, .028])), node_name="Magenta_Airbrush_Swooshes")
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands3), make_pbr_mat("EmeraldTealPaint", rgba=(0, 154, 174, 255), metallic=.32, roughness=.26)), node_name="Cyan_Airbrush_Pinstripes")
 
         # Geometric pleated curtains behind the side glass; sinusoidal sheets
         # make the pleats visible even before texture lighting.
@@ -1415,14 +1499,13 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
         gold, black = [], []
         for side in (-1.0, 1.0):
             base_path = [(-4.55, 1.00), (-3.25, 1.30), (-1.85, 1.10), (-.35, 1.42), (1.15, 1.12), (2.75, 1.38), (4.50, 1.15)]
-            gold.append(_side_band(side, side_x, base_path, .46))
-            black.append(_side_band(side, side_x + .006, [(z, y + .025) for z, y in base_path], .20))
+            gold.append(_side_band(side, side_x, base_path, .22))
+            black.append(_side_band(side, side_x + .006, [(z, y + .025) for z, y in base_path], .055))
             # Large layered triangular flame tongues pointing rearward; these
             # are intentionally bold enough to read in a 720p gameplay shot.
-            for z0, y0, scale in ((-3.82, 1.03, 1.0), (-1.78, 1.10, .92), (.24, 1.02, 1.08), (2.18, 1.08, .95)):
-                gold.append(_side_triangle(side, side_x + .004, (z0, y0), (z0 + 1.18 * scale, y0 + .52 * scale), (z0 + .48 * scale, y0 - .07)))
-                black.append(_side_triangle(side, side_x + .009, (z0 + .16, y0 + .015), (z0 + .70 * scale, y0 + .23 * scale), (z0 + .45 * scale, y0 + .015)))
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(gold), make_pbr_mat("RoyalGoldFlames", rgba=(248, 184, 34, 255), metallic=.72, roughness=.20, emissive_factor=[.16, .075, .005])), node_name="Gold_Flame_Livery_3D")
+            # Flame feathering lives in the weathered baked livery texture;
+            # large hard-edged 3D triangles read as vector decals in review.
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(gold), make_pbr_mat("RoyalGoldFlames", rgba=(235, 170, 32, 255), metallic=.58, roughness=.25, emissive_factor=[.025, .010, .001])), node_name="Gold_Flame_Livery_3D")
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(black), make_pbr_mat("BlackFlameCenters", rgba=(8, 6, 7, 255), metallic=.20, roughness=.30)), node_name="Black_Flame_Livery_3D")
         # Tiger stripes on the roof, genuine raised geometry.
         stripes = []
@@ -1486,8 +1569,8 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
         elif name in {"roof_paint_body", "roof_paint"}:
             pbr.baseColorFactor = roof_rgb; pbr.metallicFactor = theme.metallic; pbr.roughnessFactor = theme.roughness + .05
         elif name == "glass":
-            pbr.baseColorFactor = [.16, .27, .32, .38]
-            pbr.metallicFactor = .10; pbr.roughnessFactor = .045
+            pbr.baseColorFactor = [.18, .31, .38, .56]
+            pbr.metallicFactor = .16; pbr.roughnessFactor = .045
             mat.alphaMode = "BLEND"; mat.doubleSided = True
         elif name in {"light_front_body", "lamp_amber_body", "lamp_red_body", "light_rear_body"}:
             pbr.roughnessFactor = .08
