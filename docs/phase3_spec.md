@@ -559,6 +559,7 @@ Implementation documentation/scripts should support commands equivalent to:
 python3 tools/build_custom_buses.py
 python3 tools/build_traffic_vehicles.py
 /home/ubuntu/.local/bin/godot4 --headless --path /home/ubuntu/repos/sri-lanka-driving-sim --quit
+xvfb-run -a -s "-screen 0 640x360x24" /home/ubuntu/.local/bin/godot4 --path /home/ubuntu/repos/sri-lanka-driving-sim --rendering-driver opengl3 scenes/validate_gameplay_smoke.tscn
 /home/ubuntu/.local/bin/godot4 --headless --path /home/ubuntu/repos/sri-lanka-driving-sim scenes/record_phase3.tscn
 ffmpeg -y -framerate 30 -i artifacts/phase3_frames/frame_%04d.png -i artifacts/phase3_audio.wav \
   -c:v libx264 -pix_fmt yuv420p -r 30 -c:a aac -shortest artifacts/phase3_gameplay.mp4

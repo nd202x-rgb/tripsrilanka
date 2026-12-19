@@ -30,7 +30,7 @@ TRAIN_SPECS = [
         "source": "diesel-locomotive-lod0.dequant.glb",
         "source_url": "https://tevy.dev/models/diesel-locomotive/v1/lod0.glb",
         "kind": "detailed grimy diesel locomotive LOD0",
-        "bounce": 0.48,
+        "bounce": 0.55,
     },
     {
         "output": "metro_train_car.glb",
@@ -109,10 +109,10 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
                 pbr.metallicFactor = 0.34
                 pbr.roughnessFactor = 0.46
             else:
-                pbr.metallicFactor = 0.16
-                pbr.roughnessFactor = 0.58
+                pbr.metallicFactor = 0.26
+                pbr.roughnessFactor = 0.48
             if mat.normalTexture is not None:
-                mat.normalTexture.scale = 1.18
+                mat.normalTexture.scale = 1.35
         elif name == "glass":
             # Lift the nearly black window factors and use true transparency so
             # cab/interior structure and reflections remain visible instead of a

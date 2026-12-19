@@ -276,11 +276,11 @@ func _process(delta: float) -> void:
 		var bus_right: Vector3 = vehicle.global_transform.basis.x
 		bus_right.y = 0.0
 		bus_right = bus_right.normalized()
-		var cam_p: Vector3 = bus_pos - bus_fwd * 10.15 + Vector3(0.0, 2.46, 0.0) + bus_right * 2.55
-		var look_p: Vector3 = bus_pos + bus_fwd * 17.8 + bus_right * 1.42 + Vector3(0.0, 1.15, 0.0)
+		var cam_p: Vector3 = bus_pos - bus_fwd * 8.65 + Vector3(0.0, 1.78, 0.0) + bus_right * 3.15
+		var look_p: Vector3 = bus_pos + bus_fwd * 19.5 + bus_right * 0.82 + Vector3(0.0, 1.06, 0.0)
 		if camera_rig.current_mode != CameraRig.CamMode.FREE_CAM:
 			camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
-		_set_free_cam(cam_p, look_p)
+		_set_free_cam(cam_p, look_p, 49.0)
 	if _frame_idx == 58 and not _saved_traffic:
 		_saved_traffic = true
 		_save_screenshot("phase3_traffic_drive.png")
@@ -382,7 +382,7 @@ func _process(delta: float) -> void:
 			# behind the compact queue keeps four mixed vehicles, both striped booms
 			# and the crossing locomotive in one frame; the slight lateral offset
 			# prevents the queued vehicles from perfectly occluding one another.
-			var cam_pos2: Vector3 = xc_pos + Vector3(-4.3 + t2 * 0.65, 2.40, 35.0 - t2 * 1.45)
+			var cam_pos2: Vector3 = xc_pos + Vector3(-5.15 + t2 * 0.55, 2.08, 28.5 - t2 * 1.25)
 			_set_free_cam(cam_pos2, xc_pos + Vector3(-1.35, 1.43, -1.55), 40.0)
 		# Capture once the locomotive is actually entering the crossing rather than
 		# during the approach: warning starts at frame 264, the short closing
@@ -628,12 +628,12 @@ func _cut_to_railway_crossing() -> void:
 		rail_fill.omni_attenuation = 1.25
 		rail_fill.shadow_enabled = false
 		add_child(rail_fill)
-	var rail_cam_pos: Vector3 = xc_pos + Vector3(-4.3, 2.40, 35.0)
+	var rail_cam_pos: Vector3 = xc_pos + Vector3(-5.15, 2.08, 28.5)
 	_hide_close_railway_occluders(rail_cam_pos)
 	_set_free_cam(rail_cam_pos, xc_pos + Vector3(-1.35, 1.43, -1.55), 40.0)
 
 
-func _hide_close_railway_occluders(_cam_pos: Vector3) -> void:
+func _hide_close_railway_occluders(cam_pos: Vector3) -> void:
 	# Evidence-only clearance of the camera-side utility drop.  Even after the
 	# lateral reframing its nearest pole is only a few metres from the lens and
 	# reads as a huge clipped tan column while its wires carve across the train/
@@ -646,6 +646,18 @@ func _hide_close_railway_occluders(_cam_pos: Vector3) -> void:
 		if child_name.begins_with("UtilityPole_West") or child_name.begins_with("UtilityCrossarm_West") or child_name.begins_with("UtilityWire_West"):
 			(child as Node3D).visible = false
 
+	# Likewise remove only broadleaf plants whose leaves physically intersect the
+	# low lens.  Smaller grass/fern/rock detail remains, so the verge is still
+	# layered rather than bare; normal gameplay outside this recording is untouched.
+	if world != null:
+		for env_child: Node in world.get_children():
+			if not (env_child is Node3D):
+				continue
+			var env_name: String = str(env_child.name)
+			var broadleaf: bool = env_name.contains("elephant_ear") or env_name.contains("banana") or env_name.contains("tree_fern")
+			if broadleaf and (env_child as Node3D).global_position.distance_to(cam_pos) < 9.0:
+				(env_child as Node3D).visible = false
+
 
 func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float) -> void:
 	if not ResourceLoader.exists(model_path):
@@ -654,6 +666,7 @@ func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float) -> vo
 	if packed == null:
 		return
 	var inst: Node3D = packed.instantiate() as Node3D
+	VehicleMaterialTuner.tune_vehicle_materials(inst)
 	inst.position = pos
 	inst.rotation = Vector3(0.0, yaw_rad, 0.0)
 	showcase_group.add_child(inst)

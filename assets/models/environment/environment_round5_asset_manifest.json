@@ -1,0 +1,328 @@
+{
+  "generated_by": "tools/build_environment_round5_assets.py",
+  "license_summary": "Architecture derivatives are staged Mint.gg CC0 models; vegetation listed here is tevy.dev CC0; surface textures are ambientCG CC0 derivatives plus procedural noise/decals.",
+  "integration_notes": [
+    "Use the shophouse/market rows as varied midground streetscape masses with real columns/shutters/arcades; do not tile one obvious clone continuously.",
+    "Use railway station assets as Ja-Ela railway context at plausible setbacks; close photogrammetry edges can be smeared, so favor oblique/midground framing.",
+    "Continue using close/mid tevy LOD0 vegetation and realistic Mint palms; procedural foliage should remain distant filler only.",
+    "Concrete materials generated in round 5 are deliberately matte; do not reuse the old raw Concrete034 roughness response that made the railway strip read wet/mirror-like."
+  ],
+  "validation": {
+    "sha256_verified": true,
+    "trimesh_transform_check": "all architecture outputs passed embedded-texture, ground-registration and target-height checks during generation",
+    "godot_headless_resource_load": "Godot 4.3 loaded all four architecture GLBs plus representative tevy LOD0 vegetation and round-5 textures with non-null meshes/textures",
+    "godot_gl_runtime_smoke": "xvfb Mesa llvmpipe OpenGL 4.5 probe rendered the architecture/vegetation/surface set successfully; temporary screenshot was not committed",
+    "front_orientation": "visual probes confirmed detailed street/platform facades face local +Z in the unrotated runtime GLBs"
+  },
+  "architecture_assets": [
+    {
+      "output": "assets/models/environment/streetscape_asian_shophouse_row.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/asian-shophouse-row.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture/asian-shophouse-row.glb",
+      "source_sha256": "72c382927f03999c60799188d13eb2542f5864619a0c10788dc19de05d7622c5",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg asian-shophouse-row, CC0 1.0",
+      "use": "two-storey Colombo/Katunayake shophouse frontage; genuine columns, shutters, stained clay roofs and deep arcades",
+      "recommended_distance": "midground/background, oblique or partially occluded framing",
+      "front_direction_local": "+Z (validated visually; yaw the node so +Z faces the street/platform viewer)",
+      "target_height_m": 7.2,
+      "dimensions_m": [
+        10.234,
+        7.2,
+        8.286
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true
+    },
+    {
+      "output": "assets/models/environment/streetscape_indian_market_row.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/indian-market-shop-row.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture/indian-market-shop-row.glb",
+      "source_sha256": "c97de1c9d96e3bbcd375232216d7a869cc4c47d97e02edc6d0f0992f284ef86f",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg indian-market-shop-row, CC0 1.0",
+      "use": "lower market/shop row variation for midground streetscape breaks and imperfect rooflines",
+      "recommended_distance": "midground/background, oblique or partially occluded framing",
+      "front_direction_local": "+Z (validated visually; yaw the node so +Z faces the street/platform viewer)",
+      "target_height_m": 5.6,
+      "dimensions_m": [
+        6.75,
+        5.6,
+        7.441
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true
+    },
+    {
+      "output": "assets/models/environment/railway_station_indian.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/indian-railway-station.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture/indian-railway-station.glb",
+      "source_sha256": "1452a7468c8c70f7de9b987737017668b566b948d2f7be8be25d7fccb098adf5",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg indian-railway-station, CC0 1.0",
+      "use": "small railway wayside station/platform canopy context near Ja-Ela",
+      "recommended_distance": "midground/background, oblique or partially occluded framing",
+      "front_direction_local": "+Z (validated visually; yaw the node so +Z faces the street/platform viewer)",
+      "target_height_m": 5.4,
+      "dimensions_m": [
+        14.007,
+        5.4,
+        13.804
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true
+    },
+    {
+      "output": "assets/models/environment/railway_station_brick.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/brick-train-station.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture/brick-train-station.glb",
+      "source_sha256": "887f22c36f02e2e6e95b138974c87bfe46414acc1bf8c833f65869a773b13a12",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg brick-train-station, CC0 1.0",
+      "use": "brick railway station with canopy/chimney/roof detail for distant or oblique midground views",
+      "recommended_distance": "midground/background, oblique or partially occluded framing",
+      "front_direction_local": "+Z (validated visually; yaw the node so +Z faces the street/platform viewer)",
+      "target_height_m": 6.8,
+      "dimensions_m": [
+        12.806,
+        6.8,
+        6.981
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true
+    }
+  ],
+  "lod0_tropical_vegetation": [
+    {
+      "output": "assets/models/environment/banana_plant.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "use": "close/midground banana clusters",
+      "dimensions_m": [
+        4.986,
+        4.227,
+        4.957
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/bamboo_clump.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "use": "dense bamboo screens",
+      "dimensions_m": [
+        7.666,
+        6.392,
+        8.336
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/tree_fern.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "use": "shaded tropical understorey",
+      "dimensions_m": [
+        5.039,
+        5.476,
+        5.871
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/mangrove_tree.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "use": "large specimen/canopy tree",
+      "dimensions_m": [
+        8.552,
+        9.086,
+        10.694
+      ],
+      "embedded_images": 4,
+      "materials": 3,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/grass_clump.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "use": "foreground grass tufts",
+      "dimensions_m": [
+        0.925,
+        0.708,
+        0.993
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/meadow_grass_patch.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "use": "low ground-cover patches",
+      "dimensions_m": [
+        1.886,
+        0.761,
+        1.954
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/bracken_fern.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "use": "fern understory",
+      "dimensions_m": [
+        2.352,
+        0.968,
+        2.127
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/elephant_ear_plant.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "use": "broadleaf foreground accents",
+      "dimensions_m": [
+        2.469,
+        1.594,
+        2.409
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "alpha_masked_foliage": true
+    }
+  ],
+  "surface_texture_sets": [
+    {
+      "texture_prefix": "asphalt",
+      "use": "marking-free ambientCG Asphalt030 road tile, no baked lane paint",
+      "required_maps_present": {
+        "asphalt_albedo.png": true,
+        "asphalt_normal.png": true,
+        "asphalt_roughness.png": true,
+        "asphalt_ao.png": true
+      }
+    },
+    {
+      "texture_prefix": "asphalt_variant",
+      "use": "weathered secondary asphalt splat tile",
+      "required_maps_present": {
+        "asphalt_variant_albedo.png": true,
+        "asphalt_variant_normal.png": true,
+        "asphalt_variant_roughness.png": true,
+        "asphalt_variant_ao.png": true
+      }
+    },
+    {
+      "texture_prefix": "concrete_sidewalk",
+      "use": "matte photogrammetric sidewalk/paved concrete",
+      "required_maps_present": {
+        "concrete_sidewalk_albedo.png": true,
+        "concrete_sidewalk_normal.png": true,
+        "concrete_sidewalk_roughness.png": true,
+        "concrete_sidewalk_ao.png": true
+      }
+    },
+    {
+      "texture_prefix": "concrete_curb",
+      "use": "darker matte curb/gutter/crossing concrete variant",
+      "required_maps_present": {
+        "concrete_curb_albedo.png": true,
+        "concrete_curb_normal.png": true,
+        "concrete_curb_roughness.png": true,
+        "concrete_curb_ao.png": true
+      }
+    },
+    {
+      "texture_prefix": "grass_tropical",
+      "use": "photogrammetric tropical grass with dry patches/soil breaks",
+      "required_maps_present": {
+        "grass_tropical_albedo.png": true,
+        "grass_tropical_normal.png": true,
+        "grass_tropical_roughness.png": true,
+        "grass_tropical_ao.png": true
+      }
+    },
+    {
+      "texture_prefix": "laterite_soil",
+      "use": "red granular kabook/laterite verge soil",
+      "required_maps_present": {
+        "laterite_soil_albedo.png": true,
+        "laterite_soil_normal.png": true,
+        "laterite_soil_roughness.png": true,
+        "laterite_soil_ao.png": true
+      }
+    },
+    {
+      "texture_prefix": "rock_ground",
+      "use": "weathered tropical rock/cutting texture",
+      "required_maps_present": {
+        "rock_ground_albedo.png": true,
+        "rock_ground_normal.png": true,
+        "rock_ground_roughness.png": true,
+        "rock_ground_ao.png": true
+      }
+    },
+    {
+      "texture_prefix": "ballast_stones",
+      "use": "individual-stone railway ballast texture",
+      "required_maps_present": {
+        "ballast_stones_albedo.png": true,
+        "ballast_stones_normal.png": true,
+        "ballast_stones_roughness.png": true,
+        "ballast_stones_ao.png": true
+      }
+    },
+    {
+      "texture_prefix": "leaf_litter",
+      "use": "organic litter for vegetation bases",
+      "required_maps_present": {
+        "leaf_litter_albedo.png": true,
+        "leaf_litter_normal.png": true,
+        "leaf_litter_roughness.png": true,
+        "leaf_litter_ao.png": true
+      }
+    }
+  ],
+  "wear_grime_and_transition_maps": [
+    "assets/textures/world/road_wear_grime.png",
+    "assets/textures/world/road_wheel_tracks_decal.png",
+    "assets/textures/world/road_wheel_polish_roughness.png",
+    "assets/textures/world/road_tar_seams_decal.png",
+    "assets/textures/world/road_crack_decal.png",
+    "assets/textures/world/road_patch_repair_decal.png",
+    "assets/textures/world/road_oil_stains_decal.png",
+    "assets/textures/world/road_edge_dust_decal.png",
+    "assets/textures/world/road_puddle_decal.png",
+    "assets/textures/world/asphalt_macro_blend.png",
+    "assets/textures/world/grass_macro_blend.png",
+    "assets/textures/world/verge_relief_height.png",
+    "assets/textures/world/soil_shoulder_transition_decal.png",
+    "assets/textures/world/curb_edge_chip_decal.png",
+    "assets/textures/world/laterite_soil_height.png",
+    "assets/textures/world/vegetation_cluster_mask.png",
+    "assets/textures/world/exposed_roots_decal.png"
+  ]
+}

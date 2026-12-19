@@ -86,6 +86,17 @@ def tileable_fbm(
     return acc
 
 
+def reshape_tileable_noise(noise: np.ndarray, width: int, height: int) -> np.ndarray:
+    """Resize a full square periodic noise domain to a rectangular texture domain.
+
+    Cropping a square tileable noise field breaks the vertical wrap.  Resizing the
+    whole domain instead preserves both periodic edges for rectangular photogrammetry
+    sets such as Concrete034 (1024x512).
+    """
+    img = Image.fromarray((np.clip(noise, 0.0, 1.0) * 255.0).astype(np.uint8), mode="L")
+    return np.asarray(img.resize((width, height), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+
+
 def height_to_normal(height: np.ndarray, strength: float = 3.0) -> np.ndarray:
     """Convert a tileable [0,1] heightmap to an RGB tangent-space normal map."""
     # Periodic central differences
@@ -153,6 +164,30 @@ def normalized_array(img: Image.Image) -> np.ndarray:
     if mx - mn > 1e-6:
         arr = (arr - mn) / (mx - mn)
     return arr
+
+
+def periodic_blur(channel: np.ndarray, sigma_px: float) -> np.ndarray:
+    """Small periodic Gaussian blur for tileable scan detail, without edge seams."""
+    h, w = channel.shape
+    fy = np.fft.fftfreq(h)[:, None]
+    fx = np.fft.fftfreq(w)[None, :]
+    spectrum = np.fft.fft2(channel)
+    kernel = np.exp(-2.0 * (math.pi ** 2) * (sigma_px ** 2) * (fx * fx + fy * fy))
+    return np.real(np.fft.ifft2(spectrum * kernel)).astype(np.float32)
+
+
+def enhance_scan_grain(arr: np.ndarray, strength: float = 0.55, sigma_px: float = 1.25) -> tuple[np.ndarray, np.ndarray]:
+    """Restore close-range scanned aggregate microcontrast after exposure grading.
+
+    ambientCG scans are correctly subtle at whole-tile scale, but at road level the
+    previous grading compressed them into a smooth expanse.  This periodic high-pass
+    adds back only the scan's own luminance detail; it does not invent lane markings
+    or graphic noise.  Returns the enhanced RGB array and signed luminance detail.
+    """
+    luma = arr.mean(axis=2).astype(np.float32)
+    low = periodic_blur(luma, sigma_px)
+    high = luma - low
+    return arr + high[:, :, None] * strength, high
 
 
 def synthesize_ao_from_height(height_img: Image.Image, strength: float = 0.34) -> Image.Image:
@@ -273,6 +308,14 @@ def generate_asphalt_set(size: int = 1024) -> None:
     # Preserve the photogrammetric aggregate while adding very subtle tropical tar
     # patching and laterite dust.  All modulation is organic and contains no lane paint.
     arr = np.asarray(color, dtype=np.float32)
+    arr, scan_high = enhance_scan_grain(arr, strength=0.62, sigma_px=1.15)
+    # The reference road reads as mineral aggregate rather than smooth bitumen.  Lift
+    # only the scan's brightest existing stone facets and deepen its darkest pores; no
+    # synthetic speckle grid or painted graphic detail is introduced.
+    exposed_aggregate = np.clip((scan_high - 1.8) / 10.0, 0.0, 0.30)
+    arr += exposed_aggregate[:, :, None] * np.array([15.0, 14.0, 12.0], dtype=np.float32)[None, None, :]
+    open_pores = np.clip((-scan_high - 1.6) / 11.0, 0.0, 0.24)
+    arr *= (1.0 - open_pores[:, :, None] * 0.12)
     macro = tileable_fbm(size, [(3, 0.48), (7, 0.34), (19, 0.18)], seed=912)
     micro = tileable_fbm(size, [(61, 0.62), (127, 0.38)], seed=913)
     patch = np.clip((macro - 0.48) * 1.8, 0.0, 1.0)
@@ -290,11 +333,16 @@ def generate_asphalt_set(size: int = 1024) -> None:
     color_out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
     save_image(color_out, "asphalt_albedo.png")
     save_image(normal, "asphalt_normal.png")
-    # Asphalt031's raw roughness mean is only ~0.52; multiplied by the material
-    # scalar it reads wet/glossy at grazing sunset angles.  Preserve its aggregate
-    # variation but remap the useful range into matte road asphalt (~0.70-0.95).
+    # The raw scan roughness occupies a narrow midrange band; using it directly (or a
+    # low material scalar) makes sunset grazing angles read wet.  Expand only its real
+    # zero-mean variation, then add matte pore/patch modulation.  Wheel polishing is
+    # supplied separately in road_wheel_polish_roughness.png so this base remains
+    # directionless and free of lane-specific baked marks.
     rough_arr = np.asarray(roughness.convert("L"), dtype=np.float32) / 255.0
-    roughness = Image.fromarray(np.clip((0.70 + rough_arr * 0.25) * 255.0, 0, 255).astype(np.uint8), mode="L")
+    raw_mean = float(rough_arr.mean())
+    rough_out = 0.825 + (rough_arr - raw_mean) * 3.2 + (micro - 0.5) * 0.085 + patch * 0.035 + open_pores * 0.055
+    rough_out = np.clip(rough_out - exposed_aggregate * 0.025, 0.70, 0.97)
+    roughness = Image.fromarray((rough_out * 255.0).astype(np.uint8), mode="L")
     save_image(roughness, "asphalt_roughness.png")
     save_image(ao.convert("L"), "asphalt_ao.png")
     save_image(displacement.convert("L"), "asphalt_height.png")
@@ -305,7 +353,7 @@ def generate_asphalt_set(size: int = 1024) -> None:
     pores = tileable_fbm(size, [(89, 0.55), (173, 0.45)], seed=917)
     overlay = np.clip((wear - 0.38) * 1.15 + (pores - 0.5) * 0.35, 0.0, 1.0)
     save_gray(overlay * 255.0, "road_wear_grime.png")
-    write_material(OUT_DIR / "asphalt_a3_material.tres", "asphalt", (6.0, 1.0, 1.0), 0.78, 0.72)
+    write_material(OUT_DIR / "asphalt_a3_material.tres", "asphalt", (6.0, 1.0, 1.0), 0.94, 0.78)
 
 
 def _generate_asphalt_marked_legacy(size: int = 1024) -> None:
@@ -643,10 +691,11 @@ def generate_concrete_sidewalk(size: int = 1024) -> None:
     # Preserve that aspect rather than stretching it; the mesh UVs already repeat along the road.
     arr = np.asarray(color, dtype=np.float32)
     h, w = arr.shape[:2]
-    macro = tileable_fbm(max(h, w), [(4, 0.48), (13, 0.34), (37, 0.18)], seed=940)[:h, :w]
-    stain = tileable_fbm(max(h, w), [(7, 0.56), (31, 0.44)], seed=941)[:h, :w]
-    fine = tileable_fbm(max(h, w), [(83, 0.55), (173, 0.45)], seed=942)[:h, :w]
-    pores = tileable_fbm(max(h, w), [(211, 0.62), (349, 0.38)], seed=943)[:h, :w]
+    noise_domain = max(h, w)
+    macro = reshape_tileable_noise(tileable_fbm(noise_domain, [(4, 0.48), (13, 0.34), (37, 0.18)], seed=940), w, h)
+    stain = reshape_tileable_noise(tileable_fbm(noise_domain, [(7, 0.56), (31, 0.44)], seed=941), w, h)
+    fine = reshape_tileable_noise(tileable_fbm(noise_domain, [(83, 0.55), (173, 0.45)], seed=942), w, h)
+    pores = reshape_tileable_noise(tileable_fbm(noise_domain, [(211, 0.62), (349, 0.38)], seed=943), w, h)
     warm_dust = np.clip((stain - 0.61) * 1.5, 0.0, 0.22)
     dark_stain = np.clip((stain - 0.54) * 1.65, 0.0, 0.32)
     # Round-4: Concrete034 is authentic but intrinsically very uniform.  Preserve its
@@ -657,13 +706,27 @@ def generate_concrete_sidewalk(size: int = 1024) -> None:
     arr *= (1.0 - dark_stain[:, :, None] * 0.18)
     dust_col = np.array([138.0, 116.0, 88.0], dtype=np.float32)
     arr = arr * (1.0 - warm_dust[:, :, None] * 0.30) + dust_col[None, None, :] * (warm_dust[:, :, None] * 0.22)
+    arr, concrete_high = enhance_scan_grain(arr, strength=0.52, sigma_px=1.35)
+    exposed_sand = np.clip((concrete_high - 1.4) / 9.0, 0.0, 0.24)
+    arr += exposed_sand[:, :, None] * np.array([10.0, 9.0, 7.0], dtype=np.float32)[None, None, :]
+    pinholes = np.clip((-concrete_high - 1.5) / 10.0, 0.0, 0.22)
+    arr *= (1.0 - pinholes[:, :, None] * 0.10)
     color_out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
 
     # Canonical sidewalk input used by the current scene plus a complete implementation-ready set.
     save_image(color_out, "concrete_sidewalk.png")
     save_image(color_out, "concrete_sidewalk_albedo.png")
     save_image(normal, "concrete_sidewalk_normal.png")
-    save_image(roughness.convert("L"), "concrete_sidewalk_roughness.png")
+    # Concrete034's raw roughness mean is only about 0.52.  At the railway crossing it
+    # previously read as a wet/mirror-like strip under the low sun.  Weathered sidewalk
+    # concrete is dielectric and matte: remap real scan variation into a high-roughness
+    # band while retaining pores/stains as small-scale roughness contrast.
+    concrete_rough_arr = np.asarray(roughness.convert("L"), dtype=np.float32) / 255.0
+    concrete_raw_mean = float(concrete_rough_arr.mean())
+    concrete_rough_arr = 0.855 + (concrete_rough_arr - concrete_raw_mean) * 3.0 + (fine - 0.5) * 0.065 + pinholes * 0.05 + dark_stain * 0.035
+    concrete_rough_arr = np.clip(concrete_rough_arr - exposed_sand * 0.018, 0.76, 0.98)
+    roughness = Image.fromarray((concrete_rough_arr * 255.0).astype(np.uint8), mode="L")
+    save_image(roughness, "concrete_sidewalk_roughness.png")
     ao = synthesize_ao_from_height(displacement, strength=0.28)
     save_image(ao, "concrete_sidewalk_ao.png")
     save_image(displacement.convert("L"), "concrete_sidewalk_height.png")
@@ -677,8 +740,8 @@ def generate_concrete_sidewalk(size: int = 1024) -> None:
     save_image(normal, "concrete_curb_normal.png")
     save_image(roughness.convert("L"), "concrete_curb_roughness.png")
     save_image(ao, "concrete_curb_ao.png")
-    write_material(OUT_DIR / "concrete_sidewalk_material.tres", "concrete_sidewalk", (2.0, 8.0, 1.0), 0.86, 0.68)
-    write_material(OUT_DIR / "concrete_curb_material.tres", "concrete_curb", (2.0, 8.0, 1.0), 0.88, 0.72)
+    write_material(OUT_DIR / "concrete_sidewalk_material.tres", "concrete_sidewalk", (2.0, 8.0, 1.0), 0.95, 0.72)
+    write_material(OUT_DIR / "concrete_curb_material.tres", "concrete_curb", (2.0, 8.0, 1.0), 0.96, 0.76)
 
 
 def _generate_concrete_sidewalk_legacy(size: int = 1024) -> None:
@@ -1383,23 +1446,113 @@ def _generate_laterite_photogrammetry(size: int) -> bool:
     damp = np.clip((0.42 - macro) * 1.5, 0.0, 0.26)
     arr *= (1.0 - damp[:, :, None] * 0.30)
 
+    # Add fine tileable mineral grain to the soil matrix itself.  Without this high-
+    # frequency component the red binder still reads as a flat rust-colored plane even
+    # when scattered clods are present.  The amplitude is deliberately moderate and the
+    # noise lattice is periodic; the additional per-pixel mineral term is low-amplitude
+    # sand/grit granularity rather than chromatic static.
+    soil_grain = tileable_fbm(size, [(157, 0.56), (317, 0.44)], seed=234)
+    arr += (soil_grain[:, :, None] - 0.5) * np.array([24.0, 16.0, 10.0], dtype=np.float32)[None, None, :]
+    fine_minerals = np.clip((soil_grain - 0.70) * 2.5, 0.0, 0.18)
+    arr += fine_minerals[:, :, None] * np.array([22.0, 17.0, 11.0], dtype=np.float32)[None, None, :]
+    pixel_rng = np.random.default_rng(235)
+    pixel_grain = pixel_rng.random((size, size), dtype=np.float32)
+    arr += (pixel_grain[:, :, None] - 0.5) * np.array([15.0, 10.0, 6.0], dtype=np.float32)[None, None, :]
+    pale_sand = (pixel_grain > 0.982).astype(np.float32) * (0.35 + soil_grain * 0.65)
+    dark_silt = (pixel_grain < 0.018).astype(np.float32) * (0.35 + (1.0 - soil_grain) * 0.65)
+    arr += pale_sand[:, :, None] * np.array([28.0, 21.0, 13.0], dtype=np.float32)[None, None, :]
+    arr -= dark_silt[:, :, None] * np.array([24.0, 17.0, 11.0], dtype=np.float32)[None, None, :]
+
+    # Ground054 is a useful real soil base but its 1K scan is visually very homogeneous
+    # when stretched over a verge.  Sri Lankan kabook is granular: add small irregular,
+    # tile-wrapped ironstone/quartz clods and organic flecks.  These are procedural
+    # shapes informed by soil granularity, not graphic polka dots: size/color vary,
+    # shapes are ragged, and the height/roughness/AO maps below receive matching data.
+    rng = np.random.default_rng(232)
+    arr_before_grit = np.clip(arr, 0, 255).astype(np.uint8)
+    grit_img = Image.fromarray(arr_before_grit, mode="RGB")
+    grit_draw = ImageDraw.Draw(grit_img)
+    grit_height_img = Image.new("L", (size, size), 0)
+    height_draw = ImageDraw.Draw(grit_height_img)
+    for _ in range(760):
+        cx = float(rng.uniform(-8.0, size + 8.0))
+        cy = float(rng.uniform(-8.0, size + 8.0))
+        rx = float(rng.uniform(0.9, 4.6))
+        ry = rx * float(rng.uniform(0.48, 0.95))
+        rot = float(rng.uniform(0.0, math.pi))
+        ca, sa = math.cos(rot), math.sin(rot)
+        points = []
+        for k in range(8):
+            a = 2.0 * math.pi * k / 8.0
+            jitter = float(rng.uniform(0.68, 1.18))
+            ex = math.cos(a) * rx * jitter
+            ey = math.sin(a) * ry * jitter
+            points.append((cx + ex * ca - ey * sa, cy + ex * sa + ey * ca))
+        kind = float(rng.random())
+        if kind < 0.14:  # pale quartz/weathered granite fragments
+            col = (
+                int(rng.uniform(142, 178)),
+                int(rng.uniform(112, 143)),
+                int(rng.uniform(82, 108)),
+            )
+        elif kind < 0.24:  # dark ironstone/organic fragments
+            col = (
+                int(rng.uniform(48, 78)),
+                int(rng.uniform(29, 48)),
+                int(rng.uniform(20, 34)),
+            )
+        else:  # red/brown kabook clods close to the matrix, varied enough to read granular
+            col = (
+                int(rng.uniform(98, 151)),
+                int(rng.uniform(48, 83)),
+                int(rng.uniform(28, 50)),
+            )
+        height_value = int(rng.uniform(105, 235))
+        for ox in (-size, 0, size):
+            for oy in (-size, 0, size):
+                poly = [(x + ox, y + oy) for x, y in points]
+                grit_draw.polygon(poly, fill=col)
+                height_draw.polygon(poly, fill=height_value)
+    grit_img = grit_img.filter(ImageFilter.GaussianBlur(0.22))
+    grit_height_img = grit_height_img.filter(ImageFilter.GaussianBlur(0.28))
+    # Keep most scan/color modulation underneath while allowing the clods to be visible.
+    blended = Image.blend(Image.fromarray(arr_before_grit, mode="RGB"), grit_img, 0.84)
+    arr = np.asarray(blended, dtype=np.float32)
+    grit_height = normalized_array(grit_height_img)
+    pore_grain = tileable_fbm(size, [(31, 0.52), (127, 0.48)], seed=233)
+    pores = np.clip((pore_grain - 0.72) * 3.1, 0.0, 0.28)
+    arr *= (1.0 - pores[:, :, None] * 0.16)
+    laterite_height = np.clip(0.28 + macro * 0.20 + med * 0.17 + grit_height * 0.48 - pores * 0.22, 0.0, 1.0)
+    save_gray(laterite_height * 255.0, "laterite_soil_height.png")
+
     save_rgb(arr, "laterite_soil.png")
     save_rgb(arr, "laterite_soil_albedo.png")
     if normal is not None:
-        save_image(normal, "laterite_soil_normal.png")
+        # Blend the authentic soil scan normal with the matching procedural clod height
+        # field.  The scan keeps fine granular orientation; the added xy component makes
+        # individual kabook fragments readable at road-level sunset angles.
+        scan_n = np.asarray(normal.resize((size, size), Image.Resampling.BILINEAR), dtype=np.float32) / 127.5 - 1.0
+        grit_n = height_to_normal(laterite_height, strength=3.8).astype(np.float32) / 127.5 - 1.0
+        combined = scan_n * 0.72 + grit_n * 0.48
+        combined[:, :, 2] = np.abs(combined[:, :, 2]) + 0.42
+        length = np.sqrt((combined * combined).sum(axis=2, keepdims=True)) + 1e-6
+        combined /= length
+        save_rgb((combined * 0.5 + 0.5) * 255.0, "laterite_soil_normal.png")
     else:
-        save_rgb(height_to_normal(macro * 0.4 + med * 0.6, strength=5.5), "laterite_soil_normal.png")
+        save_rgb(height_to_normal(laterite_height, strength=5.5), "laterite_soil_normal.png")
     if roughness is not None:
         rough_arr = np.asarray(roughness.convert("L"), dtype=np.float32) / 255.0
-        rough_arr = np.clip(0.78 + rough_arr * 0.18 + dry_clay * 0.04 - damp * 0.10, 0.0, 1.0)
+        rough_arr = np.clip(0.78 + rough_arr * 0.18 + dry_clay * 0.04 - damp * 0.10 + grit_height * 0.035 + pores * 0.025, 0.0, 1.0)
         save_gray(rough_arr * 255.0, "laterite_soil_roughness.png")
     else:
         save_gray(np.full((size, size), 232.0, dtype=np.float32), "laterite_soil_roughness.png")
     if ao is not None:
-        save_image(ao.convert("L"), "laterite_soil_ao.png")
+        ao_arr = np.asarray(ao.convert("L"), dtype=np.float32) / 255.0
+        ao_arr = np.clip(ao_arr * (0.88 + grit_height * 0.20) - pores * 0.10, 0.0, 1.0)
+        save_gray(ao_arr * 255.0, "laterite_soil_ao.png")
     else:
-        save_gray(np.clip((0.70 + macro * 0.30) * 255.0, 0, 255).astype(np.float32), "laterite_soil_ao.png")
-    write_material(OUT_DIR / "laterite_soil_material.tres", "laterite_soil", (24.0, 72.0, 1.0), 0.94, 0.86)
+        save_gray(np.clip((0.62 + macro * 0.18 + grit_height * 0.22 - pores * 0.10) * 255.0, 0, 255).astype(np.float32), "laterite_soil_ao.png")
+    write_material(OUT_DIR / "laterite_soil_material.tres", "laterite_soil", (24.0, 72.0, 1.0), 0.97, 0.92)
     return True
 
 
@@ -1459,24 +1612,32 @@ def _generate_rock_photogrammetry(size: int) -> bool:
     roughness = try_ambientcg_map("Rock035", "Roughness", size)
     ao = try_ambientcg_map("Rock035", "AmbientOcclusion", size)
 
-    arr = np.asarray(color, dtype=np.float32)
-    # The scan is near-black and cool/teal.  Normalize each channel's mean onto a
-    # sunlit warm granite target so the real fracture detail survives but the hue is correct.
-    means = arr.reshape(-1, 3).mean(axis=0) + 1e-5
-    target = np.array([108.0, 92.0, 70.0], dtype=np.float32)
-    arr *= (target / means)[None, None, :]
+    source_arr = np.asarray(color, dtype=np.float32)
+    # Rock035 is naturally a very dark cool/teal fractured scan.  Using its channels
+    # directly (or merely normalizing them) produces black-and-white mineral wallpaper,
+    # unlike the warm weathered rock in the reference.  Instead preserve only the scan's
+    # real luminance/fracture structure and map it onto a narrow granite/gneiss palette.
+    scan_luma = source_arr.mean(axis=2)
+    lo, hi = np.percentile(scan_luma, [2.0, 98.0])
+    fracture = np.clip((scan_luma - lo) / max(hi - lo, 1e-4), 0.0, 1.0) ** 0.82
 
     macro = tileable_fbm(size, [(3, 0.42), (7, 0.34), (15, 0.24)], seed=810)
     med = tileable_fbm(size, [(23, 0.55), (47, 0.45)], seed=811)
-    arr *= (0.80 + macro * 0.36 + (med - 0.5) * 0.16)[:, :, None]
+    arr = np.zeros_like(source_arr)
+    arr[:, :, 0] = 61.0 + fracture * 82.0
+    arr[:, :, 1] = 54.0 + fracture * 66.0
+    arr[:, :, 2] = 42.0 + fracture * 49.0
+    arr *= (0.84 + macro * 0.26 + (med - 0.5) * 0.12)[:, :, None]
 
-    # Iron oxidation staining in hollows; pale lichen/mineral bloom on exposed faces.
-    oxidation = np.clip((macro + med * 0.35 - 0.98) * 1.9, 0.0, 0.26)
-    arr[:, :, 0] += oxidation * 40.0
-    arr[:, :, 1] += oxidation * 13.0
-    arr[:, :, 2] -= oxidation * 4.0
-    bloom = np.clip((tileable_fbm(size, [(19, 0.52), (53, 0.48)], seed=813) - 0.72) * 2.8, 0.0, 0.22)
-    arr += bloom[:, :, None] * np.array([36.0, 34.0, 28.0], dtype=np.float32)[None, None, :]
+    # Iron oxidation staining in hollows; restrained pale lichen/mineral bloom on exposed faces.
+    oxidation = np.clip((macro + med * 0.35 - 0.98) * 1.9, 0.0, 0.24)
+    arr[:, :, 0] += oxidation * 28.0
+    arr[:, :, 1] += oxidation * 9.0
+    arr[:, :, 2] -= oxidation * 3.0
+    bloom = np.clip((tileable_fbm(size, [(19, 0.52), (53, 0.48)], seed=813) - 0.74) * 2.8, 0.0, 0.16)
+    arr += bloom[:, :, None] * np.array([25.0, 23.0, 18.0], dtype=np.float32)[None, None, :]
+    mineral_grain = tileable_fbm(size, [(97, 0.58), (211, 0.42)], seed=814)
+    arr += (mineral_grain[:, :, None] - 0.5) * np.array([15.0, 12.0, 9.0], dtype=np.float32)[None, None, :]
 
     save_rgb(arr, "rock_ground.png")
     save_rgb(arr, "rock_ground_albedo.png")
@@ -1708,6 +1869,9 @@ def generate_asphalt_variant_set(size: int = 1024) -> None:
     # Broad tonal drifting so the variant never tiles flat either.
     macro = tileable_fbm(size, [(3, 0.5), (9, 0.32), (27, 0.18)], seed=960)
     arr *= (0.88 + macro * 0.24)[:, :, None]
+    arr, variant_high = enhance_scan_grain(arr, strength=0.50, sigma_px=1.2)
+    variant_aggregate = np.clip((variant_high - 1.7) / 10.0, 0.0, 0.24)
+    arr += variant_aggregate[:, :, None] * np.array([12.0, 11.0, 9.0], dtype=np.float32)[None, None, :]
     # Embedded tar-rich darkening veins, directionless.
     veins = np.clip((tileable_fbm(size, [(6, 0.55), (19, 0.45)], seed=961) - 0.62) * 2.4, 0.0, 1.0)
     arr *= (1.0 - veins[:, :, None] * 0.22)
@@ -1715,14 +1879,18 @@ def generate_asphalt_variant_set(size: int = 1024) -> None:
     save_rgb(arr, "asphalt_variant_albedo.png")
     save_image(normal, "asphalt_variant_normal.png")
     rough_arr = np.asarray(roughness.convert("L"), dtype=np.float32) / 255.0
-    # Weathered asphalt is rougher than the primary tile: remap into ~0.74-0.97.
-    roughness = Image.fromarray(np.clip((0.74 + rough_arr * 0.23) * 255.0, 0, 255).astype(np.uint8), mode="L")
+    # Weathered asphalt is rougher than the primary tile; expand real variation rather
+    # than relying on a nearly constant narrow scan band.
+    variant_raw_mean = float(rough_arr.mean())
+    rough_out = 0.855 + (rough_arr - variant_raw_mean) * 3.0 + (macro - 0.5) * 0.05 + veins * 0.035
+    rough_out = np.clip(rough_out - variant_aggregate * 0.02, 0.74, 0.98)
+    roughness = Image.fromarray((rough_out * 255.0).astype(np.uint8), mode="L")
     save_image(roughness, "asphalt_variant_roughness.png")
     save_image(ao.convert("L"), "asphalt_variant_ao.png")
     displacement = load_ambientcg_map("Asphalt030", "Displacement").resize((size, size), Image.Resampling.BILINEAR)
     save_image(displacement.convert("L"), "asphalt_variant_height.png")
     pack_orm(ao, roughness, "asphalt_variant_orm.png")
-    write_material(OUT_DIR / "asphalt_variant_material.tres", "asphalt_variant", (6.0, 1.0, 1.0), 0.82, 0.7)
+    write_material(OUT_DIR / "asphalt_variant_material.tres", "asphalt_variant", (6.0, 1.0, 1.0), 0.95, 0.76)
 
 
 def generate_macro_blend_masks(size: int = 1024) -> None:

@@ -129,6 +129,7 @@ func setup_vehicle(vid: String) -> void:
 		if packed != null:
 			var inst: Node3D = packed.instantiate() as Node3D
 			inst.name = "VehicleModel"
+			VehicleMaterialTuner.tune_vehicle_materials(inst)
 			visual_root.add_child(inst)
 			_bind_model_nodes(inst)
 	else:

@@ -139,6 +139,52 @@ PEDESTRIAN_SPECS = [
         "height": 1.75,
         "kind": "waiting pedestrian woman",
     },
+    # Round-5 crowd diversity pass: five additional static Mint.gg CC0 South
+    # (mint_people/walking-pedestrian-man.glb is byte-identical to the already
+    # integrated mint_pedestrian_man.glb — sha256 02bedaa1… — so it is
+    # deliberately not duplicated as a sixth clone.)
+    # Asian characters staged by the orchestrator in mint_people/.  These are
+    # high-resolution scanned/dressed figures in natural standing poses; they
+    # directly target the critic's "stiff mannequin crowd" finding by giving
+    # stops/queues age, clothing, gender and posture variety the two original
+    # pedestrians and the hoodie walker cannot express.  They are static, so
+    # integration should use them for waiting crowds/vendors/background people
+    # while the rigged tevy walkers keep visible boarding/alighting motion.
+    {
+        "output": "waiting_tea_seller.glb",
+        "source": "mint_people/indian-tea-seller.glb",
+        "slug": "indian-tea-seller",
+        "height": 1.72,
+        "kind": "tea seller/vendor standing man",
+    },
+    {
+        "output": "waiting_young_woman.glb",
+        "source": "mint_people/realistic-young-indian-woman.glb",
+        "slug": "realistic-young-indian-woman",
+        "height": 1.68,
+        "kind": "young woman in casual dress",
+    },
+    {
+        "output": "waiting_woman_saree.glb",
+        "source": "mint_people/indian-woman-in-saree.glb",
+        "slug": "indian-woman-in-saree",
+        "height": 1.70,
+        "kind": "woman in saree",
+    },
+    {
+        "output": "waiting_old_woman_sari.glb",
+        "source": "mint_people/indian-old-woman-in-sari.glb",
+        "slug": "indian-old-woman-in-sari",
+        "height": 1.60,
+        "kind": "elderly woman in sari",
+    },
+    {
+        "output": "waiting_old_man_dhoti.glb",
+        "source": "mint_people/indian-old-man-in-dhoti.glb",
+        "slug": "indian-old-man-in-dhoti",
+        "height": 1.68,
+        "kind": "elderly man in dhoti",
+    },
 ]
 
 
@@ -641,6 +687,7 @@ def copy_sources() -> dict[str, dict[str, str]]:
     for spec in VEHICLE_SPECS + PEDESTRIAN_SPECS:
         src = STAGING / spec["source"]
         dst = SOURCE_COPY_DIR / spec["source"]
+        dst.parent.mkdir(parents=True, exist_ok=True)
         if not dst.exists() or sha256(src) != sha256(dst):
             shutil.copy2(src, dst)
         copied[spec["source"]] = {

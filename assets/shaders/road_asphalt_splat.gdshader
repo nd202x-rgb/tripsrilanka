@@ -13,7 +13,7 @@ uniform sampler2D roughness_variant : repeat_enable, filter_linear_mipmap_anisot
 uniform sampler2D ao_variant : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D macro_blend : repeat_enable, filter_linear_mipmap;
 uniform sampler2D wheel_polish : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform vec4 albedo_tint : source_color = vec4(0.58, 0.58, 0.56, 1.0);
+uniform vec4 albedo_tint : source_color = vec4(0.68, 0.67, 0.64, 1.0);
 uniform float normal_depth : hint_range(0.0, 1.5) = 0.52;
 
 void fragment() {
@@ -40,7 +40,7 @@ void fragment() {
 
 	vec3 albedo_a = texture(albedo_primary, uv_primary).rgb;
 	vec3 albedo_b = texture(albedo_variant, uv_variant).rgb;
-	vec3 albedo = mix(albedo_a, albedo_b, variant_mask * 0.78);
+	vec3 albedo = mix(albedo_a, albedo_b, variant_mask * 0.42);
 	// Large scale mineral-value modulation breaks the strongest remaining tiling
 	// cue without painting synthetic blotches onto the carriageway.
 	albedo *= 0.92 + macro_low * 0.13 + (macro_mid - 0.5) * 0.07;
@@ -58,8 +58,8 @@ void fragment() {
 	// wandering paired tracks.  Blend it gently at low frequency; polished
 	// asphalt catches low-angle sunset highlights while aggregate stays matte.
 	float polish = texture(wheel_polish, vec2(UV.x, UV.y * 0.075)).r;
-	roughness = mix(roughness, polish, 0.34);
-	roughness = clamp(roughness + (macro_mid - 0.5) * 0.08, 0.34, 0.98);
+	roughness = mix(roughness, polish, 0.22);
+	roughness = clamp(roughness + (macro_mid - 0.5) * 0.08, 0.56, 0.98);
 
 	float ao_a = texture(ao_primary, uv_primary).r;
 	float ao_b = texture(ao_variant, uv_variant).r;
@@ -72,5 +72,5 @@ void fragment() {
 	AO = clamp(ao, 0.55, 1.0);
 	AO_LIGHT_AFFECT = 0.34;
 	METALLIC = 0.0;
-	SPECULAR = 0.42;
+	SPECULAR = 0.30;
 }

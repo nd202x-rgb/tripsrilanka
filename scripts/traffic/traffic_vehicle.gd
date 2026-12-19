@@ -87,6 +87,7 @@ func _load_model() -> void:
 	if packed == null:
 		return
 	_visual = packed.instantiate() as Node3D
+	VehicleMaterialTuner.tune_vehicle_materials(_visual)
 	_visual.name = "TrafficModel"
 	add_child(_visual)
 	# Collect wheel nodes for spin animation

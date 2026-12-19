@@ -9,10 +9,10 @@
 albedo_texture = ExtResource("1")
 roughness_texture = ExtResource("3")
 roughness_texture_channel = 4
-roughness = 0.940
+roughness = 0.970
 normal_enabled = true
 normal_texture = ExtResource("2")
-normal_scale = 0.860
+normal_scale = 0.920
 ao_enabled = true
 ao_texture = ExtResource("4")
 ao_texture_channel = 4

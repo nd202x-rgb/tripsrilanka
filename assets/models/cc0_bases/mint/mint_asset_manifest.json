@@ -47,6 +47,31 @@
       "sha256": "492eaed08a7a494749ae00959265510eee9c36f00a163425486fb5c4467fd1f9",
       "source_url": "https://mint.gg/free-3d-models/walking-pedestrian-woman",
       "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_people/indian-tea-seller.glb": {
+      "sha256": "e6c533c69e25a75a6a1d08edf42c86ab55df5f323f2f0b6b65498983ab8cf436",
+      "source_url": "https://mint.gg/free-3d-models/indian-tea-seller",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_people/realistic-young-indian-woman.glb": {
+      "sha256": "81ffd14852ba5aa9b86ed8e12b11929e2cf5c99b02be6c99a3df9363e5cb5e66",
+      "source_url": "https://mint.gg/free-3d-models/realistic-young-indian-woman",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_people/indian-woman-in-saree.glb": {
+      "sha256": "ce2791150c9eb3dd3e83b4316768febe49e0a3ea5931a0231b32ea8a309781f9",
+      "source_url": "https://mint.gg/free-3d-models/indian-woman-in-saree",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_people/indian-old-woman-in-sari.glb": {
+      "sha256": "3b2f04751a1882c2ba6e799f79de8d4deb3c14c4e8a078fd36590c6fd00865a6",
+      "source_url": "https://mint.gg/free-3d-models/indian-old-woman-in-sari",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_people/indian-old-man-in-dhoti.glb": {
+      "sha256": "03e29462c874cb5415b1036deb163300f7f5567fe25394daa337fa7d2b3964f5",
+      "source_url": "https://mint.gg/free-3d-models/indian-old-man-in-dhoti",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
     }
   },
   "outputs": {
@@ -775,6 +800,171 @@
           0.7588,
           1.75,
           0.5427
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/passengers/waiting_tea_seller.glb": {
+      "kind": "tea seller/vendor standing man",
+      "source": "mint_people/indian-tea-seller.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          1.027279257774353,
+          1.9063851833343506,
+          0.5637349486351013
+        ],
+        "scale_xyz": [
+          0.9022310994841269,
+          0.9022310994841269,
+          0.9022310994841269
+        ],
+        "normalized_extents_xyz": [
+          0.9268432942189924,
+          1.7200000000000002,
+          0.5086192025246753
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 656464,
+        "extents_xyz": [
+          0.9268,
+          1.72,
+          0.5086
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/passengers/waiting_young_woman.glb": {
+      "kind": "young woman in casual dress",
+      "source": "mint_people/realistic-young-indian-woman.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.6559045910835266,
+          1.9013900756835938,
+          0.3823263347148895
+        ],
+        "scale_xyz": [
+          0.8835640942303756,
+          0.8835640942303756,
+          0.8835640942303756
+        ],
+        "normalized_extents_xyz": [
+          0.5795337459222611,
+          1.6799999999999997,
+          0.3378098216327808
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 466532,
+        "extents_xyz": [
+          0.5795,
+          1.68,
+          0.3378
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/passengers/waiting_woman_saree.glb": {
+      "kind": "woman in saree",
+      "source": "mint_people/indian-woman-in-saree.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.5611089468002319,
+          1.8961350917816162,
+          0.3483585715293884
+        ],
+        "scale_xyz": [
+          0.8965605917892027,
+          0.8965605917892027,
+          0.8965605917892027
+        ],
+        "normalized_extents_xyz": [
+          0.5030681694014322,
+          1.6999999999999997,
+          0.3123245670452298
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 462464,
+        "extents_xyz": [
+          0.5031,
+          1.7,
+          0.3123
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/passengers/waiting_old_woman_sari.glb": {
+      "kind": "elderly woman in sari",
+      "source": "mint_people/indian-old-woman-in-sari.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.7836173176765442,
+          1.9072446823120117,
+          0.4862785339355469
+        ],
+        "scale_xyz": [
+          0.8389065204053622,
+          0.8389065204053622,
+          0.8389065204053622
+        ],
+        "normalized_extents_xyz": [
+          0.657381677301413,
+          1.6,
+          0.40794223285169046
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 518292,
+        "extents_xyz": [
+          0.6574,
+          1.6,
+          0.4079
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1
+      }
+    },
+    "assets/models/passengers/waiting_old_man_dhoti.glb": {
+      "kind": "elderly man in dhoti",
+      "source": "mint_people/indian-old-man-in-dhoti.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.7548978924751282,
+          1.9123433828353882,
+          0.641598641872406
+        ],
+        "scale_xyz": [
+          0.8785033143519978,
+          0.8785033143519978,
+          0.8785033143519978
+        ],
+        "normalized_extents_xyz": [
+          0.6631803005367382,
+          1.68,
+          0.5636465333686491
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 512660,
+        "extents_xyz": [
+          0.6632,
+          1.68,
+          0.5636
         ],
         "min_y": 0.0,
         "geometry_count": 1

@@ -238,7 +238,7 @@ def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
     coarse_img = Image.fromarray(np.clip(coarse * 28 + 128, 0, 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR)
     coarse_n = (np.asarray(coarse_img).astype(np.float32) - 128.0) / 28.0
     fine = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
-    arr += (coarse_n[:, :, None] * 4.2) + (fine[:, :, None] * 1.45)
+    arr += (coarse_n[:, :, None] * 5.4) + (fine[:, :, None] * 1.8)
 
     # Horizontal clearcoat/brush variation, stronger on the silver bus but
     # present in every paint film.
@@ -255,7 +255,7 @@ def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
     xnoise = rng.normal(0.0, 0.14, (1, w)).astype(np.float32)
     low = np.clip((yfrac - 0.62) / 0.38, 0.0, 1.0) ** 1.45
     streak_columns = 0.72 + 0.28 * np.sin(xx * 0.021 + rng.normal(0, .3)) + xnoise
-    alpha = np.clip(low * streak_columns * 0.34, 0.0, 0.42)
+    alpha = np.clip(low * streak_columns * 0.40, 0.0, 0.50)
     dust = np.array((88, 72, 52), dtype=np.float32)
     arr = arr * (1.0 - alpha[:, :, None]) + dust[None, None, :] * alpha[:, :, None]
 
@@ -277,7 +277,7 @@ def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
 
     # Paint chips and pin scratches concentrate along the lower panel edge and
     # vertical seams; tiny bright metal flecks keep them readable at 720p.
-    for _ in range(260):
+    for _ in range(380):
         x = int(rng.integers(8, w - 8))
         if rng.random() < 0.68:
             y = int(rng.integers(812, h - 12))
@@ -289,7 +289,7 @@ def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
         draw.ellipse([x - rw, y - rh, x + rw, y + rh], fill=dark)
         if rng.random() < .34:
             draw.point((x + 1, y), fill=(210, 214, 214, 95))
-    for _ in range(95):
+    for _ in range(150):
         x = int(rng.integers(0, w - 45)); y = int(rng.integers(430, 930))
         ln = int(rng.integers(8, 46))
         draw.line([(x, y), (x + ln, y + int(rng.integers(-2, 3)))], fill=(230, 230, 220, int(rng.integers(9, 27))), width=1)
@@ -532,16 +532,16 @@ def generate_livery_pbr_maps(theme: BusTheme, out_dir: Path) -> tuple[Image.Imag
     # Tangent-space micro-normal.  Seam positions mirror the manufactured panel
     # cadence baked into the albedo, but vary slightly in intensity/width.  The
     # center channel remains blue-dominant; this is a subtle relief cue only.
-    nx = rng.normal(0.0, 1.8, (h, w)).astype(np.float32)
-    ny = rng.normal(0.0, 1.4, (h, w)).astype(np.float32)
+    nx = rng.normal(0.0, 2.7, (h, w)).astype(np.float32)
+    ny = rng.normal(0.0, 2.1, (h, w)).astype(np.float32)
     for sx in range(128, w, 128):
         dist = np.abs(xx - sx)
-        groove = np.exp(-(dist / 1.5) ** 2) * (9.0 + 2.0 * math.sin(sx))
+        groove = np.exp(-(dist / 1.7) ** 2) * (15.0 + 2.5 * math.sin(sx))
         nx -= groove
         # Slight raised lip beside each pressed seam.
-        nx += np.exp(-((dist - 4.5) / 1.6) ** 2) * 3.0
+        nx += np.exp(-((dist - 5.0) / 1.8) ** 2) * 5.0
     # Horizontal press lines around the roof cap and lower skirt.
-    for sy, strength in ((86, 5.5), (97, 4.0), (451, 6.5), (457, 4.5)):
+    for sy, strength in ((86, 8.5), (97, 6.0), (451, 10.0), (457, 7.0)):
         disty = np.abs(yy - sy)
         ny -= np.exp(-(disty / 2.4) ** 2) * strength
     normal = np.zeros((h, w, 3), dtype=np.uint8)
@@ -1856,6 +1856,10 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
     # rain gutters, coach mirrors, roof marker lamps and pressed panel ribs.
     _add_round4_realism_pass(scene, meta, theme, mats)
 
+    # Round-5 realism pass: crowned/rolled roof cap, blackened window pillars
+    # narrowing the glass cage, deep-glazing reveals and roof equipment.
+    _add_round5_realism_pass(scene, meta, theme, mats)
+
 
 def _lens_dome(radius: float, depth: float, sections: int = 20) -> trimesh.Trimesh:
     """Flattened convex lamp lens dome, axis along +Z, rear rim at z=0."""
@@ -1881,14 +1885,12 @@ def _round_lamp_cluster(cx: float, cy: float, cz: float, forward: bool,
     out: list[tuple[trimesh.Trimesh, object]] = []
     # Deep cylindrical bucket with a slightly proud black bezel ring.
     bucket = trimesh.creation.cylinder(radius=main_radius * 1.13, height=.045, sections=24)
-    bucket.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2 * zsign, [1, 0, 0]))
     bucket.apply_translation([cx, cy, cz + zsign * .012])
     bezel = trimesh.creation.torus(major_radius=main_radius * 1.08, minor_radius=.012, major_sections=28, minor_sections=8)
     bezel.apply_translation([cx, cy, cz + zsign * .036])
     out.append((trimesh.util.concatenate([bucket, bezel]), mats["black"]))
     # Concave-look reflector disc (bright machined, inset) behind the lens.
     refl = trimesh.creation.cylinder(radius=main_radius * .94, height=.012, sections=24)
-    refl.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2 * zsign, [1, 0, 0]))
     refl.apply_translation([cx, cy, cz + zsign * .030])
     out.append((refl, mats["chrome"]))
     # Convex lens dome with fluted Fresnel-style concentric rings.
@@ -1907,7 +1909,6 @@ def _round_lamp_cluster(cx: float, cy: float, cz: float, forward: bool,
     sx = cx + (-math.copysign(main_radius * 1.28, cx))
     sy = cy - main_radius * .62
     s_bucket = trimesh.creation.cylinder(radius=main_radius * .58, height=.035, sections=18)
-    s_bucket.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2 * zsign, [1, 0, 0]))
     s_bucket.apply_translation([sx, sy, cz + zsign * .010])
     out.append((s_bucket, mats["black"]))
     s_lens = _lens_dome(main_radius * .52, .022)
@@ -2050,10 +2051,14 @@ def _add_round4_realism_pass(scene: trimesh.Scene, meta: dict[str, object], them
     horns = []
     for hx in (-.30, .30):
         cone = trimesh.creation.cone(radius=.052, height=.42, sections=16)
-        cone.apply_transform(trimesh.transformations.rotation_matrix(-math.pi / 2, [1, 0, 0]))
-        cone.apply_translation([hx, roof_y + .075, front_z + .55])
+        # trimesh cone axes run along Z with the apex toward +Z.  The old
+        # X-axis rotation stood them upright like white spikes; real roof air
+        # horns are near-horizontal trumpets aimed forward over the windshield.
+        # Flip the apex toward the bus front (-Z) and tilt very slightly down.
+        cone.apply_transform(trimesh.transformations.rotation_matrix(math.pi + math.radians(4.0), [0, 1, 0]))
+        cone.apply_translation([hx, roof_y + .085, front_z + .42])
         horns.append(cone)
-        horns.append(make_cylinder_between(np.array([hx, roof_y + .02, front_z + .60]), np.array([hx, roof_y + .075, front_z + .62]), .028, 10))
+        horns.append(make_cylinder_between(np.array([hx, roof_y + .02, front_z + .60]), np.array([hx, roof_y + .085, front_z + .58]), .028, 10))
     add(trimesh.util.concatenate(horns), mats["chrome"], "Roof_Air_Horns")
 
     # --- Front windshield wipers (paired, parked) ------------------------------
@@ -2084,6 +2089,154 @@ def _add_round4_realism_pass(scene: trimesh.Scene, meta: dict[str, object], them
     for gx in np.linspace(-.40, .40, 9):
         grille.append(make_cylinder_between(np.array([gx, .40, gz]), np.array([gx, .74, gz]), .005, 5))
     add(trimesh.util.concatenate(grille), mats["chassis"], "Front_Grille_Mesh_Lattice")
+
+
+def _crowned_roof_shell(x_half: float, z0: float, z1: float, roof_y: float,
+                        crown: float = .115, edge_drop: float = .115, nx: int = 18, nz: int = 10) -> trimesh.Trimesh:
+    """Curved roof-cap shell: parabolic crown across X, rolled-down side edges.
+
+    The CC0 donor bus has a perfectly flat slab roof meeting the sidewalls at a
+    sharp 90-degree arris, which is a large part of the "toy bus" read.  Real
+    Ashok Leyland/Lanka Ashok coach bodies have a visibly crowned roof rolling
+    into rounded cant rails.  This shell drapes over the flat donor roof: the
+    cross-section peaks at the centerline and curves down past the roof/side
+    corner so the silhouette edge is a soft roll instead of a hard line.  Both
+    face windings are emitted so the thin shell is visible from every angle.
+    """
+    xs = np.linspace(-x_half, x_half, nx)
+    zs = np.linspace(z0, z1, nz)
+    verts: list[list[float]] = []
+    for z in zs:
+        for x in xs:
+            t = x / x_half
+            y = roof_y + .018 + crown * (1.0 - t * t)
+            # Rolled edge: outside |t|>0.86 the profile turns downward around
+            # the roof-to-side corner, hiding the sharp donor arris entirely.
+            edge = max(0.0, (abs(t) - .86) / .14)
+            y -= edge_drop * edge * edge
+            verts.append([x, y, z])
+    faces: list[list[int]] = []
+    for zi in range(nz - 1):
+        for xi in range(nx - 1):
+            a = zi * nx + xi
+            b = a + 1
+            c = a + nx
+            d = c + 1
+            faces.append([a, c, d])
+            faces.append([a, d, b])
+    faces = faces + [list(reversed(f)) for f in faces]
+    return trimesh.Trimesh(vertices=np.array(verts, dtype=np.float64), faces=np.array(faces, dtype=np.int64), process=False)
+
+
+def _add_round5_realism_pass(scene: trimesh.Scene, meta: dict[str, object], theme: BusTheme, mats: dict[str, object]) -> None:
+    """Round-5 sculptural pass against the remaining slab/glass-cage read.
+
+    The round-4 critic still read the hero buses as flat-sided boxes with a
+    uniform transparent glass cage.  This pass attacks the silhouette itself:
+    a crowned/rolled roof cap replaces the slab roofline, blackened pillar
+    covers narrow the window band into separate tinted sashes, roof equipment
+    (AC pods, hatches, marker rail) breaks the roof plane, and all of it stays
+    clear of the Wheel_*/Door_* rig nodes.
+    """
+    side_x = float(meta["side_x"])
+    front_z = float(meta["front_z"])
+    rear_z = float(meta["rear_z"])
+    roof_y = float(meta["roof_y"])
+
+    mats.setdefault("ac_casing", make_pbr_mat("RoofUnitCasing", rgba=(216, 220, 222, 255), metallic=0.04, roughness=0.52))
+    mats.setdefault("ac_vent", make_pbr_mat("RoofUnitVentGrille", rgba=(58, 62, 66, 255), metallic=0.30, roughness=0.66))
+    mats.setdefault("pillar_black", make_pbr_mat("BlackenedWindowPillar", rgba=(16, 18, 21, 255), metallic=0.10, roughness=0.55))
+
+    def add(mesh: trimesh.Trimesh, mat: object, name: str) -> None:
+        scene.add_geometry(apply_solid_mat(mesh, mat), node_name=name)
+
+    # --- Crowned roof cap with rolled side edges ------------------------------
+    cap = _crowned_roof_shell(side_x + .055, front_z + .34, rear_z - .30, roof_y)
+    add(cap, mats["roof"], "Round5_Crowned_Roof_Cap")
+
+    # Rounded brow/hairline tubes where the roof cap meets the front and rear
+    # faces: a soft rolled edge instead of the donor's hard sheet-metal corner.
+    brows = []
+    for zc, zsign in ((front_z + .36, -1.0), (rear_z - .32, 1.0)):
+        pts = []
+        for xi in np.linspace(-side_x - .02, side_x + .02, 15):
+            t = xi / (side_x + .055)
+            y = roof_y + .015 + .115 * (1.0 - t * t)
+            edge = max(0.0, (abs(t) - .86) / .14)
+            y -= .115 * edge * edge
+            pts.append(np.array([xi, y - .012, zc + zsign * .012]))
+        brows.append(tube_polyline(pts, .030, 10))
+    add(trimesh.util.concatenate(brows), mats["roof"], "Round5_Roof_Edge_Brows")
+
+    # --- Roof equipment: twin low-profile AC pods, hatches and vent grilles ---
+    crown_at = lambda x: roof_y + .018 + .115 * (1.0 - (x / (side_x + .055)) ** 2)  # noqa: E731
+    pods = []
+    vents = []
+    for zc in (-1.55, 1.85):
+        py = crown_at(0.0)
+        pod = make_chamfered_box(0.0, py + .085, zc, 1.06, .19, 2.30, .055)
+        pods.append(pod)
+        # Side vent grille slats recessed into each pod flank.
+        for vx in (-.535, .535):
+            for k in range(5):
+                vents.append(make_box(vx * 1.0, py + .075, zc - .72 + k * .30, .018, .045, .18))
+        # Fan recess ring on the pod top.
+        ring = trimesh.creation.torus(major_radius=.26, minor_radius=.018, major_sections=24, minor_sections=8)
+        ring.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [1, 0, 0]))
+        ring.apply_translation([0.0, py + .183, zc + .35])
+        vents.append(ring)
+        cap_disc = trimesh.creation.cylinder(radius=.24, height=.014, sections=24)
+        # trimesh cylinders are Z-axis aligned; rotate flat so the fan cowl
+        # lies horizontally on the pod roof instead of standing vertically.
+        cap_disc.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [1, 0, 0]))
+        cap_disc.apply_translation([0.0, py + .183, zc + .35])
+        vents.append(cap_disc)
+    # Low-profile emergency/ventilation hatches between the pods.
+    for zc in (-.15, 3.05):
+        py = crown_at(0.0)
+        pods.append(make_chamfered_box(0.0, py + .035, zc, .62, .07, .58, .03))
+    add(trimesh.util.concatenate(pods), mats["ac_casing"], "Roof_AC_Pods_And_Hatches")
+    add(trimesh.util.concatenate(vents), mats["ac_vent"], "Roof_AC_Vent_Grilles")
+
+    # --- Blackened pillar covers: narrow the glass cage into tinted sashes ----
+    # The donor glazing is one continuous floor-to-roof band; real coach bodies
+    # have substantial body-colour/blackened pillars between sliding sashes.
+    # These shallow charcoal covers sit just proud of the glass plane at every
+    # window-span boundary, visually narrowing each glazed unit and giving the
+    # reflection band a manufactured rhythm instead of a uniform glass cage.
+    window_spans = [(-3.62, -2.72), (-2.42, -1.52), (-1.22, -.32), (.02, .92), (1.55, 2.48), (2.82, 4.34)]
+    wy0, wy1 = 1.54, 2.46
+    boundaries: set[float] = set()
+    for z0, z1 in window_spans:
+        boundaries.add(round(z0, 3))
+        boundaries.add(round(z1, 3))
+    pillars = []
+    for side in (-1.0, 1.0):
+        xp = side * (side_x + .016)
+        for zb in sorted(boundaries):
+            # The left-side door apertures already have deep manufactured gaps;
+            # keep their moving panels unobstructed.
+            if side < 0 and ((-4.62 < zb < -3.66) or (.48 < zb < 1.48)):
+                continue
+            w = .085 if zb not in (-3.62, 4.34) else .12
+            pillars.append(make_box(xp, (wy0 + wy1) * .5, zb, .014, wy1 - wy0, w))
+    # Continuous blacked-out band below the sill line ties the pillars together
+    # and seats the glass visually deeper into the body.
+    for side in (-1.0, 1.0):
+        xp = side * (side_x + .014)
+        pillars.append(make_box(xp, wy0 - .035, -.10, .012, .09, 8.9))
+    add(trimesh.util.concatenate(pillars), mats["pillar_black"], "Blackened_Window_Pillars")
+
+    # --- Deep-glazing shadow reveal -------------------------------------------
+    # A thin dark recess ring inside the top of the window aperture fakes the
+    # 40-60 mm real glazing setback: the glass reads as seated inside the body
+    # shell rather than coplanar with the outer skin.
+    reveals = []
+    for side in (-1.0, 1.0):
+        xr = side * (side_x + .008)
+        for z0, z1 in window_spans:
+            reveals.append(make_box(xr, wy1 + .012, (z0 + z1) * .5, .010, .05, (z1 - z0) - .04))
+    add(trimesh.util.concatenate(reveals), mats["black"], "Window_Top_Shadow_Reveals")
 
 
 def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: BusTheme, mats: dict[str, object]) -> None:
@@ -2247,17 +2400,25 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             # Convert it to a very light smoked-glass reflection layer so the
             # physically separate glass mesh, seats, passengers, poles and RHD
             # cab remain visible while low-angle highlights still read.
-            pbr.baseColorFactor = [srgb01_to_linear(.055), srgb01_to_linear(.105), srgb01_to_linear(.135), .20]
-            pbr.metallicFactor = .30; pbr.roughnessFactor = .035
+            pbr.baseColorFactor = [srgb01_to_linear(.045), srgb01_to_linear(.085), srgb01_to_linear(.115), .26]
+            pbr.metallicFactor = .34; pbr.roughnessFactor = .030
             mat.alphaMode = "BLEND"; mat.doubleSided = True
         elif name == "glass":
-            # Dark, low-roughness glazing with substantial transparency.  The
-            # prior 56%-alpha blue-grey sheet became a pale opaque windshield
-            # under even mild showcase fill; this tuning preserves specular
-            # reflections while allowing seats, poles, curtains and the RHD cab
-            # to remain visible through the glass.
-            pbr.baseColorFactor = [srgb01_to_linear(.12), srgb01_to_linear(.24), srgb01_to_linear(.31), .38]
-            pbr.metallicFactor = .22; pbr.roughnessFactor = .028
+            # Round-5: the round-4 critic read the broad transparent glazing as
+            # a see-through glass cage with a toy-like interior fully exposed.
+            # Real tropical private-bus glass is deeply tinted solar film:
+            # mostly reflective/dark from outside, with interior shapes only
+            # hinted at close range.  Raise opacity substantially, deepen the
+            # blue-green tint and strengthen the low-roughness specular skin so
+            # sun/sky reflections dominate the side band.  The interior seats,
+            # poles and occupants remain faintly visible at grazing angles.
+            # Gameplay constraint: the driver-cockpit camera looks out through
+            # this same material, so opacity is raised only as far as forward
+            # visibility tolerates (.45 vs the old .38); the stronger exterior
+            # tint read instead comes from the darker colour, higher metallic
+            # specular skin and the new geometric pillar/reveal depth cues.
+            pbr.baseColorFactor = [srgb01_to_linear(.11), srgb01_to_linear(.20), srgb01_to_linear(.26), .45]
+            pbr.metallicFactor = .30; pbr.roughnessFactor = .024
             mat.alphaMode = "BLEND"; mat.doubleSided = True
         elif name in {"light_front_body", "lamp_amber_body", "lamp_red_body", "light_rear_body"}:
             pbr.roughnessFactor = .08
@@ -2358,6 +2519,14 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
             "lower panels given pressed sheet-metal swage ribs that pause at wheel arches and door apertures",
             "articulated coach mirrors (steel tube arms, chamfered housings, angled mirror-glass faces), paired front windshield wipers, roof marker lamps, twin air horns, fuel filler flap and front grille lattice added",
             "all additions are static visual geometry; Wheel_FL/FR/RL/RR, Door_Front, Door_Rear and SteeringWheel rig nodes are untouched",
+        ],
+        "round5_visual_work": [
+            "crowned parabolic roof cap with rolled side edges replaces the slab roofline silhouette, with rounded front/rear brow tubes",
+            "blackened window pillar covers and continuous sill band break the uniform glass cage into separate deeply tinted sashes",
+            "dark top shadow reveals seat the glazing visually deeper into the body shell",
+            "twin low-profile roof AC pods with vent grilles/fan recesses plus ventilation hatches break up the roof plane",
+            "glazing opacity/specularity rebalanced toward solar-film tinted glass while preserving driver-cockpit outward visibility",
+            "livery micro-normal panel grooves/press lines and weathering chips/grime/streaks strengthened against the flat vector-decal read",
         ],
         "outputs": {
             str((path if path.is_absolute() else REPO_ROOT / path).relative_to(REPO_ROOT)): {
