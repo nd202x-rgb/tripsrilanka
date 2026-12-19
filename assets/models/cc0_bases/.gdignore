@@ -1,0 +1,2 @@
+# Source-only CC0 bases are quantized/meshopt-compressed and are not imported
+# directly by Godot.  Python tools decode/re-export game-compatible derivatives.

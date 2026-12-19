@@ -1,0 +1,330 @@
+{
+  "generated_by": "tools/build_environment_round4_assets.py",
+  "license_summary": "All listed source models are staged Mint.gg/tevy.dev CC0 assets; derivatives preserve embedded PBR texture payloads.",
+  "integration_notes": [
+    "Use realistic palms for close/mid evidence rows; reserve procedural coconut_palm_a/b/c only for distant filler.",
+    "Use tevy LOD0 banana/bamboo/tree-fern/mangrove and grass/fern/rock assets in dense natural clusters informed by vegetation_cluster_mask.png.",
+    "Street clutter is ground-registered and horizontally centered; yaw/position it manually outside traffic collision paths.",
+    "Do not place stalls randomly on roadway/sidewalk centerlines; use shopfront edges, bus-stop verges and market pull-offs."
+  ],
+  "validation": {
+    "trimesh_transform_check": "all 8 round-4 Mint entries passed during generation: embedded image/material payload retained, min_y approximately 0, height within 0.03m of target",
+    "godot_headless_parse": "godot4 --headless --path . --quit exited 0",
+    "godot_editor_import": "godot4 --headless --editor --path . --quit exited 0 and generated .glb.import plus diffuse/normal/orm texture import sidecars",
+    "godot_gl_runtime_smoke": "xvfb-run godot4 instantiated both realistic palms and representative street clutter successfully under Mesa llvmpipe OpenGL 4.5; screenshot was temporary only and not committed",
+    "known_warning": "editor import emitted one generic non-finite-face LOD-generation warning; direct accessor audit of the 8 converted GLBs found zero non-finite POSITION/NORMAL/TEXCOORD_0 values"
+  },
+  "assets": [
+    {
+      "output": "assets/models/environment/coconut_palm_realistic_a.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_new_environment/coconut-palm-tree.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/coconut-palm-tree.glb",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg coconut-palm-tree, CC0 1.0",
+      "use": "hero/midground realistic coconut palm; fuller crown",
+      "target_height_m": 11.0,
+      "dimensions_m": [
+        5.709,
+        11.0,
+        5.679
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true
+    },
+    {
+      "output": "assets/models/environment/coconut_palm_realistic_b.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_new_environment/tropical-coconut-palm.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/tropical-coconut-palm.glb",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg tropical-coconut-palm, CC0 1.0",
+      "use": "hero/midground realistic coconut palm; ragged natural variant",
+      "target_height_m": 8.8,
+      "dimensions_m": [
+        5.645,
+        8.8,
+        5.38
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true
+    },
+    {
+      "output": "assets/models/environment/street_tea_stall.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_street_clutter/indian-tea-stall.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/indian-tea-stall.glb",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg indian-tea-stall, CC0 1.0",
+      "use": "small roadside tea stall/shopfront dressing",
+      "target_height_m": 2.8,
+      "dimensions_m": [
+        2.644,
+        2.8,
+        2.037
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true
+    },
+    {
+      "output": "assets/models/environment/street_food_cart_a.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_street_clutter/indian-street-food-cart.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/indian-street-food-cart.glb",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg indian-street-food-cart, CC0 1.0",
+      "use": "compact roadside food cart",
+      "target_height_m": 1.7,
+      "dimensions_m": [
+        0.87,
+        1.7,
+        1.154
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true
+    },
+    {
+      "output": "assets/models/environment/street_food_cart_b.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_street_clutter/street-food-cart.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/street-food-cart.glb",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg street-food-cart, CC0 1.0",
+      "use": "narrow roadside food cart variant",
+      "target_height_m": 1.65,
+      "dimensions_m": [
+        0.741,
+        1.65,
+        1.502
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true
+    },
+    {
+      "output": "assets/models/environment/street_fruit_vendor_cart.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_street_clutter/street-vendor-with-fruit-cart.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/street-vendor-with-fruit-cart.glb",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg street-vendor-with-fruit-cart, CC0 1.0",
+      "use": "fruit-vendor cart for bus-stop/market verges",
+      "target_height_m": 1.65,
+      "dimensions_m": [
+        1.05,
+        1.65,
+        1.695
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true
+    },
+    {
+      "output": "assets/models/environment/street_warung_stall.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_street_clutter/indonesian-warung-stall.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/indonesian-warung-stall.glb",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg indonesian-warung-stall, CC0 1.0",
+      "use": "larger tropical roadside stall",
+      "target_height_m": 2.6,
+      "dimensions_m": [
+        2.942,
+        2.6,
+        3.042
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true
+    },
+    {
+      "output": "assets/models/environment/street_newspaper_box.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_street_clutter/newspaper-vending-box.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/newspaper-vending-box.glb",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg newspaper-vending-box, CC0 1.0",
+      "use": "small utility/news box street clutter",
+      "target_height_m": 1.3,
+      "dimensions_m": [
+        0.87,
+        1.3,
+        0.878
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true
+    }
+  ],
+  "existing_tevy_lod0_assets": [
+    {
+      "output": "assets/models/environment/banana_plant.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev banana-plant-lod0, CC0",
+      "use": "close/mid banana clusters",
+      "dimensions_m": [
+        4.986,
+        4.227,
+        4.957
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "requires_mesh_quantization": false
+    },
+    {
+      "output": "assets/models/environment/bamboo_clump.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev bamboo-clump-lod0, CC0",
+      "use": "close/mid bamboo screen clusters",
+      "dimensions_m": [
+        7.666,
+        6.392,
+        8.336
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "requires_mesh_quantization": false
+    },
+    {
+      "output": "assets/models/environment/tree_fern.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev tree-fern-lod0, CC0",
+      "use": "shaded understorey/midground",
+      "dimensions_m": [
+        5.039,
+        5.476,
+        5.871
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "requires_mesh_quantization": false
+    },
+    {
+      "output": "assets/models/environment/mangrove_tree.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev mangrove-tree-lod0, CC0",
+      "use": "large specimen/wet-verge tree",
+      "dimensions_m": [
+        8.552,
+        9.086,
+        10.694
+      ],
+      "embedded_images": 4,
+      "materials": 3,
+      "requires_mesh_quantization": false
+    },
+    {
+      "output": "assets/models/environment/grass_clump.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev grass-clump-lod0, CC0",
+      "use": "foreground grass tufts",
+      "dimensions_m": [
+        0.925,
+        0.708,
+        0.993
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "requires_mesh_quantization": false
+    },
+    {
+      "output": "assets/models/environment/bracken_fern.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev bracken-fern-lod0, CC0",
+      "use": "foreground/midground fern understory",
+      "dimensions_m": [
+        2.352,
+        0.968,
+        2.127
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "requires_mesh_quantization": false
+    },
+    {
+      "output": "assets/models/environment/elephant_ear_plant.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev elephant-ear-plant-lod0, CC0",
+      "use": "broadleaf foreground accents",
+      "dimensions_m": [
+        2.469,
+        1.594,
+        2.409
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "requires_mesh_quantization": false
+    },
+    {
+      "output": "assets/models/environment/meadow_grass_patch.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev meadow-grass-patch-lod0, CC0",
+      "use": "low ground-cover patches",
+      "dimensions_m": [
+        1.886,
+        0.761,
+        1.954
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "requires_mesh_quantization": false
+    },
+    {
+      "output": "assets/models/environment/red_oat_grass_clump.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev red-oat-grass-clump-lod0, CC0",
+      "use": "dry verge grass variation",
+      "dimensions_m": [
+        0.979,
+        0.985,
+        0.93
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "requires_mesh_quantization": false
+    },
+    {
+      "output": "assets/models/environment/mossy_rocks.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev mossy-rocks-lod0, CC0",
+      "use": "small rock/verge detail",
+      "dimensions_m": [
+        1.143,
+        0.345,
+        0.729
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "requires_mesh_quantization": false
+    },
+    {
+      "output": "assets/models/environment/cliff_face.glb",
+      "generated_by": "tools/build_tropical_environment_assets.py",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev cliff-face-lod0, CC0",
+      "use": "large cutting/rock-face background",
+      "dimensions_m": [
+        36.231,
+        26.195,
+        10.267
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "requires_mesh_quantization": false
+    }
+  ]
+}

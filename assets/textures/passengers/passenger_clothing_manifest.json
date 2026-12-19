@@ -1,0 +1,63 @@
+{
+  "source": "casual_walker_albedo_source.png extracted from CC0 casual-walker-lod0.glb",
+  "method": "targeted garment-island color remap; rig/mesh/skin/hair unchanged",
+  "license": "CC0 derivative of the documented tevy casual walker asset",
+  "variants": {
+    "ochre": {
+      "file": "casual_walker_clothes_ochre.png",
+      "description": "ochre shirt with deep blue trousers",
+      "shirt_rgb": [
+        172,
+        101,
+        38
+      ],
+      "trousers_rgb": [
+        22,
+        38,
+        58
+      ]
+    },
+    "teal": {
+      "file": "casual_walker_clothes_teal.png",
+      "description": "teal shirt with brown trousers",
+      "shirt_rgb": [
+        30,
+        116,
+        103
+      ],
+      "trousers_rgb": [
+        76,
+        48,
+        28
+      ]
+    },
+    "cream": {
+      "file": "casual_walker_clothes_cream.png",
+      "description": "cream shirt with blue trousers",
+      "shirt_rgb": [
+        184,
+        169,
+        130
+      ],
+      "trousers_rgb": [
+        22,
+        48,
+        82
+      ]
+    },
+    "maroon": {
+      "file": "casual_walker_clothes_maroon.png",
+      "description": "maroon shirt with olive trousers",
+      "shirt_rgb": [
+        132,
+        34,
+        39
+      ],
+      "trousers_rgb": [
+        55,
+        68,
+        43
+      ]
+    }
+  }
+}

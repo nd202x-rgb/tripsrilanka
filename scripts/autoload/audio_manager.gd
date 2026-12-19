@@ -44,10 +44,25 @@ var rain_player: AudioStreamPlayer
 
 
 func _ready() -> void:
+	# Dummy/headless validation cannot mix audio and otherwise leaves active WAV
+	# playback objects allocated at immediate --quit shutdown. Interactive runs
+	# initialize the complete soundscape normally.
+	if DisplayServer.get_name() == "headless":
+		return
 	_load_all_streams()
 	_create_players()
 	_start_ambience()
 	set_vehicle_audio(GameState.selected_vehicle_id)
+
+
+func _exit_tree() -> void:
+	# Explicitly release active playback objects before autoload teardown; this
+	# avoids spurious ObjectDB leak warnings when movie recordings quit cleanly.
+	for p: AudioStreamPlayer in [engine_player, horn_player, sfx_air_brake_player, sfx_door_player, sfx_bell_player, ambience_player, rain_player]:
+		if p != null and is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	_streams.clear()
 
 
 func _load_all_streams() -> void:

@@ -18,8 +18,45 @@ var _temp_label: Label
 var _cam_label: Label
 var _aux_label: Label
 
+var _route_title: Label
+var _route_next: Label
+var _route_pax: Label
+var _route_money: Label
+var _route_prompt: Label
+var _route_update_accum: float = 0.0
+
+var _challenge_title: Label
+var _challenge_detail: Label
+var _challenge_score: Label
+var _challenge_panel: PanelContainer
+var _camera_panel: PanelContainer
+var _top_panel: PanelContainer
+var _route_panel: PanelContainer
+var _instrument_panel: PanelContainer
+
 var _active_vehicle_name: String = "Ashok Leyland Viking Private Bus"
 var _active_route_label: String = "ROUTE 187 • PRIVATE EXPRESS"
+
+# Transient high-visibility route event flash (route completion/loop restart,
+# big fare bonuses).  While active it overrides the contextual prompt line so
+# the player always sees loop/restart events instead of them passing silently.
+var _flash_text: String = ""
+var _flash_timer: float = 0.0
+
+
+func flash_route_message(text: String, duration: float = 6.0) -> void:
+	_flash_text = text
+	_flash_timer = duration
+	if _route_prompt != null:
+		_route_prompt.text = text
+		_route_prompt.add_theme_color_override("font_color", Color(1.0, 0.72, 0.20))
+
+
+func _process(delta: float) -> void:
+	if _flash_timer > 0.0:
+		_flash_timer -= delta
+		if _flash_timer <= 0.0:
+			_flash_text = ""
 
 
 func _ready() -> void:
@@ -65,6 +102,7 @@ func _build_ui() -> void:
 	top_panel.offset_top = 14.0
 	top_panel.offset_bottom = 74.0
 	root.add_child(top_panel)
+	_top_panel = top_panel
 
 	var top_vbox := VBoxContainer.new()
 	top_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -84,8 +122,101 @@ func _build_ui() -> void:
 	_loc_sub.text = "Ashok Leyland Viking Private Bus  |  0.00 km  |  ROUTE 187"
 	top_vbox.add_child(_loc_sub)
 
+	# 1b. TOP-CENTER ROUTE & NEXT-STOP BANNER (dark-glass blue-accent, gold LKR)
+	var route_panel := PanelContainer.new()
+	route_panel.add_theme_stylebox_override("panel", _make_glass_style(Color(0.16, 0.70, 1.0, 0.88)))
+	route_panel.anchor_left = 0.5
+	route_panel.anchor_right = 0.5
+	route_panel.anchor_top = 0.0
+	route_panel.anchor_bottom = 0.0
+	route_panel.offset_left = -330.0
+	route_panel.offset_right = 330.0
+	route_panel.offset_top = 82.0
+	route_panel.offset_bottom = 152.0
+	root.add_child(route_panel)
+	_route_panel = route_panel
+
+	var rvbox := VBoxContainer.new()
+	rvbox.add_theme_constant_override("separation", 1)
+	route_panel.add_child(rvbox)
+
+	_route_title = Label.new()
+	_route_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_route_title.add_theme_font_size_override("font_size", 14)
+	_route_title.add_theme_color_override("font_color", Color(0.42, 0.86, 1.0))
+	_route_title.text = "ROUTE 187  •  Colombo Fort → Katunayake"
+	rvbox.add_child(_route_title)
+
+	var mid_row := HBoxContainer.new()
+	mid_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid_row.add_theme_constant_override("separation", 18)
+	rvbox.add_child(mid_row)
+
+	_route_next = Label.new()
+	_route_next.add_theme_font_size_override("font_size", 13)
+	_route_next.add_theme_color_override("font_color", Color(0.94, 0.97, 1.0))
+	_route_next.text = "NEXT: —"
+	mid_row.add_child(_route_next)
+
+	_route_pax = Label.new()
+	_route_pax.add_theme_font_size_override("font_size", 13)
+	_route_pax.add_theme_color_override("font_color", Color(0.68, 0.95, 1.0))
+	_route_pax.text = "PAX 0/54"
+	mid_row.add_child(_route_pax)
+
+	_route_money = Label.new()
+	_route_money.add_theme_font_size_override("font_size", 13)
+	_route_money.add_theme_color_override("font_color", Color(1.0, 0.80, 0.25))
+	_route_money.text = "Rs. 0  |  WALLET Rs. 250000"
+	mid_row.add_child(_route_money)
+
+	_route_prompt = Label.new()
+	_route_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_route_prompt.add_theme_font_size_override("font_size", 13)
+	_route_prompt.add_theme_color_override("font_color", Color(0.35, 1.0, 0.55))
+	_route_prompt.text = ""
+	rvbox.add_child(_route_prompt)
+
+	# 1c. TOP-RIGHT CHALLENGE OBJECTIVE PANEL (input-driven, non-overlapping)
+	var ch_panel := PanelContainer.new()
+	ch_panel.name = "ChallengePanel"
+	ch_panel.add_theme_stylebox_override("panel", _make_glass_style(Color(0.32, 0.50, 1.0, 0.82)))
+	ch_panel.anchor_left = 1.0
+	ch_panel.anchor_right = 1.0
+	ch_panel.anchor_top = 0.0
+	ch_panel.anchor_bottom = 0.0
+	ch_panel.offset_left = -382.0
+	ch_panel.offset_right = -18.0
+	ch_panel.offset_top = 160.0
+	ch_panel.offset_bottom = 238.0
+	root.add_child(ch_panel)
+	_challenge_panel = ch_panel
+
+	var ch_vbox := VBoxContainer.new()
+	ch_vbox.add_theme_constant_override("separation", 1)
+	ch_panel.add_child(ch_vbox)
+
+	_challenge_title = Label.new()
+	_challenge_title.add_theme_font_size_override("font_size", 13)
+	_challenge_title.add_theme_color_override("font_color", Color(0.50, 0.86, 1.0))
+	_challenge_title.text = "CHALLENGES  [7] TIME  [8] SMOOTH  [9] PARK"
+	ch_vbox.add_child(_challenge_title)
+
+	_challenge_detail = Label.new()
+	_challenge_detail.add_theme_font_size_override("font_size", 12)
+	_challenge_detail.add_theme_color_override("font_color", Color(0.91, 0.96, 1.0))
+	_challenge_detail.text = "Free roam — press a challenge key"
+	ch_vbox.add_child(_challenge_detail)
+
+	_challenge_score = Label.new()
+	_challenge_score.add_theme_font_size_override("font_size", 12)
+	_challenge_score.add_theme_color_override("font_color", Color(1.0, 0.78, 0.26))
+	_challenge_score.text = "[0] Cancel"
+	ch_vbox.add_child(_challenge_score)
+
 	# 2. BOTTOM-LEFT CAMERA & AUXILIARY STATUS STRIP
 	var bl_panel := PanelContainer.new()
+	bl_panel.name = "CameraStatusPanel"
 	bl_panel.add_theme_stylebox_override("panel", _make_glass_style(Color(0.16, 0.54, 0.92, 0.78)))
 	bl_panel.anchor_left = 0.0
 	bl_panel.anchor_right = 0.0
@@ -96,6 +227,7 @@ func _build_ui() -> void:
 	bl_panel.offset_top = -92.0
 	bl_panel.offset_bottom = -18.0
 	root.add_child(bl_panel)
+	_camera_panel = bl_panel
 
 	var bl_vbox := VBoxContainer.new()
 	bl_panel.add_child(bl_vbox)
@@ -124,6 +256,7 @@ func _build_ui() -> void:
 	br_panel.offset_top = -152.0
 	br_panel.offset_bottom = -18.0
 	root.add_child(br_panel)
+	_instrument_panel = br_panel
 
 	var br_vbox := VBoxContainer.new()
 	br_vbox.add_theme_constant_override("separation", 5)
@@ -211,6 +344,25 @@ func _build_ui() -> void:
 	metrics_row.add_child(_temp_label)
 
 
+func set_evidence_compact(enabled: bool) -> void:
+	# Beauty-evidence captures preserve the route/door/speed telemetry but remove
+	# nonessential challenge chrome and collapse camera-help text.  This is only a
+	# presentation mode; normal gameplay HUD functionality remains unchanged.
+	if _challenge_panel != null:
+		_challenge_panel.visible = not enabled
+	if _camera_panel != null:
+		_camera_panel.offset_top = -55.0 if enabled else -92.0
+	if _cam_label != null:
+		_cam_label.visible = not enabled
+	# Scale the necessary evidence telemetry around each panel centre.  At 720p
+	# it remains legible but no longer consumes the cinematic composition.
+	for spec: Array in [[_top_panel, Vector2(290.0, 30.0), 0.80], [_route_panel, Vector2(330.0, 35.0), 0.82], [_instrument_panel, Vector2(161.0, 67.0), 0.88]]:
+		var panel: PanelContainer = spec[0] as PanelContainer
+		if panel != null:
+			panel.pivot_offset = spec[1] as Vector2
+			panel.scale = Vector2.ONE * (float(spec[2]) if enabled else 1.0)
+
+
 func update_telemetry(data: Dictionary) -> void:
 	if _speed_label == null:
 		return
@@ -281,3 +433,70 @@ func update_location(lm: Dictionary, dist_m: float = 0.0) -> void:
 	_loc_title.text = "%s  •  %s" % [en, si] if not si.is_empty() else en
 	var km: float = maxf(0.0, dist_m / 1000.0)
 	_loc_sub.text = "%s  |  %.2f km  |  %s" % [_active_vehicle_name, km, _active_route_label]
+
+
+func update_route_status(status: Dictionary) -> void:
+	if _route_title == null or status.is_empty():
+		return
+	var num: String = str(status.get("route_number", "187"))
+	var od: String = str(status.get("origin_destination", ""))
+	var arrow_od: String = od.replace(" - ", " → ")
+	_route_title.text = "ROUTE %s  •  %s" % [num, arrow_od]
+
+	var dist_m: float = float(status.get("distance_m", -1.0))
+	var dist_txt: String = "—"
+	if dist_m >= 0.0:
+		dist_txt = "%d m" % int(dist_m) if dist_m < 1000.0 else "%.1f km" % (dist_m / 1000.0)
+	_route_next.text = "NEXT: %s • %s" % [str(status.get("next_stop_name", "—")), dist_txt]
+	_route_pax.text = "PAX %d/%d" % [int(status.get("passengers_onboard", 0)), int(status.get("passenger_capacity", 54))]
+	if str(status.get("route_id", "")) == "tuktuk_local":
+		_route_money.text = "METER Rs. %d  |  INCOME Rs. %d  |  WALLET Rs. %d" % [int(status.get("meter_fare_lkr", 0)), int(status.get("income_lkr", 0)), int(status.get("wallet_lkr", 0))]
+	else:
+		_route_money.text = "INCOME Rs. %d  |  WALLET Rs. %d" % [int(status.get("income_lkr", 0)), int(status.get("wallet_lkr", 0))]
+
+	var prompt_txt: String = str(status.get("prompt", ""))
+	if not _flash_text.is_empty():
+		# Route completion / loop-restart flash takes priority over the ordinary
+		# contextual prompt for its full duration — never silently reset.
+		prompt_txt = _flash_text
+		_route_prompt.add_theme_color_override("font_color", Color(1.0, 0.72, 0.20))
+	_route_prompt.text = prompt_txt
+	if not _flash_text.is_empty():
+		pass # flash colour already applied above
+	elif bool(status.get("boarding", false)):
+		_route_prompt.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
+	elif prompt_txt.begins_with("STOP COMPLETE"):
+		_route_prompt.add_theme_color_override("font_color", Color(0.40, 1.0, 0.55))
+	elif not prompt_txt.is_empty():
+		_route_prompt.add_theme_color_override("font_color", Color(0.45, 0.90, 1.0))
+
+
+func update_challenge_status(status: Dictionary) -> void:
+	if _challenge_title == null:
+		return
+	if not bool(status.get("active", false)):
+		_challenge_title.text = "CHALLENGES  [7] TIME  [8] SMOOTH  [9] PARK"
+		_challenge_detail.text = str(status.get("hint", "Free roam"))
+		var msg: String = str(status.get("message", ""))
+		_challenge_score.text = msg if not msg.is_empty() else "[0] Cancel"
+		return
+
+	var cid: String = str(status.get("challenge_id", ""))
+	_challenge_title.text = str(status.get("challenge_name", "CHALLENGE"))
+	match cid:
+		"time_trial":
+			var remain: float = float(status.get("time_remaining_s", 0.0))
+			_challenge_detail.text = "TIME %02d:%02d  •  NEXT %s  •  CPT %d" % [int(remain / 60.0), int(remain) % 60, str(status.get("next_checkpoint", "—")), int(status.get("checkpoint_count", 0))]
+			var best: float = float(status.get("best_time_s", 0.0))
+			_challenge_score.text = "BEST —" if best <= 0.0 else "BEST %02d:%02d" % [int(best / 60.0), int(best) % 60]
+		"smooth_transport":
+			_challenge_detail.text = "SMOOTHNESS %.0f%%  •  HARSH %d  •  COLLISIONS %d" % [float(status.get("smoothness", 100.0)), int(status.get("harsh_events", 0)), int(status.get("collisions", 0))]
+			_challenge_score.text = str(status.get("objective", ""))
+		"precision_parking":
+			var grade: String = str(status.get("best_grade", "—"))
+			_challenge_detail.text = "BEST %s %.0f%%  •  STOPS %d" % [grade, float(status.get("best_score", 0.0)), int(status.get("stops_completed", 0))]
+			var fb: String = str(status.get("feedback", ""))
+			_challenge_score.text = fb if not fb.is_empty() else str(status.get("objective", ""))
+		_:
+			_challenge_detail.text = str(status.get("objective", ""))
+			_challenge_score.text = str(status.get("message", ""))

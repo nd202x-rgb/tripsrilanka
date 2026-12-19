@@ -1,0 +1,64 @@
+{
+  "generator": "tools/build_custom_buses.py",
+  "license_summary": "CC0 tevy.dev city-bus mesh derivative plus original procedurally generated liveries, textures, mechanical detail and occupant geometry. No copyrighted/reference-game assets are used.",
+  "base_asset": {
+    "file": "assets/models/cc0_bases/city-bus.norm.glb",
+    "source": "tevy.dev city-bus CC0/public-domain model, locally normalized",
+    "license": "CC0/public domain"
+  },
+  "coordinate_contract": "forward -Z, up +Y, tire contact patches at Y=0, target 10.30 x 2.44 x 3.15 m",
+  "rig_compatibility": {
+    "required_nodes_preserved": [
+      "Wheel_FL",
+      "Wheel_FR",
+      "Wheel_RL",
+      "Wheel_RR",
+      "Door_Front",
+      "Door_Rear",
+      "SteeringWheel"
+    ],
+    "wheel_hardware": "treaded tire, steel rim, brake rotor, lug nuts and ventilation detail are child nodes below the preserved wheel pivots",
+    "door_note": "sliding door node names and step nodes remain independent for vehicle_controller.gd animation"
+  },
+  "round3_visual_work": [
+    "donor body panels cut at the exact physics wheel positions to expose real wheel-arch openings",
+    "coplanar opaque donor glazing overlay converted to transparent smoked reflections",
+    "articulated seated driver/passenger interior silhouettes added behind glazing",
+    "underbody axles/chassis/driveshaft/fuel tank/muffler, mudflaps and windshield wipers added",
+    "lamp/LED/neon emission reduced below clipping and purple decorative livery replaced with muted gold/rust/teal",
+    "matching half-resolution metallic/roughness and micro-normal maps add clearcoat wear, panel relief and roughness variation",
+    "solid procedural material colors converted from authored sRGB to glTF linear factors for physically plausible rubber, skin, trim and paint response"
+  ],
+  "round4_visual_work": [
+    "toy-like emissive lamp boxes augmented with physically layered optical assemblies: recessed buckets, bezel rings, chrome reflectors, convex Fresnel-ringed clear lenses and satellite indicator lamps at all four corners",
+    "broad flat side glass broken into manufactured glazed units with rubber gasket frames, central sliding-sash mullions, stainless lip trim and rain gutter rails",
+    "lower panels given pressed sheet-metal swage ribs that pause at wheel arches and door apertures",
+    "articulated coach mirrors (steel tube arms, chamfered housings, angled mirror-glass faces), paired front windshield wipers, roof marker lamps, twin air horns, fuel filler flap and front grille lattice added",
+    "all additions are static visual geometry; Wheel_FL/FR/RL/RR, Door_Front, Door_Rear and SteeringWheel rig nodes are untouched"
+  ],
+  "round5_visual_work": [
+    "crowned parabolic roof cap with rolled side edges replaces the slab roofline silhouette, with rounded front/rear brow tubes",
+    "blackened window pillar covers and continuous sill band break the uniform glass cage into separate deeply tinted sashes",
+    "dark top shadow reveals seat the glazing visually deeper into the body shell",
+    "twin low-profile roof AC pods with vent grilles/fan recesses plus ventilation hatches break up the roof plane",
+    "glazing opacity/specularity rebalanced toward solar-film tinted glass while preserving driver-cockpit outward visibility",
+    "livery micro-normal panel grooves/press lines and weathering chips/grime/streaks strengthened against the flat vector-decal read"
+  ],
+  "outputs": {
+    "assets/models/vehicles/silver_arrow_bus.glb": {
+      "sha256": "da9a498cd585b9db92f0b6411aa023a186edc2030b2ffe1a46ad05e49dca5215",
+      "bytes": 6062568,
+      "theme": "silver_arrow_bus"
+    },
+    "assets/models/vehicles/emerald_express_bus.glb": {
+      "sha256": "157c0ca37f871030e3d926193b8cf5ae1b86b462fc96a265ef0fde77f9c78080",
+      "bytes": 6699056,
+      "theme": "emerald_express_bus"
+    },
+    "assets/models/vehicles/crimson_royal_bus.glb": {
+      "sha256": "7064915232d07f81c0db8f919591231d5677d9d5685c23a375590c649909c63f",
+      "bytes": 6310708,
+      "theme": "crimson_royal_bus"
+    }
+  }
+}
