@@ -1,0 +1,24 @@
+{
+  "generated_by": "tools/texture_gen.py",
+  "license_summary": "ambientCG Asphalt030/031, Concrete034, Grass004, Ground054 and Rock035 inputs are CC0; additional decals/masks are procedurally generated in-tool and commercially permissive.",
+  "primary_requirements": {
+    "asphalt": "asphalt_albedo/normal/roughness/ao/height/orm are derived from ambientCG Asphalt030 with no baked lane markings; Asphalt031 contributes only subtle dark tonal detail.",
+    "concrete": "concrete_sidewalk_* and concrete_curb_* are derived from ambientCG Concrete034.",
+    "grass_laterite_rock": "grass_tropical uses Grass004, laterite_soil uses Ground054, rock_ground uses Rock035 with tropical grading."
+  },
+  "round4_inputs": {
+    "ballast_stones": "ballast_stones_albedo/normal/roughness/ao + ballast_stones_material.tres; use on rail bed/embankment, repeat along track rather than stretching.",
+    "curb_chips": "curb_edge_chip_decal.png and curb_edge_chip_mask.png; alpha decals/masks for chipped exposed curb edges.",
+    "soil_transition": "soil_shoulder_transition_decal.png; irregular laterite spillover strip to soften asphalt-to-shoulder intersections.",
+    "vegetation_clustering": "vegetation_cluster_mask.png RGB density field: R canopy trees, G mid shrubs/banana/bamboo, B low ferns/grass; sample with different thresholds/scales.",
+    "roots": "exposed_roots_decal.png; placement decal for palm/tree bases, rotate/scale per instance.",
+    "macro_anti_tiling": "asphalt_macro_blend.png, grass_macro_blend.png and verge_relief_height.png remain the low-frequency blend/relief inputs.",
+    "damage": "road_crack_decal, road_patch_repair_decal, road_puddle_decal and road_wheel_polish_roughness are separate physical wear overlays."
+  },
+  "sky_candidate": {
+    "file": "assets/textures/world/sky_dusk_industrial_sunset_02_puresky_2k.hdr",
+    "metadata": "assets/textures/world/sky_dusk_industrial_sunset_02_puresky_2k.json",
+    "license": "Poly Haven CC0/public domain",
+    "note": "integration handoff only; validate panorama horizon and sun alignment before replacing procedural sky"
+  }
+}

@@ -172,17 +172,17 @@ func _build_permanent_trackway() -> void:
 	track_root.transform = Transform3D(Basis.looking_at(-_rail_dir, Vector3.UP), Vector3.ZERO)
 	add_child(track_root)
 
-	var ballast_mat := StandardMaterial3D.new()
-	if ResourceLoader.exists("res://assets/textures/world/rock_ground_albedo.png"):
-		ballast_mat.albedo_texture = load("res://assets/textures/world/rock_ground_albedo.png") as Texture2D
-	if ResourceLoader.exists("res://assets/textures/world/rock_ground_normal.png"):
-		ballast_mat.normal_enabled = true
-		ballast_mat.normal_texture = load("res://assets/textures/world/rock_ground_normal.png") as Texture2D
-		ballast_mat.normal_scale = 0.85
-	if ResourceLoader.exists("res://assets/textures/world/rock_ground_roughness.png"):
-		ballast_mat.roughness_texture = load("res://assets/textures/world/rock_ground_roughness.png") as Texture2D
-	ballast_mat.albedo_color = Color(0.48, 0.45, 0.40)
-	ballast_mat.uv1_scale = Vector3(2.8, 42.0, 1.0)
+	var ballast_mat: StandardMaterial3D = null
+	if ResourceLoader.exists("res://assets/textures/world/ballast_stones_material.tres"):
+		# Round-4 coarse crushed-stone ballast: individual stones are visible in
+		# the albedo/normal/AO set instead of the former broad smooth rock texture.
+		ballast_mat = (load("res://assets/textures/world/ballast_stones_material.tres") as StandardMaterial3D).duplicate() as StandardMaterial3D
+	if ballast_mat == null:
+		ballast_mat = StandardMaterial3D.new()
+		if ResourceLoader.exists("res://assets/textures/world/rock_ground_albedo.png"):
+			ballast_mat.albedo_texture = load("res://assets/textures/world/rock_ground_albedo.png") as Texture2D
+		ballast_mat.uv1_scale = Vector3(2.8, 42.0, 1.0)
+	ballast_mat.albedo_color = Color(0.64, 0.61, 0.56)
 	ballast_mat.roughness = 0.94
 	ballast_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 

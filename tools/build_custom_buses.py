@@ -1852,6 +1852,239 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
     _add_interior_occupants(scene, meta, theme, mats)
     _add_underbody_and_weather_details(scene, meta, mats)
 
+    # Round-4 realism pass: layered lamp optics, manufactured window frames,
+    # rain gutters, coach mirrors, roof marker lamps and pressed panel ribs.
+    _add_round4_realism_pass(scene, meta, theme, mats)
+
+
+def _lens_dome(radius: float, depth: float, sections: int = 20) -> trimesh.Trimesh:
+    """Flattened convex lamp lens dome, axis along +Z, rear rim at z=0."""
+    dome = trimesh.creation.icosphere(subdivisions=2, radius=radius)
+    # Keep only the front hemisphere so the lens seats into its bucket.
+    keep = dome.vertices[:, 2] > -radius * 0.05
+    faces_keep = [f for f in dome.faces if all(bool(keep[int(i)]) for i in f)]
+    dome = trimesh.Trimesh(dome.vertices, np.array(faces_keep), process=False)
+    dome.vertices[:, 2] *= depth / radius
+    return dome
+
+
+def _round_lamp_cluster(cx: float, cy: float, cz: float, forward: bool,
+                        mats: dict[str, object], main_radius: float = .115) -> list[tuple[trimesh.Trimesh, object]]:
+    """One physically layered round lamp module: recessed black bucket, chrome
+    reflector ring, convex clear lens, plus a smaller amber/red satellite lamp.
+
+    Real Sri Lankan bus lamps are multi-element optical assemblies rather than
+    glowing chamfered boxes; the lens/reflector layering catches dusk highlights
+    even though GL Compatibility has no true reflections.
+    """
+    zsign = -1.0 if forward else 1.0
+    out: list[tuple[trimesh.Trimesh, object]] = []
+    # Deep cylindrical bucket with a slightly proud black bezel ring.
+    bucket = trimesh.creation.cylinder(radius=main_radius * 1.13, height=.045, sections=24)
+    bucket.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2 * zsign, [1, 0, 0]))
+    bucket.apply_translation([cx, cy, cz + zsign * .012])
+    bezel = trimesh.creation.torus(major_radius=main_radius * 1.08, minor_radius=.012, major_sections=28, minor_sections=8)
+    bezel.apply_translation([cx, cy, cz + zsign * .036])
+    out.append((trimesh.util.concatenate([bucket, bezel]), mats["black"]))
+    # Concave-look reflector disc (bright machined, inset) behind the lens.
+    refl = trimesh.creation.cylinder(radius=main_radius * .94, height=.012, sections=24)
+    refl.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2 * zsign, [1, 0, 0]))
+    refl.apply_translation([cx, cy, cz + zsign * .030])
+    out.append((refl, mats["chrome"]))
+    # Convex lens dome with fluted Fresnel-style concentric rings.
+    lens = _lens_dome(main_radius * .97, .030)
+    if not forward:
+        lens.apply_transform(trimesh.transformations.rotation_matrix(math.pi, [0, 1, 0]))
+    lens.apply_translation([cx, cy, cz + zsign * .030])
+    rings = []
+    for rr in (0.32, 0.58, 0.82):
+        ring = trimesh.creation.torus(major_radius=main_radius * rr, minor_radius=.0045, major_sections=24, minor_sections=6)
+        ring.apply_translation([cx, cy, cz + zsign * (.030 + math.sqrt(max(0.0, (main_radius * .97) ** 2 - (main_radius * rr) ** 2)) * .030 / (main_radius * .97) + .004)])
+        rings.append(ring)
+    out.append((trimesh.util.concatenate([lens] + rings), mats["lens_clear"]))
+    # Small satellite lamp below/inboard: amber indicator at front, red at rear.
+    sat_col = mats["amber"] if forward else mats["tail"]
+    sx = cx + (-math.copysign(main_radius * 1.28, cx))
+    sy = cy - main_radius * .62
+    s_bucket = trimesh.creation.cylinder(radius=main_radius * .58, height=.035, sections=18)
+    s_bucket.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2 * zsign, [1, 0, 0]))
+    s_bucket.apply_translation([sx, sy, cz + zsign * .010])
+    out.append((s_bucket, mats["black"]))
+    s_lens = _lens_dome(main_radius * .52, .022)
+    if not forward:
+        s_lens.apply_transform(trimesh.transformations.rotation_matrix(math.pi, [0, 1, 0]))
+    s_lens.apply_translation([sx, sy, cz + zsign * .026])
+    out.append((s_lens, sat_col))
+    return out
+
+
+def _add_round4_realism_pass(scene: trimesh.Scene, meta: dict[str, object], theme: BusTheme, mats: dict[str, object]) -> None:
+    """Additive manufactured-detail pass addressing the round-3 critic findings:
+    toy-like lamp modules, broad flat glass sheets, sharp undamaged panels and
+    missing panel-curvature/window-frame depth cues.  All geometry is original
+    procedural work and none of it touches the Wheel_*/Door_* rig nodes.
+    """
+    side_x = float(meta["side_x"])
+    front_z = float(meta["front_z"])
+    rear_z = float(meta["rear_z"])
+    roof_y = float(meta["roof_y"])
+
+    # Additional pass-only materials.  The clear lens uses a faint warm smoke
+    # tint with very low roughness so reflector rings stay visible through it.
+    mats.setdefault("lens_clear", make_pbr_mat("LampLensClear", rgba=(208, 214, 218, 66), metallic=0.06, roughness=0.05, alpha_mode="BLEND", double_sided=True))
+    mats.setdefault("mirror_glass", make_pbr_mat("MirrorGlass", rgba=(172, 186, 196, 255), metallic=0.85, roughness=0.12))
+    mats.setdefault("gasket", make_pbr_mat("WindowRubberGasket", rgba=(14, 15, 18, 255), metallic=0.02, roughness=0.92))
+
+    def add(mesh: trimesh.Trimesh, mat: object, name: str) -> None:
+        scene.add_geometry(apply_solid_mat(mesh, mat), node_name=name)
+
+    # --- Layered optical lamp assemblies at all four corners -----------------
+    lamp_parts: list[tuple[trimesh.Trimesh, object]] = []
+    for sx in (-.74, .74):
+        lamp_parts += _round_lamp_cluster(sx, .91, front_z - .058, True, mats)
+    for sx in (-.82, .82):
+        lamp_parts += _round_lamp_cluster(sx, .95, rear_z + .052, False, mats, main_radius=.095)
+    merged: dict[int, list[trimesh.Trimesh]] = {}
+    mat_order: list[object] = []
+    for mesh, mat in lamp_parts:
+        key = id(mat)
+        if key not in merged:
+            merged[key] = []
+            mat_order.append(mat)
+        merged[key].append(mesh)
+    for idx, mat in enumerate(mat_order):
+        add(trimesh.util.concatenate(merged[id(mat)]), mat, f"Round4_Lamp_Optics_{idx}")
+
+    # --- Side window rubber gaskets, mullions and stainless outer lip --------
+    # Window apertures follow the interior curtain/spacing rhythm; each frame
+    # is a shallow rectangular tube ring with real depth relief, breaking the
+    # single flat glass sheet into manufactured glazed units.
+    window_spans = [(-3.62, -2.72), (-2.42, -1.52), (-1.22, -.32), (.02, .92), (1.55, 2.48), (2.82, 4.34)]
+    wy0, wy1 = 1.56, 2.44
+    gaskets = []
+    lips = []
+    for side in (-1.0, 1.0):
+        xg = side * (side_x + .012)
+        xl = side * (side_x + .020)
+        for z0, z1 in window_spans:
+            corners = [(z0, wy0), (z1, wy0), (z1, wy1), (z0, wy1)]
+            for (za, ya), (zb, yb) in zip(corners, corners[1:] + corners[:1]):
+                gaskets.append(make_cylinder_between(np.array([xg, ya, za]), np.array([xg, yb, zb]), .017, 6))
+                lips.append(make_cylinder_between(np.array([xl, ya, za]), np.array([xl, yb, zb]), .0065, 6))
+            # Central mullion divides wide windows into two sliding sashes.
+            zmid = (z0 + z1) * .5
+            gaskets.append(make_cylinder_between(np.array([xg, wy0, zmid]), np.array([xg, wy1, zmid]), .014, 6))
+    add(trimesh.util.concatenate(gaskets), mats["gasket"], "Window_Rubber_Gaskets_And_Mullions")
+    add(trimesh.util.concatenate(lips), mats["chrome"], "Window_Stainless_Lip_Trim")
+
+    # --- Rain gutter rails above the window band ------------------------------
+    gutters = []
+    for side in (-1.0, 1.0):
+        xg = side * (side_x + .010)
+        pts = [np.array([xg, wy1 + .045, -4.42]), np.array([xg, wy1 + .055, -2.0]),
+               np.array([xg, wy1 + .055, 1.0]), np.array([xg, wy1 + .045, 4.42])]
+        gutters.append(tube_polyline(pts, .011, 8))
+    add(trimesh.util.concatenate(gutters), mats["alu"], "Rain_Gutter_Rails")
+
+    # --- Pressed sheet-metal swage ribs along the lower panels ---------------
+    # Shallow convex horizontal pressings catch long dusk highlights and give
+    # the slab lower panels manufactured curvature cues.  They pause at the
+    # wheel-arch and door zones so the rig remains visually clean.
+    wheel_centers: dict[str, np.ndarray] = meta["wheel_centers"]  # type: ignore[assignment]
+    arch_zs = sorted({float(c[2]) for c in wheel_centers.values()})
+    ribs = []
+    rib_segments = [(-4.55, 4.55)]
+    for side in (-1.0, 1.0):
+        xr = side * (side_x + .013)
+        for yrib in (.52, .66):
+            z0, z1 = rib_segments[0]
+            # Split the run around wheel arches and door apertures.
+            cuts = sorted(set([z0, z1]
+                              + [wz - .68 for wz in arch_zs] + [wz + .68 for wz in arch_zs]
+                              + [-4.62, -3.68, .50, 1.46]))
+            for a, b in zip(cuts[:-1], cuts[1:]):
+                if b - a < .25:
+                    continue
+                amid = (a + b) * .5
+                if any(abs(amid - wz) < .68 for wz in arch_zs):
+                    continue
+                if side < 0 and ((-4.62 < amid < -3.68) or (.50 < amid < 1.46)):
+                    continue
+                ribs.append(make_cylinder_between(np.array([xr, yrib, a + .03]), np.array([xr, yrib, b - .03]), .0095, 6))
+    if ribs:
+        add(trimesh.util.concatenate(ribs), mats["alu"], "Pressed_Panel_Swage_Ribs")
+
+    # --- Coach mirrors on articulated arms ------------------------------------
+    # Large vertically-split commercial vehicle mirrors mounted ahead of the
+    # A-pillars; the right side carries the driver.  Arms are steel tube, heads
+    # are chamfered housings with real mirror-glass faces angled toward the cab.
+    for side in (-1.0, 1.0):
+        xa = side * (side_x + .02)
+        arm = tube_polyline([
+            np.array([xa, 2.30, front_z + .55]),
+            np.array([side * (side_x + .30), 2.42, front_z + .28]),
+            np.array([side * (side_x + .38), 2.28, front_z + .16]),
+        ], .016, 8)
+        add(arm, mats["chassis"], f"Mirror_Arm_{'L' if side < 0 else 'R'}")
+        head = make_chamfered_box(0, 0, 0, .085, .46, .20, .025)
+        head.apply_transform(trimesh.transformations.rotation_matrix(math.radians(6 * -side), [0, 1, 0]))
+        head.apply_translation([side * (side_x + .385), 2.06, front_z + .17])
+        add(head, mats["black"], f"Mirror_Housing_{'L' if side < 0 else 'R'}")
+        face = make_box(0, 0, 0, .018, .40, .155)
+        face.apply_transform(trimesh.transformations.rotation_matrix(math.radians(6 * -side), [0, 1, 0]))
+        face.apply_translation([side * (side_x + .415), 2.06, front_z + .17])
+        add(face, mats["mirror_glass"], f"Mirror_Glass_{'L' if side < 0 else 'R'}")
+
+    # --- Roof-edge marker lamps and twin air horns -----------------------------
+    markers_front = []
+    markers_rear = []
+    for mx in (-.80, -.40, 0.0, .40, .80):
+        dome_f = _lens_dome(.032, .020, 12)
+        dome_f.apply_translation([mx, roof_y + .035, front_z + .10])
+        markers_front.append(dome_f)
+        dome_r = _lens_dome(.030, .018, 12)
+        dome_r.apply_translation([mx, roof_y + .035, rear_z - .10])
+        markers_rear.append(dome_r)
+    add(trimesh.util.concatenate(markers_front), mats["amber"], "Roof_Marker_Lamps_Front")
+    add(trimesh.util.concatenate(markers_rear), mats["tail"], "Roof_Marker_Lamps_Rear")
+    horns = []
+    for hx in (-.30, .30):
+        cone = trimesh.creation.cone(radius=.052, height=.42, sections=16)
+        cone.apply_transform(trimesh.transformations.rotation_matrix(-math.pi / 2, [1, 0, 0]))
+        cone.apply_translation([hx, roof_y + .075, front_z + .55])
+        horns.append(cone)
+        horns.append(make_cylinder_between(np.array([hx, roof_y + .02, front_z + .60]), np.array([hx, roof_y + .075, front_z + .62]), .028, 10))
+    add(trimesh.util.concatenate(horns), mats["chrome"], "Roof_Air_Horns")
+
+    # --- Front windshield wipers (paired, parked) ------------------------------
+    # Round-3 added a rear wiper; real Sri Lankan coaches carry prominent paired
+    # front wipers whose arms/blades break up the broad windshield sheet.
+    wipers = []
+    for wx, direction in ((-.52, 1.0), (.52, -1.0)):
+        base = np.array([wx, 1.30, front_z - .045])
+        elbow = np.array([wx + direction * .30, 1.62, front_z - .052])
+        tip = np.array([wx + direction * .52, 1.86, front_z - .058])
+        wipers.append(make_cylinder_between(base, elbow, .013, 8))
+        wipers.append(make_cylinder_between(elbow, tip, .0075, 6))
+        blade = make_cylinder_between(tip, np.array([tip[0] + direction * .30, tip[1] + .10, tip[2]]), .009, 6)
+        wipers.append(blade)
+    add(trimesh.util.concatenate(wipers), mats["black"], "Front_Windshield_Wipers")
+
+    # --- Fuel filler flap, grille mesh and number-plate lamp detail ------------
+    filler = trimesh.creation.cylinder(radius=.085, height=.012, sections=20)
+    filler.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [0, 1, 0]))
+    filler.apply_translation([side_x + .014, 1.02, 3.62])
+    add(filler, mats["alu"], "Fuel_Filler_Flap")
+    # Fine dark grille mesh texture substitute: a lattice of thin bars recessed
+    # into the lower front fascia rather than a flat painted rectangle.
+    grille = []
+    gz = front_z - .048
+    for gy in np.linspace(.42, .72, 6):
+        grille.append(make_cylinder_between(np.array([-.42, gy, gz]), np.array([.42, gy, gz]), .006, 5))
+    for gx in np.linspace(-.40, .40, 9):
+        grille.append(make_cylinder_between(np.array([gx, .40, gz]), np.array([gx, .74, gz]), .005, 5))
+    add(trimesh.util.concatenate(grille), mats["chassis"], "Front_Grille_Mesh_Lattice")
+
 
 def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: BusTheme, mats: dict[str, object]) -> None:
     side_x = float(meta["side_x"]) + .018
@@ -2118,6 +2351,13 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
             "lamp/LED/neon emission reduced below clipping and purple decorative livery replaced with muted gold/rust/teal",
             "matching half-resolution metallic/roughness and micro-normal maps add clearcoat wear, panel relief and roughness variation",
             "solid procedural material colors converted from authored sRGB to glTF linear factors for physically plausible rubber, skin, trim and paint response",
+        ],
+        "round4_visual_work": [
+            "toy-like emissive lamp boxes augmented with physically layered optical assemblies: recessed buckets, bezel rings, chrome reflectors, convex Fresnel-ringed clear lenses and satellite indicator lamps at all four corners",
+            "broad flat side glass broken into manufactured glazed units with rubber gasket frames, central sliding-sash mullions, stainless lip trim and rain gutter rails",
+            "lower panels given pressed sheet-metal swage ribs that pause at wheel arches and door apertures",
+            "articulated coach mirrors (steel tube arms, chamfered housings, angled mirror-glass faces), paired front windshield wipers, roof marker lamps, twin air horns, fuel filler flap and front grille lattice added",
+            "all additions are static visual geometry; Wheel_FL/FR/RL/RR, Door_Front, Door_Rear and SteeringWheel rig nodes are untouched",
         ],
         "outputs": {
             str((path if path.is_absolute() else REPO_ROOT / path).relative_to(REPO_ROOT)): {

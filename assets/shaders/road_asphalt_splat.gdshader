@@ -3,17 +3,17 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 // Multi-scale photogrammetric asphalt splat used by the A3 ribbon.  All inputs
 // are CC0 ambientCG derivatives or deterministic in-repo procedural maps.
-uniform sampler2D albedo_primary : source_color, repeat_enable;
-uniform sampler2D normal_primary : hint_normal, repeat_enable;
-uniform sampler2D roughness_primary : repeat_enable;
-uniform sampler2D ao_primary : repeat_enable;
-uniform sampler2D albedo_variant : source_color, repeat_enable;
-uniform sampler2D normal_variant : hint_normal, repeat_enable;
-uniform sampler2D roughness_variant : repeat_enable;
-uniform sampler2D ao_variant : repeat_enable;
-uniform sampler2D macro_blend : repeat_enable;
-uniform sampler2D wheel_polish : repeat_enable;
-uniform vec4 albedo_tint : source_color = vec4(0.68, 0.68, 0.66, 1.0);
+uniform sampler2D albedo_primary : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D normal_primary : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D roughness_primary : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D ao_primary : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D albedo_variant : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D normal_variant : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D roughness_variant : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D ao_variant : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D macro_blend : repeat_enable, filter_linear_mipmap;
+uniform sampler2D wheel_polish : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec4 albedo_tint : source_color = vec4(0.58, 0.58, 0.56, 1.0);
 uniform float normal_depth : hint_range(0.0, 1.5) = 0.52;
 
 void fragment() {

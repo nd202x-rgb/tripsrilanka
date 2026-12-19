@@ -1,0 +1,7 @@
+{
+  "asset": "assets/textures/world/sky_dusk_industrial_sunset_02_puresky_2k.hdr",
+  "source": "Poly Haven industrial_sunset_02_puresky 2k HDR",
+  "license": "CC0 / public domain",
+  "integration": "PanoramaSkyMaterial candidate; validate sun alignment/horizon before use",
+  "selected_reason": "cloud-layered warm dusk sky closest to reference atmospheric depth among pure-sky candidates"
+}
