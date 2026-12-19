@@ -499,6 +499,44 @@ def enhance_pedestrian_materials(path: Path) -> None:
     gltf.save(str(path))
 
 
+def enhance_vehicle_materials(path: Path) -> None:
+    """De-plasticize Mint traffic vehicle paint/glass for GL Compatibility.
+
+    The Mint source exports use a single fused PBR material with scalar
+    metallic=1.0/roughness=1.0.  Under Godot GL Compatibility there is no real
+    image-based reflection capture, so metallic=1 bodies read either as flat
+    charcoal or blown plastic depending on angle, and glass/rubber share the
+    same wrong response.  A fused single-material mesh cannot split paint from
+    rubber, so this pass chooses a physically plausible automotive clearcoat
+    compromise: mostly dielectric with a mild metallic component, mid-low
+    roughness for a glossy-but-not-mirror clearcoat, plus a very small warm
+    albedo-referenced emissive bounce (identical in spirit to the pedestrian
+    and train treatment) so shadow-side panels never crush into silhouettes.
+    Bright white vans additionally get their albedo bound to realistic paint
+    reflectance instead of clipping white.
+    """
+    gltf = pygltflib.GLTF2().load(str(path))
+    for mat in gltf.materials:
+        if mat.pbrMetallicRoughness is None:
+            mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
+        pbr = mat.pbrMetallicRoughness
+        # Bind albedo slightly below clipping: scanned white paint at 1.0
+        # blows out under golden-hour key plus fill; 0.86 keeps whites white
+        # while preserving highlight rolloff and texture contrast.
+        pbr.baseColorFactor = [0.86, 0.86, 0.86, 1.0]
+        pbr.metallicFactor = 0.22
+        pbr.roughnessFactor = 0.44
+        if pbr.baseColorTexture is not None:
+            mat.emissiveTexture = pygltflib.TextureInfo(
+                index=pbr.baseColorTexture.index,
+                texCoord=pbr.baseColorTexture.texCoord or 0,
+            )
+            # Half the strength of the pedestrian lift: vehicles are large and
+            # already catch the key light; this only floors the shadow side.
+            mat.emissiveFactor = [0.016, 0.0145, 0.012]
+    gltf.save(str(path))
+
+
 def optimize_glb(raw: Path, final: Path) -> None:
     final.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
@@ -567,23 +605,30 @@ def prepare_walker_variants(base: Path) -> dict[str, dict[str, object]]:
     a stop group never shows identical hoodie clones.
     """
     variants = {
-        "casual_walker_animated_warm.glb": ([0.94, 0.84, 0.72, 1.0], "warm brown/ochre crowd variant"),
-        "casual_walker_animated_cool.glb": ([0.76, 0.84, 0.92, 1.0], "cool blue-grey crowd variant"),
-        "casual_walker_animated_deep.glb": ([0.70, 0.66, 0.60, 1.0], "deep earth-tone crowd variant"),
+        "casual_walker_animated_warm.glb": ([0.96, 0.78, 0.58, 1.0], "warm brown/ochre crowd variant", 0.965),
+        "casual_walker_animated_cool.glb": ([0.66, 0.78, 0.95, 1.0], "cool blue-grey crowd variant", 1.0),
+        "casual_walker_animated_deep.glb": ([0.60, 0.55, 0.48, 1.0], "deep earth-tone crowd variant", 1.035),
     }
     result: dict[str, dict[str, object]] = {}
-    for filename, (factor, description) in variants.items():
+    for filename, (factor, description, height_scale) in variants.items():
         gltf = pygltflib.GLTF2().load(str(base))
         for mat in gltf.materials:
             if mat.pbrMetallicRoughness is None:
                 mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
             mat.pbrMetallicRoughness.baseColorFactor = factor
+        # Vary crowd height per variant so group members never share the exact
+        # same silhouette scale; the root scale multiplies, it does not reskin.
+        root = gltf.nodes[int(gltf.scenes[0].nodes[0])]
+        if root.scale:
+            root.scale = [v * height_scale for v in root.scale]
+            root.translation = [root.translation[0], (root.translation[1] or 0.0) * height_scale, root.translation[2]]
         out = PASSENGER_DIR / filename
         gltf.save(str(out))
         result[str(out.relative_to(REPO_ROOT))] = {
             "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
             "description": description,
             "base_color_factor": factor,
+            "height_scale": height_scale,
             "animations": [a.name for a in gltf.animations],
             "license": "CC0/public domain derivative of tevy.dev casual-walker",
         }
@@ -623,6 +668,7 @@ def main() -> None:
             norm = normalize_vehicle(src, raw, float(spec["length"]), float(spec["width"]), float(spec["height"]), str(spec["output"]))
             final = spec["out_dir"] / spec["output"]  # type: ignore[operator]
             optimize_glb(raw, final)
+            enhance_vehicle_materials(final)
             verification = verify_glb(final)
             print(f"[mint] {spec['output']}: {verification['extents_xyz']} minY={verification['min_y']} {verification['bytes']/1024:.0f}KiB")
             manifest["outputs"][str(final.relative_to(REPO_ROOT))] = {  # type: ignore[index]

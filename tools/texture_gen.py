@@ -211,7 +211,9 @@ def configure_world_texture_imports() -> None:
         "tropical_dust_noise", "mud_splatter_noise", "road_wheel_tracks",
         "road_tar_seams", "road_oil_stains", "road_edge_dust", "leaf_litter",
         "road_crack", "road_patch", "road_puddle", "road_wheel_polish",
-        "asphalt_macro", "grass_macro", "verge_relief",
+        "asphalt_macro", "grass_macro", "verge_relief", "ballast_stones",
+        "curb_edge_chip", "soil_shoulder_transition", "vegetation_cluster",
+        "exposed_roots",
     ]
     for path in OUT_DIR.glob("*.png.import"):
         if not any(path.name.startswith(prefix) for prefix in patterns):
@@ -223,28 +225,39 @@ def configure_world_texture_imports() -> None:
 
 
 def generate_asphalt_set(size: int = 1024) -> None:
-    """Build the marking-free A3 asphalt PBR set from ambientCG Asphalt031/030 (CC0).
+    """Build the marking-free A3 asphalt PBR set from ambientCG Asphalt030 (CC0).
 
-    Asphalt031 is the darker neutral base (closer to the cinematic target road);
-    when available, Asphalt030 contributes only a restrained amount of warm mineral
-    variation.  The previous generator painted center/edge lines into albedo.  This
-    derivative deliberately contains only asphalt, tar variation, aggregate and grime:
-    all lane paint remains separate geometry in the scene.
+    Asphalt030 supplies the actual Color/NormalGL/Roughness/AO photogrammetry for the
+    primary road tile, as required for the round-4 material handoff.  Its raw scan is
+    warm and bright, so it is graded toward neutral aged asphalt while preserving the
+    scanned aggregate grain.  A small amount of Asphalt031 luminance detail is blended
+    only as a darkening/weathering modulation.  This derivative deliberately contains
+    no lane paint: markings remain separate geometry in the scene.
     """
     try:
-        color = load_ambientcg_map("Asphalt031", "Color").resize((size, size), Image.Resampling.LANCZOS)
-        normal = load_ambientcg_map("Asphalt031", "NormalGL").resize((size, size), Image.Resampling.BILINEAR)
-        roughness = load_ambientcg_map("Asphalt031", "Roughness").resize((size, size), Image.Resampling.BILINEAR)
-        ao = load_ambientcg_map("Asphalt031", "AmbientOcclusion").resize((size, size), Image.Resampling.BILINEAR)
-        displacement = load_ambientcg_map("Asphalt031", "Displacement").resize((size, size), Image.Resampling.BILINEAR)
+        color = load_ambientcg_map("Asphalt030", "Color").resize((size, size), Image.Resampling.LANCZOS)
+        normal = load_ambientcg_map("Asphalt030", "NormalGL").resize((size, size), Image.Resampling.BILINEAR)
+        roughness = load_ambientcg_map("Asphalt030", "Roughness").resize((size, size), Image.Resampling.BILINEAR)
+        ao = load_ambientcg_map("Asphalt030", "AmbientOcclusion").resize((size, size), Image.Resampling.BILINEAR)
+        displacement = load_ambientcg_map("Asphalt030", "Displacement").resize((size, size), Image.Resampling.BILINEAR)
+
+        arr030 = np.asarray(color, dtype=np.float32)
+        # Neutralize the scan's warm gravel hue and compress exposure into aged asphalt.
+        luma = arr030.mean(axis=2, keepdims=True)
+        arr030 = luma * 0.58 + arr030 * 0.42
+        arr030 *= 0.66
+        arr030[:, :, 0] *= 1.015
+        arr030[:, :, 2] *= 1.025
         try:
-            warm = np.asarray(load_ambientcg_map("Asphalt030", "Color").resize((size, size), Image.Resampling.LANCZOS), dtype=np.float32)
-            base0 = np.asarray(color, dtype=np.float32)
-            warm_luma = warm.mean(axis=2, keepdims=True)
-            warm_detail = (warm - warm_luma) * 0.12
-            color = Image.fromarray(np.clip(base0 + warm_detail, 0, 255).astype(np.uint8), mode="RGB")
+            dark = np.asarray(load_ambientcg_map("Asphalt031", "Color").resize((size, size), Image.Resampling.LANCZOS), dtype=np.float32)
+            dark_luma = dark.mean(axis=2)
+            # Use only zero-mean Asphalt031 tonal detail; the identity of the surface
+            # remains Asphalt030 rather than swapping back to the older darker scan.
+            detail = (dark_luma - float(dark_luma.mean())) * 0.10
+            arr030 += detail[:, :, None]
         except FileNotFoundError:
             pass
+        color = Image.fromarray(np.clip(arr030, 0, 255).astype(np.uint8), mode="RGB")
     except FileNotFoundError:
         # Deterministic unmarked fallback; normally unused because Asphalt031/030 are staged.
         macro = tileable_fbm(size, [(4, 0.5), (16, 0.35), (64, 0.15)], seed=910)
@@ -632,12 +645,18 @@ def generate_concrete_sidewalk(size: int = 1024) -> None:
     h, w = arr.shape[:2]
     macro = tileable_fbm(max(h, w), [(4, 0.48), (13, 0.34), (37, 0.18)], seed=940)[:h, :w]
     stain = tileable_fbm(max(h, w), [(7, 0.56), (31, 0.44)], seed=941)[:h, :w]
+    fine = tileable_fbm(max(h, w), [(83, 0.55), (173, 0.45)], seed=942)[:h, :w]
+    pores = tileable_fbm(max(h, w), [(211, 0.62), (349, 0.38)], seed=943)[:h, :w]
     warm_dust = np.clip((stain - 0.61) * 1.5, 0.0, 0.22)
-    # Round-2: the critic flagged hero-frame sidewalks as overexposed/flat.  Drop the
-    # mean albedo into weathered tropical concrete territory (~135) and widen tonal range.
-    arr *= (0.80 + (macro - 0.5) * 0.14)[:, :, None]
+    dark_stain = np.clip((stain - 0.54) * 1.65, 0.0, 0.32)
+    # Round-4: Concrete034 is authentic but intrinsically very uniform.  Preserve its
+    # scanned microstructure while widening the tonal envelope with mineral/cloudy curing
+    # variation, fine aggregate grain, dark organic staining and warm laterite dust.  The
+    # mean remains weathered tropical concrete rather than blown-out fresh cement.
+    arr *= (0.765 + (macro - 0.5) * 0.23 + (fine - 0.5) * 0.13 + (pores - 0.5) * 0.055)[:, :, None]
+    arr *= (1.0 - dark_stain[:, :, None] * 0.18)
     dust_col = np.array([138.0, 116.0, 88.0], dtype=np.float32)
-    arr = arr * (1.0 - warm_dust[:, :, None] * 0.22) + dust_col[None, None, :] * (warm_dust[:, :, None] * 0.13)
+    arr = arr * (1.0 - warm_dust[:, :, None] * 0.30) + dust_col[None, None, :] * (warm_dust[:, :, None] * 0.22)
     color_out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
 
     # Canonical sidewalk input used by the current scene plus a complete implementation-ready set.
@@ -1901,6 +1920,206 @@ def generate_leaf_litter(size: int = 1024) -> None:
     write_material(OUT_DIR / "leaf_litter_material.tres", "leaf_litter", (16.0, 16.0, 1.0), 0.93, 0.8)
 
 
+def generate_round4_transition_inputs(size: int = 1024) -> None:
+    """Round-4 road/verge transition, ballast, curb-chip and vegetation-cluster inputs.
+
+    These are implementation-ready modulation/detail textures targeting the critic's
+    remaining flat-ground findings: crisp road/curb intersections, bare verge carpets,
+    sparse natural clustering and clean railway ballast.  They are intentionally kept
+    as separate decals/masks/material inputs rather than baked into the base asphalt,
+    so the implementer can randomize UV rotation/scale and blend them locally.
+    """
+    rng = np.random.default_rng(1204)
+
+    # ------------------------------------------------------------------ ballast stones
+    # Dense irregular railway/embankment stones over dark soil.  Stones are individually
+    # drawn with shaded rims rather than a flat noise recolor; positions wrap in both
+    # axes so the texture tiles acceptably when repeated along the track bed.
+    macro = tileable_fbm(size, [(4, 0.45), (11, 0.34), (29, 0.21)], seed=1210)
+    med = tileable_fbm(size, [(43, 0.56), (97, 0.44)], seed=1211)
+    arr = np.zeros((size, size, 3), dtype=np.float32)
+    arr[:, :, 0] = 53.0 + (macro - 0.5) * 18.0 + (med - 0.5) * 10.0
+    arr[:, :, 1] = 49.0 + (macro - 0.5) * 15.0 + (med - 0.5) * 9.0
+    arr[:, :, 2] = 45.0 + (macro - 0.5) * 12.0 + (med - 0.5) * 8.0
+    color_img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
+    draw = ImageDraw.Draw(color_img)
+    height_img = Image.new("L", (size, size), 54)
+    hdraw = ImageDraw.Draw(height_img)
+
+    for _ in range(760):
+        cx = rng.uniform(-20, size + 20)
+        cy = rng.uniform(-20, size + 20)
+        rx = rng.uniform(7, 24)
+        ry = rx * rng.uniform(0.48, 0.86)
+        ang = rng.uniform(0, math.pi)
+        ca, sa = math.cos(ang), math.sin(ang)
+        points = []
+        for k in range(10):
+            a = 2 * math.pi * k / 10
+            jitter = rng.uniform(0.78, 1.12)
+            ex = math.cos(a) * rx * jitter
+            ey = math.sin(a) * ry * jitter
+            points.append((cx + ex * ca - ey * sa, cy + ex * sa + ey * ca))
+        shade = rng.uniform(0.76, 1.20)
+        base_col = np.array([108.0, 101.0, 91.0], dtype=np.float32) * shade
+        if rng.random() < 0.28:
+            base_col += np.array([18.0, 7.0, -2.0])  # iron-stained stones
+        if rng.random() < 0.18:
+            base_col += np.array([18.0, 18.0, 16.0])  # pale granite
+        col = tuple(int(v) for v in np.clip(base_col, 35, 190))
+        dark = tuple(max(12, int(v * 0.45)) for v in col)
+        light = tuple(min(215, int(v * 1.20 + 10)) for v in col)
+        hval = int(rng.uniform(116, 218))
+        for ox in (-size, 0, size):
+            for oy in (-size, 0, size):
+                shadow = [(p[0] + ox + 2.2, p[1] + oy + 2.8) for p in points]
+                poly = [(p[0] + ox, p[1] + oy) for p in points]
+                draw.polygon(shadow, fill=dark)
+                draw.polygon(poly, fill=col)
+                # Compact upper-left highlight gives each stone readable volume.
+                hi = [(cx + ox + (p[0] - cx) * 0.48 - rx * 0.10,
+                       cy + oy + (p[1] - cy) * 0.42 - ry * 0.14) for p in points[:7]]
+                if len(hi) >= 3:
+                    draw.polygon(hi, fill=light)
+                hdraw.polygon(poly, fill=hval)
+
+    height_img = height_img.filter(ImageFilter.GaussianBlur(0.7))
+    height = normalized_array(height_img)
+    color_arr = np.asarray(color_img, dtype=np.float32)
+    # Fine mineral grain and coal/oil staining between stones.
+    grain = tileable_fbm(size, [(151, 0.60), (307, 0.40)], seed=1212)
+    color_arr += (grain[:, :, None] - 0.5) * 22.0
+    # Overlay real ambientCG Rock035 scan detail as zero-mean luminance modulation.
+    # This keeps the procedural stone shapes from reading as flat vector polygons at
+    # road level while retaining their individually randomized color/orientation.
+    try:
+        rock_scan = try_ambientcg_map("Rock035", "Color", size)
+        if rock_scan is not None:
+            rock_luma = np.asarray(rock_scan.convert("L"), dtype=np.float32) / 255.0
+            rock_detail = rock_luma / max(float(rock_luma.mean()), 1e-4) - 1.0
+            color_arr *= (1.0 + rock_detail[:, :, None] * 0.24)
+    except Exception:
+        pass
+    oil = np.clip((tileable_fbm(size, [(5, 0.55), (17, 0.45)], seed=1213) - 0.62) * 2.5, 0.0, 0.32)
+    color_arr *= (1.0 - oil[:, :, None] * 0.28)
+    save_rgb(color_arr, "ballast_stones_albedo.png")
+    save_rgb(height_to_normal(height, strength=5.2), "ballast_stones_normal.png")
+    rough = np.clip(0.86 + (grain - 0.5) * 0.10 - (height - 0.5) * 0.05, 0.76, 0.99)
+    save_gray(rough * 255.0, "ballast_stones_roughness.png")
+    ao = np.clip(0.58 + height * 0.42 - oil * 0.18, 0.0, 1.0)
+    save_gray(ao * 255.0, "ballast_stones_ao.png")
+    write_material(OUT_DIR / "ballast_stones_material.tres", "ballast_stones", (9.0, 36.0, 1.0), 0.93, 0.9)
+
+    # ------------------------------------------------------- curb chips / exposed edges
+    chip_w, chip_h = size, size // 4
+    chip_img = Image.new("RGBA", (chip_w, chip_h), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(chip_img)
+    mask_img = Image.new("L", (chip_w, chip_h), 0)
+    md = ImageDraw.Draw(mask_img)
+    for edge_y, direction in ((0, 1), (chip_h - 1, -1)):
+        x = -12
+        while x < chip_w + 12:
+            w = float(rng.uniform(5, 22))
+            depth = float(rng.uniform(2.5, 10.0))
+            skew = float(rng.uniform(-5.0, 5.0))
+            if direction == 1:
+                poly = [(x, edge_y), (x + w, edge_y), (x + w * 0.55 + skew, edge_y + depth)]
+            else:
+                poly = [(x, edge_y), (x + w, edge_y), (x + w * 0.55 + skew, edge_y - depth)]
+            exposed = rng.random() < 0.58
+            if exposed:
+                col = (178, 174, 164, int(rng.uniform(125, 205)))
+            else:
+                col = (38, 36, 33, int(rng.uniform(105, 180)))
+            cd.polygon(poly, fill=col)
+            md.polygon(poly, fill=int(rng.uniform(145, 235)))
+            x += w * rng.uniform(0.75, 1.65)
+    chip_img = chip_img.filter(ImageFilter.GaussianBlur(0.35))
+    chip_img.save(OUT_DIR / "curb_edge_chip_decal.png", format="PNG", optimize=True)
+    mask_img = mask_img.filter(ImageFilter.GaussianBlur(0.35))
+    mask_img.save(OUT_DIR / "curb_edge_chip_mask.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------ soil/shoulder transition strip
+    trans_w, trans_h = size, size // 2
+    yy, xx = np.mgrid[0:trans_h, 0:trans_w].astype(np.float32)
+    xxn = xx / trans_w
+    # Tileable boundary wander along x, expressed in strip y coordinates.
+    boundary_1d = _periodic_1d(trans_w, 8, 1220)
+    boundary_2d = np.repeat((0.46 + (boundary_1d - 0.5) * 0.28)[None, :], trans_h, axis=0)
+    edge_noise = tileable_fbm(size, [(17, 0.55), (61, 0.45)], seed=1221)[:trans_h, :trans_w]
+    dist = (yy / trans_h - boundary_2d) + (edge_noise - 0.5) * 0.12
+    alpha = np.clip(0.5 + dist * 5.2, 0.0, 1.0)
+    # Feathered rather than binary; clumpy spillover islands on the asphalt side.
+    alpha = np.asarray(Image.fromarray((alpha * 255).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32) / 255.0
+    spill = np.clip((edge_noise - 0.68) * 3.6, 0.0, 0.42) * (1.0 - alpha)
+    alpha = np.clip(alpha * 0.78 + spill, 0.0, 0.84)
+    soil_macro = tileable_fbm(size, [(5, 0.46), (19, 0.34), (73, 0.20)], seed=1222)[:trans_h, :trans_w]
+    rgb = np.zeros((trans_h, trans_w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 116.0 + (soil_macro - 0.5) * 42.0
+    rgb[:, :, 1] = 72.0 + (soil_macro - 0.5) * 25.0
+    rgb[:, :, 2] = 45.0 + (soil_macro - 0.5) * 15.0
+    rgba = np.dstack([np.clip(rgb, 0, 255), alpha * 255.0]).astype(np.uint8)
+    Image.fromarray(rgba, mode="RGBA").save(OUT_DIR / "soil_shoulder_transition_decal.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------- natural vegetation clustering
+    # RGB placement-density input: R=canopy/specimen trees, G=mid shrubs/banana/bamboo,
+    # B=low grass/fern litter.  Channels are correlated enough to form ecological
+    # clusters but distinct enough that species do not repeat in a grid.
+    broad = tileable_fbm(size, [(2, 0.46), (5, 0.32), (13, 0.22)], seed=1230)
+    canopy = tileable_fbm(size, [(3, 0.48), (9, 0.32), (31, 0.20)], seed=1231)
+    shrub = tileable_fbm(size, [(4, 0.42), (13, 0.34), (47, 0.24)], seed=1232)
+    ground = tileable_fbm(size, [(7, 0.42), (23, 0.34), (71, 0.24)], seed=1233)
+    canopy = np.clip((canopy * 0.66 + broad * 0.34 - 0.30) * 1.55, 0.0, 1.0)
+    shrub = np.clip((shrub * 0.72 + broad * 0.28 - 0.22) * 1.42, 0.0, 1.0)
+    ground = np.clip((ground * 0.82 + shrub * 0.18 - 0.12) * 1.32, 0.0, 1.0)
+    # Smooth lattice artifacts: these are continuous ecological density fields, not
+    # pixel Voronoi blocks.  Blur radii differ per layer so species cluster naturally.
+    def _smooth_mask(mask: np.ndarray, radius: float) -> np.ndarray:
+        sm = np.asarray(Image.fromarray((mask * 255).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(radius)), dtype=np.float32) / 255.0
+        mn, mx = float(sm.min()), float(sm.max())
+        return (sm - mn) / max(mx - mn, 1e-5)
+    canopy = _smooth_mask(canopy, size / 72.0)
+    shrub = _smooth_mask(shrub, size / 96.0)
+    ground = _smooth_mask(ground, size / 128.0)
+    cluster_rgb = np.stack([canopy, shrub, ground], axis=-1)
+    save_rgb(cluster_rgb * 255.0, "vegetation_cluster_mask.png")
+
+    # --------------------------------------------------------------- exposed root decal
+    # Single-placement transparent decal for tree/palm bases.  Buttress-like roots are
+    # irregular tapered radial strokes with darker crevices, avoiding a stamped symmetry.
+    root = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    rd = ImageDraw.Draw(root)
+    cx = cy = size // 2
+    for i in range(17):
+        ang = 2 * math.pi * i / 17 + rng.uniform(-0.17, 0.17)
+        length = rng.uniform(size * 0.20, size * 0.43)
+        steps = 7
+        pts_left = []
+        pts_right = []
+        width0 = rng.uniform(10, 24)
+        for s in range(steps):
+            t = s / (steps - 1)
+            bend = math.sin(t * math.pi) * rng.uniform(-0.20, 0.20)
+            a = ang + bend
+            r = 18 + length * t
+            px = cx + math.cos(a) * r
+            py = cy + math.sin(a) * r * 0.78
+            w = width0 * (1 - t) ** 0.75 + 1.0
+            nx = -math.sin(a)
+            ny = math.cos(a)
+            pts_left.append((px + nx * w, py + ny * w))
+            pts_right.append((px - nx * w, py - ny * w))
+        col = (78 + int(rng.uniform(-12, 18)), 55 + int(rng.uniform(-8, 10)), 32, int(rng.uniform(145, 215)))
+        rd.polygon(pts_left + pts_right[::-1], fill=col)
+        # Dark central crevice/root shadow.
+        mid = [((l[0] + r[0]) * 0.5, (l[1] + r[1]) * 0.5) for l, r in zip(pts_left, pts_right)]
+        rd.line(mid, fill=(28, 20, 14, 120), width=2)
+    root = root.filter(ImageFilter.GaussianBlur(0.7))
+    root.save(OUT_DIR / "exposed_roots_decal.png", format="PNG", optimize=True)
+
+    print("[texture_gen] Round-4 transition inputs written (ballast, curb chips, soil transition, clustering, roots).")
+
+
 def generate_environment_noise_maps(size: int = 1024) -> None:
     """Reusable procedural tropical dust, grime and splatter modulation maps."""
     dust = tileable_fbm(size, [(3, 0.42), (11, 0.34), (43, 0.24)], seed=880)
@@ -2040,6 +2259,7 @@ def main() -> None:
     generate_macro_blend_masks(1024)
     generate_road_damage_decals(1024)
     generate_leaf_litter(1024)
+    generate_round4_transition_inputs(1024)
     generate_road_sign_a3(1024, 512)
     generate_bus_stop_sign(512, 1024)
     configure_world_texture_imports()

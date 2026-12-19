@@ -140,7 +140,7 @@
         }
       },
       "verification": {
-        "bytes": 593504,
+        "bytes": 594024,
         "extents_xyz": [
           1.76,
           1.48,
@@ -240,7 +240,7 @@
         }
       },
       "verification": {
-        "bytes": 553640,
+        "bytes": 554152,
         "extents_xyz": [
           1.48,
           1.47,
@@ -340,7 +340,7 @@
         }
       },
       "verification": {
-        "bytes": 551132,
+        "bytes": 551648,
         "extents_xyz": [
           1.7,
           1.98,
@@ -440,7 +440,7 @@
         }
       },
       "verification": {
-        "bytes": 924656,
+        "bytes": 925176,
         "extents_xyz": [
           2.15,
           2.95,
@@ -519,7 +519,7 @@
         }
       },
       "verification": {
-        "bytes": 778596,
+        "bytes": 779000,
         "extents_xyz": [
           0.72,
           1.15,
@@ -619,7 +619,7 @@
         }
       },
       "verification": {
-        "bytes": 568104,
+        "bytes": 568624,
         "extents_xyz": [
           2.38,
           3.05,
@@ -704,7 +704,7 @@
         }
       },
       "verification": {
-        "bytes": 610100,
+        "bytes": 610560,
         "extents_xyz": [
           1.38,
           1.74,
@@ -809,11 +809,12 @@
       "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
       "description": "warm brown/ochre crowd variant",
       "base_color_factor": [
-        0.94,
-        0.84,
-        0.72,
+        0.96,
+        0.78,
+        0.58,
         1.0
       ],
+      "height_scale": 0.965,
       "animations": [
         "idle",
         "look_around",
@@ -826,11 +827,12 @@
       "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
       "description": "cool blue-grey crowd variant",
       "base_color_factor": [
-        0.76,
-        0.84,
-        0.92,
+        0.66,
+        0.78,
+        0.95,
         1.0
       ],
+      "height_scale": 1.0,
       "animations": [
         "idle",
         "look_around",
@@ -843,11 +845,12 @@
       "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
       "description": "deep earth-tone crowd variant",
       "base_color_factor": [
-        0.7,
-        0.66,
         0.6,
+        0.55,
+        0.48,
         1.0
       ],
+      "height_scale": 1.035,
       "animations": [
         "idle",
         "look_around",

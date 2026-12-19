@@ -41,14 +41,13 @@ var _route_hud_accum: float = 0.0
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ARTIFACTS_DIR)
-	# Evidence is still delivered at exactly 1280x720, but the GL Compatibility
-	# software rasteriser used in CI/xvfb renders the 3D scene at a mild dynamic
-	# resolution and bilinear-upscales it before compositing the full-resolution
-	# HUD.  This is the same adaptive-resolution technique shipping games use;
-	# normal interactive gameplay is not affected.
+	# Evidence is captured at true 1280x720 internal 3D resolution.  The round-4
+	# assets already use bounded visibility ranges/optimized textures, so fine
+	# asphalt grain, vehicle panel lines, foliage separation and signage remain
+	# optically sharp instead of being bilinear-upscaled from a soft sub-render.
 	var evidence_viewport: Viewport = get_viewport()
 	evidence_viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	evidence_viewport.scaling_3d_scale = 0.86
+	evidence_viewport.scaling_3d_scale = 1.0
 
 	world = WORLD_SCENE.instantiate() as WorldBuilder
 	world.name = "ColomboNegomboWorld"
@@ -462,7 +461,11 @@ func _seed_opening_traffic(spawn_off: float) -> void:
 		["custom_bus", 124.0, 27.0],
 	]
 	var sb_plan: Array = [
-		["alto", 2.0, 47.0],
+		# A detailed Hiace is deliberately timed to sweep through the foreground
+		# beside the hero bus in the opening composition, satisfying the reference
+		# style near-vehicle/midground/background traffic layering rather than
+		# leaving every licensed vehicle as a distant miniature.
+		["hiace", 2.0, 50.0],
 		# Keep the first filtering motorcycle fully inside the cinematic frame at
 		# the 1.93s keyframe rather than clipping its wheel/body at the right edge.
 		["motorcycle", 24.0, 55.0],
@@ -620,9 +623,9 @@ func _cut_to_railway_crossing() -> void:
 		rail_fill.name = "RailwaySoftFill"
 		rail_fill.position = xc_pos + Vector3(-4.5, 4.4, 8.0)
 		rail_fill.light_color = Color(0.88, 0.92, 1.0)
-		rail_fill.light_energy = 1.55
-		rail_fill.omni_range = 40.0
-		rail_fill.omni_attenuation = 1.45
+		rail_fill.light_energy = 3.20
+		rail_fill.omni_range = 46.0
+		rail_fill.omni_attenuation = 1.25
 		rail_fill.shadow_enabled = false
 		add_child(rail_fill)
 	var rail_cam_pos: Vector3 = xc_pos + Vector3(-4.3, 2.40, 35.0)

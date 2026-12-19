@@ -30,14 +30,14 @@ TRAIN_SPECS = [
         "source": "diesel-locomotive-lod0.dequant.glb",
         "source_url": "https://tevy.dev/models/diesel-locomotive/v1/lod0.glb",
         "kind": "detailed grimy diesel locomotive LOD0",
-        "bounce": 0.215,
+        "bounce": 0.48,
     },
     {
         "output": "metro_train_car.glb",
         "source": "metro-train-car-lod0.dequant.glb",
         "source_url": "https://tevy.dev/models/metro-train-car/v1/lod0.glb",
         "kind": "detailed metro/passenger train car LOD0",
-        "bounce": 0.105,
+        "bounce": 0.115,
     },
 ]
 
@@ -99,8 +99,18 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
             # crushes into a silhouette at dusk.
             mat.emissiveFactor = [bounce, bounce * 0.935, bounce * 0.825]
             # Painted/weathered metal: mostly dielectric, but not chalk-flat.
-            pbr.metallicFactor = 0.16
-            pbr.roughnessFactor = 0.64
+            # Round-4: the metro car body is nearly pure white in the scan and
+            # blew out to flat plastic in dusk evidence.  Binding its albedo to
+            # a physically plausible light-grey paint reflectance preserves the
+            # livery/grime texture while retaining highlight rolloff.  The dark
+            # locomotive keeps a factor of 1.0 so the lift does not wash out.
+            if "metro" in name:
+                pbr.baseColorFactor = [0.74, 0.75, 0.76, 1.0]
+                pbr.metallicFactor = 0.34
+                pbr.roughnessFactor = 0.46
+            else:
+                pbr.metallicFactor = 0.16
+                pbr.roughnessFactor = 0.58
             if mat.normalTexture is not None:
                 mat.normalTexture.scale = 1.18
         elif name == "glass":

@@ -12,14 +12,14 @@
       "license": "CC0/public domain (tevy.dev)",
       "normalization": {
         "method": "single-root transform patched; geometry, pivots and KTX2 textures preserved byte-for-byte",
-        "material_readability": "body baseColor reused as 21.5% warm bounce emissive; strengthened normal response; restrained non-clipping lamps; translucent lifted glass; legible dark chrome",
+        "material_readability": "body baseColor reused as 48.0% warm bounce emissive; strengthened normal response; restrained non-clipping lamps; translucent lifted glass; legible dark chrome",
         "yaw_degrees": 180.0,
         "ground_translation_y": -0.6060456120179509,
         "source_min_y": 0.6060456120179509,
         "scale": "unchanged real-world source scale"
       },
       "verification": {
-        "bytes": 4632888,
+        "bytes": 4632896,
         "extents_xyz": [
           3.3791,
           4.6602,
@@ -48,14 +48,14 @@
       "license": "CC0/public domain (tevy.dev)",
       "normalization": {
         "method": "single-root transform patched; geometry, pivots and KTX2 textures preserved byte-for-byte",
-        "material_readability": "body baseColor reused as 10.5% warm bounce emissive; strengthened normal response; restrained non-clipping lamps; translucent lifted glass; legible dark chrome",
+        "material_readability": "body baseColor reused as 11.5% warm bounce emissive; strengthened normal response; restrained non-clipping lamps; translucent lifted glass; legible dark chrome",
         "yaw_degrees": 180.0,
         "ground_translation_y": -0.6059587533073518,
         "source_min_y": 0.6059587533073518,
         "scale": "unchanged real-world source scale"
       },
       "verification": {
-        "bytes": 4594744,
+        "bytes": 4594760,
         "extents_xyz": [
           2.8387,
           3.88,

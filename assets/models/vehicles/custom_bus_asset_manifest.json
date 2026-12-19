@@ -29,20 +29,27 @@
     "matching half-resolution metallic/roughness and micro-normal maps add clearcoat wear, panel relief and roughness variation",
     "solid procedural material colors converted from authored sRGB to glTF linear factors for physically plausible rubber, skin, trim and paint response"
   ],
+  "round4_visual_work": [
+    "toy-like emissive lamp boxes augmented with physically layered optical assemblies: recessed buckets, bezel rings, chrome reflectors, convex Fresnel-ringed clear lenses and satellite indicator lamps at all four corners",
+    "broad flat side glass broken into manufactured glazed units with rubber gasket frames, central sliding-sash mullions, stainless lip trim and rain gutter rails",
+    "lower panels given pressed sheet-metal swage ribs that pause at wheel arches and door apertures",
+    "articulated coach mirrors (steel tube arms, chamfered housings, angled mirror-glass faces), paired front windshield wipers, roof marker lamps, twin air horns, fuel filler flap and front grille lattice added",
+    "all additions are static visual geometry; Wheel_FL/FR/RL/RR, Door_Front, Door_Rear and SteeringWheel rig nodes are untouched"
+  ],
   "outputs": {
     "assets/models/vehicles/silver_arrow_bus.glb": {
-      "sha256": "e1f06ec55e119583cf57dab0931832f8a9132edfb067914c5cd027d2b0320411",
-      "bytes": 5441076,
+      "sha256": "04683d343578904aec2666cee1d971e34cd516cfbdb2a446aebcf7231017f2c9",
+      "bytes": 5757532,
       "theme": "silver_arrow_bus"
     },
     "assets/models/vehicles/emerald_express_bus.glb": {
-      "sha256": "3b16e6d40e2c8477b573e71d48c9be8f47762de59046e70a400a8c066c1b44a6",
-      "bytes": 6127820,
+      "sha256": "99cf3da02769fa2041e94a5b8f9bab9063041bf192693668c893ede73f2f63b2",
+      "bytes": 6444332,
       "theme": "emerald_express_bus"
     },
     "assets/models/vehicles/crimson_royal_bus.glb": {
-      "sha256": "4fea082c5d036baa7b03f8fcf3025ba72e5d3c288b8f09bbaed316fa24571ce5",
-      "bytes": 5729704,
+      "sha256": "63e8f2ca57ed30db13d4555ffd1aab93ed9bbf8532bfe4a605bc3463512f5dd4",
+      "bytes": 6045912,
       "theme": "crimson_royal_bus"
     }
   }

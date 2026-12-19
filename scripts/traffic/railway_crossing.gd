@@ -25,6 +25,7 @@ var train_start_offset: float = -62.0
 var train_speed: float = 14.5
 var _rail_dir: Vector3 = Vector3.RIGHT
 var _road_right: Vector3 = Vector3.RIGHT
+var _road_forward: Vector3 = Vector3.FORWARD
 var _center: Vector3 = Vector3.ZERO
 
 
@@ -35,6 +36,7 @@ static func create_crossing(center_pos: Vector3, road_forward: Vector3, offset: 
 	xc.position = center_pos
 	# Railway runs perpendicular to the road (Puttalam line)
 	xc._road_right = Vector3(road_forward.z, 0.0, -road_forward.x).normalized()
+	xc._road_forward = road_forward.normalized()
 	xc._rail_dir = xc._road_right
 	xc._build_geometry()
 	return xc
@@ -50,7 +52,11 @@ func _build_geometry() -> void:
 	for side: int in [-1, 1]:
 		var pivot := Node3D.new()
 		pivot.name = "BarrierPivot_%d" % side
-		pivot.position = self._road_right * (side * 8.2) + Vector3(0.0, 0.0, 0.0)
+		# Gate line sits several metres before the railhead on the evidence/approach
+		# side instead of exactly through the locomotive body.  Real crossings use
+		# this separation; it also keeps the striped booms readable against the
+		# train rather than perfectly overlapping its yellow handrails.
+		pivot.position = self._road_right * (side * 8.2) - self._road_forward * 3.55
 		add_child(pivot)
 
 		# Pivot post
@@ -65,7 +71,7 @@ func _build_geometry() -> void:
 		# Striped boom arm, rotates around pivot Z from vertical(open) to horizontal(closed)
 		var arm_root := Node3D.new()
 		arm_root.name = "BoomArm"
-		arm_root.position = Vector3(0.0, 1.05, 0.0)
+		arm_root.position = Vector3(0.0, 1.12, 0.0)
 		pivot.add_child(arm_root)
 		# Alternating solid red/white segments are used instead of relying only on
 		# box UVs; this keeps the boom unmistakably striped from every gameplay
@@ -76,17 +82,22 @@ func _build_geometry() -> void:
 		red_paint.roughness = 0.38
 		red_paint.emission_enabled = true
 		red_paint.emission = Color(0.45, 0.0, 0.0)
-		red_paint.emission_energy_multiplier = 0.16
+		red_paint.emission_energy_multiplier = 0.30
 		var white_paint := StandardMaterial3D.new()
 		white_paint.albedo_color = Color(0.96, 0.95, 0.90)
 		white_paint.roughness = 0.34
+		# Reflective white tape retains a restrained warm return under the flashing
+		# crossing lamps, so CLOSED remains legible at 720p without neon glow.
+		white_paint.emission_enabled = true
+		white_paint.emission = Color(0.30, 0.285, 0.24)
+		white_paint.emission_energy_multiplier = 0.16
 		var arm_length: float = 8.0
 		var segment_count: int = 10
 		for seg_idx: int in range(segment_count):
 			var seg := MeshInstance3D.new()
 			var sm := BoxMesh.new()
 			var seg_len: float = arm_length / float(segment_count)
-			sm.size = Vector3(0.18, seg_len + 0.018, 0.18)
+			sm.size = Vector3(0.23, seg_len + 0.024, 0.23)
 			seg.mesh = sm
 			seg.material_override = red_paint if seg_idx % 2 == 0 else white_paint
 			seg.position = Vector3(0.0, (float(seg_idx) + 0.5) * seg_len, 0.0)
@@ -140,7 +151,7 @@ func _build_geometry() -> void:
 		lp.height = 2.6
 		lamp_post.mesh = lp
 		lamp_post.material_override = steel
-		lamp_post.position = self._road_right * (side * 8.2) + Vector3(0.0, 1.3, 0.9)
+		lamp_post.position = self._road_right * (side * 8.2) - self._road_forward * 3.55 + Vector3(0.0, 1.3, 0.9)
 		add_child(lamp_post)
 		for i: int in range(2):
 			var lamp := MeshInstance3D.new()
@@ -172,17 +183,17 @@ func _build_permanent_trackway() -> void:
 	track_root.transform = Transform3D(Basis.looking_at(-_rail_dir, Vector3.UP), Vector3.ZERO)
 	add_child(track_root)
 
-	var ballast_mat := StandardMaterial3D.new()
-	if ResourceLoader.exists("res://assets/textures/world/rock_ground_albedo.png"):
-		ballast_mat.albedo_texture = load("res://assets/textures/world/rock_ground_albedo.png") as Texture2D
-	if ResourceLoader.exists("res://assets/textures/world/rock_ground_normal.png"):
-		ballast_mat.normal_enabled = true
-		ballast_mat.normal_texture = load("res://assets/textures/world/rock_ground_normal.png") as Texture2D
-		ballast_mat.normal_scale = 0.85
-	if ResourceLoader.exists("res://assets/textures/world/rock_ground_roughness.png"):
-		ballast_mat.roughness_texture = load("res://assets/textures/world/rock_ground_roughness.png") as Texture2D
-	ballast_mat.albedo_color = Color(0.48, 0.45, 0.40)
-	ballast_mat.uv1_scale = Vector3(2.8, 42.0, 1.0)
+	var ballast_mat: StandardMaterial3D = null
+	if ResourceLoader.exists("res://assets/textures/world/ballast_stones_material.tres"):
+		# Round-4 coarse crushed-stone ballast: individual stones are visible in
+		# the albedo/normal/AO set instead of the former broad smooth rock texture.
+		ballast_mat = (load("res://assets/textures/world/ballast_stones_material.tres") as StandardMaterial3D).duplicate() as StandardMaterial3D
+	if ballast_mat == null:
+		ballast_mat = StandardMaterial3D.new()
+		if ResourceLoader.exists("res://assets/textures/world/rock_ground_albedo.png"):
+			ballast_mat.albedo_texture = load("res://assets/textures/world/rock_ground_albedo.png") as Texture2D
+		ballast_mat.uv1_scale = Vector3(2.8, 42.0, 1.0)
+	ballast_mat.albedo_color = Color(0.64, 0.61, 0.56)
 	ballast_mat.roughness = 0.94
 	ballast_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
@@ -353,6 +364,42 @@ func _build_crossing_furniture() -> void:
 			add_child(wire)
 
 
+func _apply_detailed_train_readability(node: Node, is_locomotive: bool) -> void:
+	# Godot's GLB importer currently exposes the tevy emission texture but imports
+	# the glTF emissive factor as black in Compatibility mode.  Rebind the
+	# generated CC0 shadow-lifted albedo at runtime instead of accepting a black
+	# locomotive silhouette.  Mesh/node names, wheelsets, doors and collision-free
+	# presentation hierarchy remain exactly as supplied by the detailed asset.
+	var lifted_tex: Texture2D = null
+	if is_locomotive and ResourceLoader.exists("res://assets/textures/train/diesel_locomotive_albedo_lifted.png"):
+		lifted_tex = load("res://assets/textures/train/diesel_locomotive_albedo_lifted.png") as Texture2D
+	_apply_train_material_recursive(node, lifted_tex, is_locomotive)
+
+
+func _apply_train_material_recursive(node: Node, lifted_tex: Texture2D, is_locomotive: bool) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		var base_material: Material = mi.material_override
+		if base_material == null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			base_material = mi.mesh.surface_get_material(0)
+		if base_material is StandardMaterial3D:
+			var mat := (base_material as StandardMaterial3D).duplicate() as StandardMaterial3D
+			if is_locomotive and lifted_tex != null and mat.albedo_texture != null:
+				mat.albedo_texture = lifted_tex
+				mat.emission_enabled = true
+				mat.emission_texture = lifted_tex
+				mat.emission = Color(1.0, 0.93, 0.80)
+				mat.emission_energy_multiplier = 0.28
+			elif (not is_locomotive) and mat.emission_texture != null:
+				# Restore the intended low-level metro-car bounce factor lost by the
+				# importer; pale car paint needs only a small lift.
+				mat.emission = Color(1.0, 0.95, 0.86)
+				mat.emission_energy_multiplier = 0.115
+			mi.material_override = mat
+	for child: Node in node.get_children():
+		_apply_train_material_recursive(child, lifted_tex, is_locomotive)
+
+
 func _add_local_box(parent: Node3D, local_pos: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -387,6 +434,7 @@ func _build_train() -> void:
 				# locomotive while the complete consist travels toward -_rail_dir.
 				detailed.position = _rail_dir * (float(car) * 20.35)
 				detailed.basis = travel_basis
+				_apply_detailed_train_readability(detailed, car == 0)
 				_train.add_child(detailed)
 			_train.visible = false
 			return
