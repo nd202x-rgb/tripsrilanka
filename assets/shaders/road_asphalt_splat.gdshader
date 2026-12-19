@@ -13,8 +13,11 @@ uniform sampler2D roughness_variant : repeat_enable, filter_linear_mipmap_anisot
 uniform sampler2D ao_variant : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D macro_blend : repeat_enable, filter_linear_mipmap;
 uniform sampler2D wheel_polish : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform vec4 albedo_tint : source_color = vec4(0.68, 0.67, 0.64, 1.0);
-uniform float normal_depth : hint_range(0.0, 1.5) = 0.52;
+uniform sampler2D close_detail_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D close_detail_roughness : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D cavity_detail : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec4 albedo_tint : source_color = vec4(0.60, 0.64, 0.69, 1.0);
+uniform float normal_depth : hint_range(0.0, 1.5) = 0.88;
 
 void fragment() {
 	// The road mesh UV.y advances once per 4m along the carriageway.  Scale the
@@ -50,6 +53,15 @@ void fragment() {
 		texture(normal_variant, uv_variant).rgb,
 		variant_mask * 0.55
 	));
+	// Scan-correlated close detail supplies the road-level bitumen grain missing
+	// from the broad photogrammetry tile.  It is deliberately incommensurate with
+	// both base tiles and modulated by the cavity mask so it reads as mineral
+	// aggregate/polishing rather than an overlaid procedural noise pattern.
+	vec2 uv_close = vec2(UV.x * 31.0 + macro_mid * 0.11, UV.y * 17.0 + macro_low * 0.07);
+	vec3 close_normal = texture(close_detail_normal, uv_close).rgb;
+	float cavity = texture(cavity_detail, vec2(UV.x * 23.0, UV.y * 13.0)).r;
+	normal_tex = normalize(mix(normal_tex, close_normal, 0.46));
+	albedo *= 0.85 + cavity * 0.26;
 	float rough_a = texture(roughness_primary, uv_primary).r;
 	float rough_b = texture(roughness_variant, uv_variant).r;
 	float roughness = mix(rough_a, rough_b, variant_mask * 0.50);
@@ -59,7 +71,8 @@ void fragment() {
 	// asphalt catches low-angle sunset highlights while aggregate stays matte.
 	float polish = texture(wheel_polish, vec2(UV.x, UV.y * 0.075)).r;
 	roughness = mix(roughness, polish, 0.22);
-	roughness = clamp(roughness + (macro_mid - 0.5) * 0.08, 0.56, 0.98);
+	float close_rough = texture(close_detail_roughness, uv_close * vec2(0.83, 1.19)).r;
+	roughness = clamp(roughness + (macro_mid - 0.5) * 0.08 + (close_rough - 0.5) * 0.13, 0.56, 0.98);
 
 	float ao_a = texture(ao_primary, uv_primary).r;
 	float ao_b = texture(ao_variant, uv_variant).r;

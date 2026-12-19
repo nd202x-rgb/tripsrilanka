@@ -49,14 +49,172 @@ BACKGROUND_ASSETS = [
 
 
 def glb_json(path: Path) -> dict:
-    with path.open("rb") as fh:
-        magic, _version, _length = struct.unpack("<4sII", fh.read(12))
-        if magic != b"glTF":
-            raise ValueError(f"{path} is not a binary glTF")
-        chunk_len, chunk_type = struct.unpack("<II", fh.read(8))
-        if chunk_type != 0x4E4F534A:  # JSON
-            raise ValueError(f"{path} first GLB chunk is not JSON")
-        return json.loads(fh.read(chunk_len).decode("utf-8"))
+    gltf, _bin = read_glb(path)
+    return gltf
+
+
+def read_glb(path: Path) -> tuple[dict, bytes]:
+    """Read the JSON document and binary payload from a binary glTF."""
+    data = path.read_bytes()
+    if len(data) < 20 or data[:4] != b"glTF":
+        raise ValueError(f"{path} is not a binary glTF")
+    total_len = struct.unpack_from("<I", data, 8)[0]
+    if total_len != len(data):
+        raise ValueError(f"{path}: GLB length mismatch")
+    offset = 12
+    gltf: dict | None = None
+    bin_payload = b""
+    while offset + 8 <= len(data):
+        chunk_len, chunk_type = struct.unpack_from("<II", data, offset)
+        offset += 8
+        chunk = data[offset:offset + chunk_len]
+        offset += chunk_len
+        if chunk_type == 0x4E4F534A:  # JSON
+            gltf = json.loads(chunk.decode("utf-8"))
+        elif chunk_type == 0x004E4942:  # BIN
+            bin_payload = chunk
+    if gltf is None:
+        raise ValueError(f"{path}: no JSON chunk")
+    return gltf, bin_payload
+
+
+def write_glb(path: Path, gltf: dict, bin_payload: bytes) -> None:
+    """Write a two-chunk GLB with correct padding and lengths."""
+    json_payload = json.dumps(gltf, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    json_payload += b" " * ((4 - len(json_payload) % 4) % 4)
+    bin_payload = bin_payload + b"\x00" * ((4 - len(bin_payload) % 4) % 4)
+    total = 12 + 8 + len(json_payload) + 8 + len(bin_payload)
+    out = bytearray()
+    out += struct.pack("<4sII", b"glTF", 2, total)
+    out += struct.pack("<II", len(json_payload), 0x4E4F534A) + json_payload
+    out += struct.pack("<II", len(bin_payload), 0x004E4942) + bin_payload
+    path.write_bytes(bytes(out))
+
+
+def embed_imported_png_textures(path: Path) -> bool:
+    """Replace tevy KTX2 image payloads with their already-decoded PNG texture derivatives.
+
+    tevy distributes geometry/textures as KTX2/Basis Universal and marks
+    ``KHR_texture_basisu`` as required.  Godot can decode those inputs during import,
+    but runtime evidence in GL Compatibility is more robust when the derivative GLB is
+    plain glTF with embedded PNG color/normal/ORM images.  The PNG files beside each
+    runtime GLB are tracked decoded derivatives of the same CC0 tevy textures (produced
+    by the Godot import pipeline), so this conversion preserves the texture content and
+    resolution rather than substituting a different asset.
+
+    The mesh bufferViews are copied byte-for-byte; only image bufferViews are replaced.
+    BufferView order, accessor indices, mesh topology, material factors, alpha modes and
+    scene hierarchy are unchanged.
+    """
+    gltf, bin_payload = read_glb(path)
+    images = gltf.get("images", [])
+    replacements: dict[int, bytes] = {}
+    missing: list[str] = []
+    for image_index, image in enumerate(images):
+        if image.get("mimeType") != "image/ktx2":
+            continue
+        image_name = image.get("name", f"image_{image_index}")
+        png_path = path.parent / f"{path.stem}_{image_name}.png"
+        if not png_path.exists():
+            missing.append(png_path.name)
+            continue
+        png_data = png_path.read_bytes()
+        if not png_data.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise RuntimeError(f"{png_path.name}: decoded texture derivative is not a PNG")
+        replacements[image_index] = png_data
+    if missing:
+        raise RuntimeError(f"{path.name}: missing decoded PNG texture derivatives: {', '.join(missing)}")
+    if not replacements:
+        return False
+
+    buffer_views = gltf.get("bufferViews", [])
+    replacement_by_buffer_view: dict[int, bytes] = {}
+    for image_index, png_data in replacements.items():
+        image = images[image_index]
+        if "bufferView" not in image:
+            raise RuntimeError(f"{path.name}: image {image_index} has no embedded bufferView")
+        replacement_by_buffer_view[int(image["bufferView"])] = png_data
+        image["mimeType"] = "image/png"
+
+    ordered = sorted(
+        enumerate(buffer_views),
+        key=lambda item: item[1].get("byteOffset", 0),
+    )
+    ranges = []
+    for _idx, view in ordered:
+        start = int(view.get("byteOffset", 0))
+        ranges.append((start, start + int(view["byteLength"])))
+    for first, second in zip(ranges, ranges[1:]):
+        if first[1] > second[0]:
+            raise RuntimeError(f"{path.name}: overlapping bufferViews; refusing unsafe texture repack")
+
+    new_bin = bytearray()
+    for view_index, view in ordered:
+        start = int(view.get("byteOffset", 0))
+        length = int(view["byteLength"])
+        payload = replacement_by_buffer_view.get(view_index, bin_payload[start:start + length])
+        while len(new_bin) % 4:
+            new_bin += b"\x00"
+        view["byteOffset"] = len(new_bin)
+        view["byteLength"] = len(payload)
+        new_bin += payload
+    gltf.setdefault("buffers", [{}])[0]["byteLength"] = len(new_bin)
+
+    # Convert KHR_texture_basisu texture references into ordinary glTF texture sources.
+    for texture in gltf.get("textures", []):
+        extensions = texture.get("extensions")
+        if not isinstance(extensions, dict) or "KHR_texture_basisu" not in extensions:
+            continue
+        basisu = extensions.pop("KHR_texture_basisu")
+        if "source" in basisu:
+            texture["source"] = basisu["source"]
+        if not extensions:
+            texture.pop("extensions", None)
+    for key in ("extensionsRequired", "extensionsUsed"):
+        values = [v for v in gltf.get(key, []) if v != "KHR_texture_basisu"]
+        if values:
+            gltf[key] = values
+        else:
+            gltf.pop(key, None)
+
+    gltf.setdefault("asset", {})["extras"] = {
+        **gltf.get("asset", {}).get("extras", {}),
+        "round6TextureRuntimeRepack": "KTX2/BasisU payloads decoded to embedded PNG derivatives; geometry and material structure preserved",
+    }
+    write_glb(path, gltf, bytes(new_bin))
+    return True
+
+
+def bake_mikktspace_tangents(path: Path) -> None:
+    """Bake MikkTSpace tangents with gltf-transform while preserving embedded textures.
+
+    Godot's import-time ``ensure_tangents`` path is not reliable enough for the Vulkan
+    Forward+ shader path.  The gltf-transform serializer preserves image payload bytes,
+    drops unreferenced dequantization leftovers, and adds standard TANGENT attributes
+    used by normal-mapped materials.  The command writes to a temporary sibling and only
+    replaces the runtime GLB after structural validation.
+    """
+    tmp = path.with_name(path.stem + ".mikktspace_tmp.glb")
+    cmd = [
+        "npx", "--yes", "@gltf-transform/cli", "tangents",
+        str(path), str(tmp), "--overwrite",
+    ]
+    try:
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        data = glb_json(tmp)
+        normal_mapped_materials = [m for m in data.get("materials", []) if m.get("normalTexture") is not None]
+        primitives = [p for mesh in data.get("meshes", []) for p in mesh.get("primitives", [])]
+        if normal_mapped_materials and primitives:
+            missing = sum(1 for p in primitives if "TANGENT" not in p.get("attributes", {}))
+            if missing:
+                raise RuntimeError(f"{path.name}: tangent bake incomplete on {missing}/{len(primitives)} primitives")
+        before = glb_json(path)
+        if len(data.get("images", [])) != len(before.get("images", [])):
+            raise RuntimeError(f"{path.name}: tangent bake changed embedded image count")
+        tmp.replace(path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
 
 
 def validate_runtime_glb(path: Path, target_height: float) -> None:
@@ -64,10 +222,21 @@ def validate_runtime_glb(path: Path, target_height: float) -> None:
     required = set(data.get("extensionsRequired", []))
     if "KHR_mesh_quantization" in required:
         raise RuntimeError(f"{path.name}: quantized geometry remained required after conversion")
+    if "KHR_texture_basisu" in required:
+        raise RuntimeError(f"{path.name}: KTX2/BasisU textures remained required after PNG runtime repack")
     image_count = len(data.get("images", []))
     material_count = len(data.get("materials", []))
+    image_mimes = [str(image.get("mimeType", "")) for image in data.get("images", [])]
     if image_count == 0 or material_count == 0:
         raise RuntimeError(f"{path.name}: embedded texture/material data was stripped")
+    if any(mime != "image/png" for mime in image_mimes):
+        raise RuntimeError(f"{path.name}: non-PNG embedded texture payloads remain: {image_mimes}")
+    normal_mapped = any(m.get("normalTexture") is not None for m in data.get("materials", []))
+    primitives = [p for mesh in data.get("meshes", []) for p in mesh.get("primitives", [])]
+    if normal_mapped and primitives:
+        missing_tangent = sum(1 for p in primitives if "TANGENT" not in p.get("attributes", {}))
+        if missing_tangent:
+            raise RuntimeError(f"{path.name}: normal-mapped mesh is missing MikkTSpace TANGENT on {missing_tangent}/{len(primitives)} primitives")
 
     scene = trimesh.load(str(path), force="scene")
     height = float(scene.extents[1])
@@ -97,7 +266,11 @@ def convert_staged_lod0(staged_name: str, base_name: str, out_name: str, target_
         shutil.copyfile(staged, base)
     out = OUT / out_name
     dequantize(base, out)
+    repacked = embed_imported_png_textures(out)
+    bake_mikktspace_tangents(out)
     validate_runtime_glb(out, target_height)
+    if repacked:
+        print(f"{out_name}: embedded portable PNG texture payloads (KTX2 runtime dependency removed)")
 
 
 def convert_existing_base(src_name: str, out_name: str, target_height: float) -> None:
@@ -107,7 +280,11 @@ def convert_existing_base(src_name: str, out_name: str, target_height: float) ->
         return
     out = OUT / out_name
     dequantize(src, out)
+    repacked = embed_imported_png_textures(out)
+    bake_mikktspace_tangents(out)
     validate_runtime_glb(out, target_height)
+    if repacked:
+        print(f"{out_name}: embedded portable PNG texture payloads (KTX2 runtime dependency removed)")
 
 
 def configure_extracted_texture_imports() -> None:

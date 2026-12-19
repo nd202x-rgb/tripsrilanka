@@ -1,7 +1,7 @@
 class_name TrafficManager
 extends Node3D
 
-## Spawns and orchestrates 24-28 left-hand Sri Lankan AI vehicles along the
+## Spawns and orchestrates exactly 28 left-hand Sri Lankan AI vehicles along the
 ## Colombo-Negombo A3, traffic lights at major junctions and the Ja-Ela railway
 ## crossing. Exposes get_nearby_vehicle_positions() for the Phase 4 minimap.
 
@@ -14,18 +14,24 @@ const MODELS: Dictionary = {
 	"tuktuk": {"path": "res://assets/models/vehicles/mint_auto_rickshaw.glb", "len": 2.54, "wid": 1.38, "speed": 38.0, "edge": 1.6},
 	"sltb": {"path": "res://assets/models/traffic/sltb_city_bus.glb", "len": 9.75, "wid": 2.38, "speed": 44.0, "edge": 0.0},
 	"custom_bus": {"path": "res://assets/models/vehicles/emerald_express_bus.glb", "len": 10.40, "wid": 2.44, "speed": 47.0, "edge": 0.0},
+	"classic": {"path": "res://assets/models/traffic/classic_indian_sedan.glb", "len": 4.35, "wid": 1.70, "speed": 49.0, "edge": 0.0},
 }
 
 # Deterministic spawn table: [model_key, direction_sign, approximate curve offset]
 # Density weighted toward Colombo Fort/Pettah (offsets ~450-1000).
+# Exactly 28 normal-gameplay vehicles, preserving the Phase 3 fleet-size
+# contract while concentrating the Round-6 classic/near-corridor additions at
+# Fort/Pettah.  Distant chainages still seed the long A3 corridor; the evidence
+# recorder deterministically repositions a subset without adding extra vehicles.
 const SPAWN_TABLE: Array = [
-	["prius", 1, 200.0], ["alto", 1, 320.0], ["hiace", 1, 430.0], ["motorcycle", 1, 480.0],
-	["tuktuk", 1, 540.0], ["prius", 1, 610.0], ["sltb", 1, 700.0], ["alto", 1, 790.0],
-	["lorry", 1, 900.0], ["motorcycle", 1, 1010.0], ["prius", 1, 1250.0], ["tuktuk", 1, 1600.0],
-	["hiace", 1, 2000.0], ["lorry", 1, 2450.0], ["alto", 1, 2900.0], ["custom_bus", 1, 3300.0],
-	["prius", -1, 260.0], ["tuktuk", -1, 420.0], ["alto", -1, 520.0], ["hiace", -1, 640.0],
+	["prius", 1, 200.0], ["alto", 1, 575.0], ["hiace", 1, 430.0], ["motorcycle", 1, 480.0],
+	["tuktuk", 1, 492.0], ["prius", 1, 610.0], ["sltb", 1, 700.0], ["alto", 1, 2900.0],
+	["lorry", 1, 900.0], ["motorcycle", 1, 655.0], ["custom_bus", 1, 3300.0], ["classic", 1, 455.0],
+	["tuktuk", 1, 1600.0], ["hiace", 1, 2000.0],
+	["prius", -1, 260.0], ["tuktuk", -1, 420.0], ["alto", -1, 675.0], ["hiace", -1, 640.0],
 	["motorcycle", -1, 760.0], ["sltb", -1, 880.0], ["lorry", -1, 1100.0], ["prius", -1, 470.0],
-	["alto", -1, 2100.0], ["motorcycle", -1, 565.0], ["motorcycle", -1, 3100.0], ["hiace", -1, 690.0],
+	["alto", -1, 2100.0], ["motorcycle", -1, 3100.0], ["hiace", -1, 690.0], ["classic", -1, 445.0],
+	["motorcycle", -1, 505.0], ["tuktuk", -1, 590.0],
 ]
 
 var vehicles: Array[TrafficVehicle] = []

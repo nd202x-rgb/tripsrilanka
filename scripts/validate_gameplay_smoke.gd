@@ -18,6 +18,7 @@ func _ready() -> void:
 	print("[GameplaySmoke] starting")
 	_validate_shader_resource()
 	_validate_fleet_switching()
+	_validate_traffic_density_contract()
 	_validate_default_crossing_timing()
 	_validate_challenge_flow()
 	if failures.is_empty():
@@ -62,6 +63,21 @@ func _validate_fleet_switching() -> void:
 		previous = vehicle_id
 	_check(previous == fleet[fleet.size() - 1], "ordered fleet iteration completed")
 	vehicle.queue_free()
+
+
+func _validate_traffic_density_contract() -> void:
+	# Phase 3 specifies 24-28 normal-gameplay AI vehicles.  Round-6 density is
+	# therefore integrated by replacing sparse/distant entries rather than growing
+	# beyond the hard upper bound; evidence reseeding reuses these same instances.
+	_check(TrafficManager.SPAWN_TABLE.size() == 28, "traffic spawn table keeps exactly 28 AI vehicles within the 24-28 contract")
+	var northbound: int = 0
+	var southbound: int = 0
+	for entry: Array in TrafficManager.SPAWN_TABLE:
+		if int(entry[1]) > 0:
+			northbound += 1
+		else:
+			southbound += 1
+	_check(northbound == 14 and southbound == 14, "traffic spawn table keeps balanced left-hand two-direction coverage")
 
 
 func _validate_default_crossing_timing() -> void:

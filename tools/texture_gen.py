@@ -248,7 +248,8 @@ def configure_world_texture_imports() -> None:
         "road_crack", "road_patch", "road_puddle", "road_wheel_polish",
         "asphalt_macro", "grass_macro", "verge_relief", "ballast_stones",
         "curb_edge_chip", "soil_shoulder_transition", "vegetation_cluster",
-        "exposed_roots",
+        "exposed_roots", "asphalt_close_detail", "asphalt_cavity",
+        "ground_contact_grime", "verge_edge_accumulation", "curb_contact_grime",
     ]
     for path in OUT_DIR.glob("*.png.import"):
         if not any(path.name.startswith(prefix) for prefix in patterns):
@@ -536,6 +537,12 @@ def _generate_grass_photogrammetry(size: int) -> bool:
         save_gray(ao_arr * 255.0, "grass_tropical_ao.png")
     else:
         save_gray(np.clip((0.72 + macro * 0.28) * 255.0, 0, 255).astype(np.float32), "grass_tropical_ao.png")
+    displacement = try_ambientcg_map("Grass004", "Displacement", size)
+    if displacement is not None:
+        save_image(displacement.convert("L"), "grass_tropical_height.png")
+    else:
+        synth_height = np.clip(0.38 + med * 0.34 + macro * 0.20 - soil_mask * 0.28, 0.0, 1.0)
+        save_gray(synth_height * 255.0, "grass_tropical_height.png")
     write_material(OUT_DIR / "grass_tropical_material.tres", "grass_tropical", (48.0, 96.0, 1.0), 0.92, 0.82)
     return True
 
@@ -586,6 +593,7 @@ def generate_grass_tropical(size: int = 1024) -> None:
     save_image(grass_img, "grass_tropical.png")
     save_image(grass_img, "grass_tropical_albedo.png")
     height = np.clip(0.42 * tuft + 0.28 * med + 0.24 * blade_hi + 0.06 * macro - soil_mask * 0.34, 0.0, 1.0)
+    save_gray(height * 255.0, "grass_tropical_height.png")
     save_rgb(height_to_normal(height, strength=5.0), "grass_tropical_normal.png")
     rough = np.clip(0.90 + (tuft - 0.5) * 0.08 + dry * 0.03, 0.78, 0.98)
     save_gray(rough * 255.0, "grass_tropical_roughness.png")
@@ -740,6 +748,7 @@ def generate_concrete_sidewalk(size: int = 1024) -> None:
     save_image(normal, "concrete_curb_normal.png")
     save_image(roughness.convert("L"), "concrete_curb_roughness.png")
     save_image(ao, "concrete_curb_ao.png")
+    save_image(displacement.convert("L"), "concrete_curb_height.png")
     write_material(OUT_DIR / "concrete_sidewalk_material.tres", "concrete_sidewalk", (2.0, 8.0, 1.0), 0.95, 0.72)
     write_material(OUT_DIR / "concrete_curb_material.tres", "concrete_curb", (2.0, 8.0, 1.0), 0.96, 0.76)
 
@@ -1655,6 +1664,11 @@ def _generate_rock_photogrammetry(size: int) -> bool:
         save_image(ao.convert("L"), "rock_ground_ao.png")
     else:
         save_gray(np.clip((0.62 + macro * 0.36) * 255.0, 0, 255).astype(np.float32), "rock_ground_ao.png")
+    displacement = try_ambientcg_map("Rock035", "Displacement", size)
+    if displacement is not None:
+        save_image(displacement.convert("L"), "rock_ground_height.png")
+    else:
+        save_gray(np.clip((0.30 + macro * 0.34 + med * 0.36) * 255.0, 0, 255).astype(np.float32), "rock_ground_height.png")
     write_material(OUT_DIR / "rock_ground_material.tres", "rock_ground", (18.0, 18.0, 1.0), 0.89, 1.0)
     return True
 
@@ -2171,6 +2185,7 @@ def generate_round4_transition_inputs(size: int = 1024) -> None:
     oil = np.clip((tileable_fbm(size, [(5, 0.55), (17, 0.45)], seed=1213) - 0.62) * 2.5, 0.0, 0.32)
     color_arr *= (1.0 - oil[:, :, None] * 0.28)
     save_rgb(color_arr, "ballast_stones_albedo.png")
+    save_gray(height * 255.0, "ballast_stones_height.png")
     save_rgb(height_to_normal(height, strength=5.2), "ballast_stones_normal.png")
     rough = np.clip(0.86 + (grain - 0.5) * 0.10 - (height - 0.5) * 0.05, 0.76, 0.99)
     save_gray(rough * 255.0, "ballast_stones_roughness.png")
@@ -2286,6 +2301,153 @@ def generate_round4_transition_inputs(size: int = 1024) -> None:
     root.save(OUT_DIR / "exposed_roots_decal.png", format="PNG", optimize=True)
 
     print("[texture_gen] Round-4 transition inputs written (ballast, curb chips, soil transition, clustering, roots).")
+
+
+def generate_round6_surface_detail_inputs(size: int = 1024) -> None:
+    """Round-6 close-range granular detail, height and contact-accumulation inputs.
+
+    These are deliberately separate implementation inputs rather than extra color baked
+    into the base tiles.  They target the remaining road-level realism gap in GL
+    Compatibility: the implementer can blend the correlated asphalt micro-normal and
+    roughness variation over the photogrammetric Asphalt030 tile at sub-metre scale, use
+    height maps for parallax/relief decisions, and place the granular contact/edge decals
+    where asphalt, curbs, soil, vegetation and railway ballast meet.  All procedural
+    components are periodic in the intended tiling direction and contain no lane paint.
+    """
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    # ------------------------------------------------------ scan-correlated asphalt detail
+    # Reuse the already-generated Asphalt030 derivative purely as a luminance reference,
+    # so the high-frequency detail reinforces real aggregate facets instead of adding an
+    # unrelated noise overlay.  Robust normalization prevents a few bright stones from
+    # compressing the rest of the height range.
+    asphalt_path = OUT_DIR / "asphalt_albedo.png"
+    if asphalt_path.exists():
+        asphalt = Image.open(asphalt_path).convert("L").resize((size, size), Image.Resampling.BILINEAR)
+        luma = np.asarray(asphalt, dtype=np.float32) / 255.0
+    else:
+        luma = tileable_fbm(size, [(23, 0.52), (97, 0.48)], seed=1400)
+    low = periodic_blur(luma, sigma_px=3.2)
+    high = luma - low
+    hi_lo, hi_hi = np.percentile(high, [2.0, 98.0])
+    high_norm = np.clip((high - hi_lo) / max(hi_hi - hi_lo, 1e-5), 0.0, 1.0)
+    mineral = tileable_fbm(size, [(151, 0.56), (307, 0.44)], seed=1401)
+    pores = tileable_fbm(size, [(53, 0.52), (109, 0.48)], seed=1402)
+    detail_height = np.clip(
+        0.16 + high_norm * 0.55 + (mineral - 0.5) * 0.32 + (pores - 0.5) * 0.18,
+        0.0,
+        1.0,
+    )
+    save_gray(detail_height * 255.0, "asphalt_close_detail_height.png")
+    save_rgb(height_to_normal(detail_height, strength=4.8), "asphalt_close_detail_normal.png")
+    # Full-range signed variation map: 0.5 is neutral, lower values represent polished
+    # aggregate facets and higher values open matte pores.  It is not a replacement for
+    # the physically calibrated base roughness map.
+    rough_var = np.clip(0.5 - (high_norm - 0.5) * 0.58 + (pores - 0.5) * 0.30, 0.0, 1.0)
+    save_gray(rough_var * 255.0, "asphalt_close_detail_roughness_variation.png")
+    cavity = np.clip((1.0 - detail_height) * 0.72 + (pores - 0.5) * 0.18, 0.0, 1.0)
+    save_gray(cavity * 255.0, "asphalt_cavity_detail_mask.png")
+
+    # ------------------------------------------------------ tileable contact grime sheet
+    # Organic dark accumulation for the lower edge of curbs, road/shoulder joints,
+    # vegetation bases and railway furniture footplates.  Broad blotches are broken by
+    # two independent granular fields so it does not read as a smooth transparent wash.
+    broad = tileable_fbm(size, [(3, 0.46), (9, 0.34), (27, 0.20)], seed=1410)
+    grain = tileable_fbm(size, [(61, 0.56), (149, 0.44)], seed=1411)
+    pin = tileable_fbm(size, [(211, 0.58), (353, 0.42)], seed=1412)
+    alpha = np.clip((broad - 0.43) * 1.75, 0.0, 1.0)
+    alpha *= 0.38 + grain * 0.62
+    alpha *= 0.72 + pin * 0.28
+    # Ragged holes keep the decal particulate rather than airbrushed.
+    holes = np.clip((pin - 0.69) * 3.4, 0.0, 0.52)
+    alpha = np.clip(alpha - holes * alpha, 0.0, 0.72)
+    rgb = np.zeros((size, size, 3), dtype=np.float32)
+    rgb[:, :, 0] = 46.0 + (grain - 0.5) * 24.0 + broad * 8.0
+    rgb[:, :, 1] = 37.0 + (grain - 0.5) * 18.0 + broad * 6.0
+    rgb[:, :, 2] = 28.0 + (grain - 0.5) * 13.0 + broad * 4.0
+    rgba = np.dstack([np.clip(rgb, 0, 255), alpha * 255.0]).astype(np.uint8)
+    Image.fromarray(rgba, mode="RGBA").save(OUT_DIR / "ground_contact_grime_decal.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------ granular verge/shoulder strip
+    # X-tileable accumulation strip intended for asphalt/shoulder transitions.  v=0 is
+    # the outer/verge side with strongest soil and organic buildup; alpha falls inward.
+    strip_w, strip_h = size, size // 4
+    yy, xx = np.mgrid[0:strip_h, 0:strip_w].astype(np.float32)
+    xnorm = xx / strip_w
+    ynorm = yy / strip_h
+    reach = 0.34 + (_periodic_1d(strip_w, 7, 1420) - 0.5) * 0.22
+    edge_grain_square = tileable_fbm(size, [(19, 0.50), (83, 0.34), (211, 0.16)], seed=1421)
+    edge_grain = np.asarray(
+        Image.fromarray((edge_grain_square * 255).astype(np.uint8), mode="L").resize((strip_w, strip_h), Image.Resampling.BILINEAR),
+        dtype=np.float32,
+    ) / 255.0
+    edge_alpha = np.zeros((strip_h, strip_w), dtype=np.float32)
+    for xi in range(strip_w):
+        r = max(float(reach[xi]), 0.12)
+        edge_alpha[:, xi] = np.clip(1.0 - ynorm[:, xi] / r, 0.0, 1.0) ** 1.25
+    edge_alpha *= 0.40 + edge_grain * 0.60
+    edge_alpha = np.clip(edge_alpha * 0.82, 0.0, 0.76)
+    edge_rgb = np.zeros((strip_h, strip_w, 3), dtype=np.float32)
+    edge_rgb[:, :, 0] = 111.0 + (edge_grain - 0.5) * 42.0
+    edge_rgb[:, :, 1] = 76.0 + (edge_grain - 0.5) * 27.0
+    edge_rgb[:, :, 2] = 49.0 + (edge_grain - 0.5) * 16.0
+    # Sparse embedded grit/leaf fragments with x-wrapped copies.  Their scale is small
+    # enough for a texture tile but large enough to remain granular at road level.
+    accum = Image.fromarray(np.dstack([np.clip(edge_rgb, 0, 255), edge_alpha * 255.0]).astype(np.uint8), mode="RGBA")
+    ad = ImageDraw.Draw(accum, "RGBA")
+    rng = np.random.default_rng(1422)
+    for _ in range(520):
+        cx = float(rng.uniform(-8, strip_w + 8))
+        cy = float(rng.uniform(0, strip_h))
+        # Concentrate fragments toward the outer edge while allowing sparse inward spill.
+        if rng.random() > math.exp(-cy / max(strip_h * 0.24, 1.0)):
+            continue
+        rx = float(rng.uniform(0.7, 3.8))
+        ry = rx * float(rng.uniform(0.35, 0.9))
+        ang = float(rng.uniform(0, math.pi))
+        ca, sa = math.cos(ang), math.sin(ang)
+        pts = []
+        for k in range(7):
+            a = 2.0 * math.pi * k / 7.0
+            jitter = float(rng.uniform(0.70, 1.25))
+            ex = math.cos(a) * rx * jitter
+            ey = math.sin(a) * ry * jitter
+            pts.append((cx + ex * ca - ey * sa, cy + ex * sa + ey * ca))
+        leaf = rng.random() < 0.23
+        if leaf:
+            col = (int(rng.uniform(82, 125)), int(rng.uniform(62, 91)), int(rng.uniform(26, 42)), int(rng.uniform(115, 190)))
+        else:
+            col = (int(rng.uniform(92, 154)), int(rng.uniform(61, 105)), int(rng.uniform(39, 67)), int(rng.uniform(105, 185)))
+        for ox in (-strip_w, 0, strip_w):
+            ad.polygon([(x + ox, y) for x, y in pts], fill=col)
+    accum = accum.filter(ImageFilter.GaussianBlur(0.18))
+    accum.save(OUT_DIR / "verge_edge_accumulation_decal.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------ curb bottom contact staining
+    # X-tileable vertical strip: strong at v=1 (bottom/contact plane), feathering upward.
+    curb_w, curb_h = size, size // 4
+    yy, xx = np.mgrid[0:curb_h, 0:curb_w].astype(np.float32)
+    ynorm = yy / curb_h
+    stain_square = tileable_fbm(size, [(11, 0.48), (47, 0.34), (131, 0.18)], seed=1430)
+    stain = np.asarray(
+        Image.fromarray((stain_square * 255).astype(np.uint8), mode="L").resize((curb_w, curb_h), Image.Resampling.BILINEAR),
+        dtype=np.float32,
+    ) / 255.0
+    rise = 0.30 + (_periodic_1d(curb_w, 9, 1431) - 0.5) * 0.18
+    curb_alpha = np.zeros((curb_h, curb_w), dtype=np.float32)
+    for xi in range(curb_w):
+        threshold = max(rise[xi], 0.10)
+        curb_alpha[:, xi] = np.clip((ynorm[:, xi] - (1.0 - threshold)) / threshold, 0.0, 1.0) ** 1.1
+    curb_alpha *= 0.48 + stain * 0.52
+    curb_alpha = np.clip(curb_alpha, 0.0, 0.66)
+    curb_rgb = np.zeros((curb_h, curb_w, 3), dtype=np.float32)
+    curb_rgb[:, :, 0] = 47.0 + (stain - 0.5) * 20.0
+    curb_rgb[:, :, 1] = 44.0 + (stain - 0.5) * 17.0
+    curb_rgb[:, :, 2] = 38.0 + (stain - 0.5) * 13.0
+    curb_rgba = np.dstack([np.clip(curb_rgb, 0, 255), curb_alpha * 255.0]).astype(np.uint8)
+    Image.fromarray(curb_rgba, mode="RGBA").save(OUT_DIR / "curb_contact_grime_decal.png", format="PNG", optimize=True)
+
+    print("[texture_gen] Round-6 close-range surface detail/contact inputs written.")
 
 
 def generate_environment_noise_maps(size: int = 1024) -> None:
@@ -2428,6 +2590,7 @@ def main() -> None:
     generate_road_damage_decals(1024)
     generate_leaf_litter(1024)
     generate_round4_transition_inputs(1024)
+    generate_round6_surface_detail_inputs(1024)
     generate_road_sign_a3(1024, 512)
     generate_bus_stop_sign(512, 1024)
     configure_world_texture_imports()

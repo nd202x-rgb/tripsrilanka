@@ -65,6 +65,17 @@ func get_nearest_landmark(world_pos: Vector3) -> Dictionary:
 # 1. ENVIRONMENT & LIGHTING
 # =============================================================================
 
+func _forward_plus_active() -> bool:
+	var rendering_method := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+	var cmdline: PackedStringArray = OS.get_cmdline_args()
+	for argi: int in range(cmdline.size() - 1):
+		if cmdline[argi] == "--rendering-method":
+			rendering_method = cmdline[argi + 1]
+		elif cmdline[argi] == "--rendering-driver" and cmdline[argi + 1] == "opengl3":
+			rendering_method = "gl_compatibility"
+	return rendering_method == "forward_plus"
+
+
 func _setup_environment_and_lighting() -> void:
 	if not has_node("WorldEnvironment"):
 		var world_env := WorldEnvironment.new()
@@ -72,15 +83,21 @@ func _setup_environment_and_lighting() -> void:
 		var env := Environment.new()
 		var sky := Sky.new()
 		var panorama: Texture2D = null
-		if ResourceLoader.exists("res://assets/textures/world/sky_dusk_industrial_sunset_02_puresky_2k.hdr"):
-			panorama = load("res://assets/textures/world/sky_dusk_industrial_sunset_02_puresky_2k.hdr") as Texture2D
+		var panorama_path := "res://assets/textures/world/sky_dusk_belfast_sunset_golden_cc0.hdr"
+		if not ResourceLoader.exists(panorama_path):
+			panorama_path = "res://assets/textures/world/sky_dusk_belfast_sunset_puresky_2k.hdr"
+		if not ResourceLoader.exists(panorama_path):
+			panorama_path = "res://assets/textures/world/sky_dusk_industrial_sunset_02_puresky_2k.hdr"
+		if ResourceLoader.exists(panorama_path):
+			panorama = load(panorama_path) as Texture2D
 		if panorama != null:
-			# Poly Haven CC0 cloud-layered dusk panorama.  Unlike the former flat
-			# procedural gradient this supplies real atmospheric cloud structure,
-			# horizon haze and directionally varying skylight in GL Compatibility.
+			# Poly Haven CC0 cloud-layered dusk panorama.  Belfast Sunset is the
+			# warmest staged pure-sky candidate: its pale peach horizon and broken
+			# high cloud avoid the industrial panorama's cold navy/near-night read
+			# while retaining real atmospheric structure in GL Compatibility.
 			var panorama_mat := PanoramaSkyMaterial.new()
 			panorama_mat.panorama = panorama
-			panorama_mat.energy_multiplier = 0.52
+			panorama_mat.energy_multiplier = 0.68
 			sky.sky_material = panorama_mat
 		else:
 			var sky_mat := ProceduralSkyMaterial.new()
@@ -102,20 +119,20 @@ func _setup_environment_and_lighting() -> void:
 		# in shade — a key part of the reference image's photographic read.
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		env.ambient_light_color = Color(0.62, 0.64, 0.68)
-		env.ambient_light_energy = 0.56
+		env.ambient_light_energy = 0.76
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 0.62
-		env.tonemap_white = 1.72
-		# A small yaw moves the Poly Haven clouded warm horizon toward the western
-		# opening/showcase compositions instead of leaving the brightest sunset
-		# structure only due south.  This is intentionally subtle so the panorama
-		# bright direction still broadly agrees with the southwest SunLight below; probe values -0.35/0.22/0.60 were compared and 0.55 retains the most cloud structure in the north-facing opening without sacrificing the south-facing sunset showcase.
-		env.sky_rotation = Vector3(0.0, 0.55, 0.0)
+		env.tonemap_exposure = 0.72
+		env.tonemap_white = 1.92
+		# Rotation -0.35 places the golden horizon and enough broken cloud in the
+		# north-facing opening composition.  The round-6 probe set showed +0.55
+		# putting the dark purple storm deck ahead while -0.70/-1.00 over-centred
+		# the sun and washed the frame out; -0.35 is the restrained golden-hour balance.
+		env.sky_rotation = Vector3(0.0, -0.35, 0.0)
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.63, 0.58, 0.52)
-		env.fog_light_energy = 0.78
-		env.fog_density = 0.00078
+		env.fog_light_color = Color(0.76, 0.66, 0.55)
+		env.fog_light_energy = 0.82
+		env.fog_density = 0.00070
 		env.fog_sky_affect = 0.50
 		env.fog_height = 24.0
 		env.fog_height_density = 0.0056
@@ -131,6 +148,42 @@ func _setup_environment_and_lighting() -> void:
 		env.adjustment_brightness = 1.0
 		env.adjustment_contrast = 1.025
 		env.adjustment_saturation = 0.94
+		# Forward+ remains available as an explicit high-end probe path.  Restrained
+		# SSAO is enabled only on that path for contact depth under vehicles,
+		# passengers, vegetation and storefronts; it is explicitly suppressed in the
+		# default/documented gl_compatibility path.  SDFGI, SSIL and volumetric fog
+		# remain off: probes showed the existing directional shadows, height fog,
+		# panorama reflections and glow already carry the scene, and those heavier
+		# effects multiply lavapipe capture time for little visual gain.
+		var forward_plus_effects: bool = _forward_plus_active()
+		if forward_plus_effects:
+			# Vulkan/Forward+ samples the panorama for ambient and reflections much
+			# more accurately than Compatibility.  Reuse of the GL-tuned exposure
+			# therefore bleached the sky into a pastel white.  Keep the high-quality
+			# path, but rebalance it toward the GL frame's warm cinematic density;
+			# this is renderer compensation, not a screenshot-only evidence grade.
+			var panorama_sky := sky.sky_material as PanoramaSkyMaterial
+			if panorama_sky != null:
+				panorama_sky.energy_multiplier = 0.64
+			env.ambient_light_energy = 0.49
+			env.tonemap_exposure = 0.63
+			env.fog_light_energy = 0.72
+			# Compatibility largely ignores/inexpensively approximates sky fog, while
+			# Forward+ really veils the panorama with fog_light_color.  At the GL-tuned
+			# 0.50 this erased the Belfast cloud structure into a pale wash; keep only
+			# a trace atmospheric veil here while retaining fog on road-level geometry.
+			env.fog_sky_affect = 0.04
+			env.adjustment_contrast = 1.075
+			env.adjustment_saturation = 1.07
+		env.ssao_enabled = forward_plus_effects
+		env.ssao_radius = 0.72
+		env.ssao_intensity = 1.35
+		env.ssao_power = 1.28
+		env.ssao_detail = 0.42
+		env.ssao_light_affect = 0.12
+		env.ssao_ao_channel_affect = 0.18
+		env.ssil_enabled = false
+		env.sdfgi_enabled = false
 		env.volumetric_fog_enabled = false
 
 		world_env.environment = env
@@ -140,7 +193,7 @@ func _setup_environment_and_lighting() -> void:
 		var sun := DirectionalLight3D.new()
 		sun.name = "SunLight"
 		sun.light_color = Color(1.0, 0.82, 0.62)
-		sun.light_energy = 0.90
+		sun.light_energy = 1.04
 		sun.shadow_enabled = true
 		sun.shadow_bias = 0.42
 		sun.shadow_normal_bias = 3.10
@@ -161,8 +214,8 @@ func _setup_environment_and_lighting() -> void:
 		# key sun strength.
 		var fill := DirectionalLight3D.new()
 		fill.name = "CounterFillLight"
-		fill.light_color = Color(0.82, 0.88, 1.0)
-		fill.light_energy = 0.60
+		fill.light_color = Color(0.88, 0.92, 1.0)
+		fill.light_energy = 0.42
 		fill.shadow_enabled = false
 		# Keep the counter-fill out of the procedural sky: without this Godot
 		# renders it as a second soft dark/light sun disk in the camera backdrop.
@@ -192,6 +245,15 @@ func _setup_cinematic_postprocess() -> void:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
+	if _forward_plus_active():
+		# Forward+ renders the physical sky/fog response more literally than the
+		# compatibility path.  Compensate only in the real in-game grade (never as
+		# an evidence-only image edit) so white paint, masonry and sunset cloud keep
+		# the same warm cinematic separation instead of drifting pastel/neutral.
+		mat.set_shader_parameter("contrast_amount", 1.065)
+		mat.set_shader_parameter("saturation_amount", 1.060)
+		mat.set_shader_parameter("warm_highlight", Color(1.070, 0.995, 0.905))
+		mat.set_shader_parameter("cool_shadow", Color(0.988, 0.990, 0.982))
 	rect.material = mat
 	layer.add_child(rect)
 	add_child(layer)
@@ -226,6 +288,9 @@ func _prepare_materials() -> void:
 		mat_asphalt.set_shader_parameter("ao_variant", _load_tex("res://assets/textures/world/asphalt_variant_ao.png"))
 		mat_asphalt.set_shader_parameter("macro_blend", _load_tex("res://assets/textures/world/asphalt_macro_blend.png"))
 		mat_asphalt.set_shader_parameter("wheel_polish", _load_tex("res://assets/textures/world/road_wheel_polish_roughness.png"))
+		mat_asphalt.set_shader_parameter("close_detail_normal", _load_tex("res://assets/textures/world/asphalt_close_detail_normal.png"))
+		mat_asphalt.set_shader_parameter("close_detail_roughness", _load_tex("res://assets/textures/world/asphalt_close_detail_roughness_variation.png"))
+		mat_asphalt.set_shader_parameter("cavity_detail", _load_tex("res://assets/textures/world/asphalt_cavity_detail_mask.png"))
 	else:
 		# Defensive fallback only; the shader is part of the committed runtime.
 		mat_asphalt = null
@@ -259,7 +324,7 @@ func _prepare_materials() -> void:
 	# Sri Lankan red-laterite (kabook) roadside soil shoulder
 	var mat_laterite := StandardMaterial3D.new()
 	mat_laterite.albedo_texture = _load_tex("res://assets/textures/world/laterite_soil_albedo.png")
-	mat_laterite.albedo_color = Color(0.62, 0.56, 0.49)
+	mat_laterite.albedo_color = Color(0.49, 0.48, 0.44)
 	var laterite_norm: Texture2D = _load_tex("res://assets/textures/world/laterite_soil_normal.png")
 	if laterite_norm != null:
 		mat_laterite.normal_enabled = true
@@ -1524,19 +1589,19 @@ func _build_colombo_fort(root: Node3D) -> void:
 	ct.add_child(spire)
 
 	# Dense Colombo Fort heritage colonial arcade & commercial streetscape on both sides
-	_add_colonial_building(fort, Vector3(-25.0, 0.0, -372.0), Vector3(16.0, 12.0, 28.0), PI)
-	_add_colonial_building(fort, Vector3(-22.0, 0.0, -432.0), Vector3(16.0, 13.0, 32.0), PI)
-	_add_shop_building(fort, Vector3(-20.0, 0.0, -468.0), Vector3(13.0, 9.5, 24.0), 1, PI)
-	_add_colonial_building(fort, Vector3(-22.0, 0.0, -502.0), Vector3(16.0, 12.0, 30.0), PI)
-	_add_shop_building(fort, Vector3(-20.0, 0.0, -540.0), Vector3(13.0, 10.5, 26.0), 2, PI)
-	_add_colonial_building(fort, Vector3(-21.0, 0.0, -582.0), Vector3(15.0, 11.5, 30.0), PI)
+	_add_colonial_building(fort, Vector3(-32.0, 0.0, -372.0), Vector3(16.0, 12.0, 28.0), PI)
+	_add_colonial_building(fort, Vector3(-29.0, 0.0, -432.0), Vector3(16.0, 13.0, 32.0), PI)
+	_add_shop_building(fort, Vector3(-27.0, 0.0, -468.0), Vector3(13.0, 9.5, 24.0), 1, PI)
+	_add_colonial_building(fort, Vector3(-29.0, 0.0, -502.0), Vector3(16.0, 12.0, 30.0), PI)
+	_add_shop_building(fort, Vector3(-27.0, 0.0, -540.0), Vector3(13.0, 10.5, 26.0), 2, PI)
+	_add_colonial_building(fort, Vector3(-28.0, 0.0, -582.0), Vector3(15.0, 11.5, 30.0), PI)
 
-	_add_colonial_building(fort, Vector3(23.0, 0.0, -408.0), Vector3(16.0, 12.5, 28.0), 0.0)
-	_add_colonial_building(fort, Vector3(23.0, 0.0, -488.0), Vector3(16.0, 13.5, 34.0), 0.0)
-	_add_shop_building(fort, Vector3(21.0, 0.0, -530.0), Vector3(14.0, 10.0, 24.0), 3, 0.0)
-	_add_shop_building(fort, Vector3(21.0, 0.0, -562.0), Vector3(14.0, 11.0, 24.0), 1, 0.0)
-	_add_colonial_building(fort, Vector3(23.0, 0.0, -604.0), Vector3(16.0, 13.0, 32.0), 0.0)
-	_add_shop_building(fort, Vector3(21.0, 0.0, -644.0), Vector3(14.0, 9.5, 24.0), 2, 0.0)
+	_add_colonial_building(fort, Vector3(30.0, 0.0, -408.0), Vector3(16.0, 12.5, 28.0), 0.0)
+	_add_colonial_building(fort, Vector3(30.0, 0.0, -488.0), Vector3(16.0, 13.5, 34.0), 0.0)
+	_add_shop_building(fort, Vector3(28.0, 0.0, -530.0), Vector3(14.0, 10.0, 24.0), 3, 0.0)
+	_add_shop_building(fort, Vector3(28.0, 0.0, -562.0), Vector3(14.0, 11.0, 24.0), 1, 0.0)
+	_add_colonial_building(fort, Vector3(30.0, 0.0, -604.0), Vector3(16.0, 13.0, 32.0), 0.0)
+	_add_shop_building(fort, Vector3(28.0, 0.0, -644.0), Vector3(14.0, 9.5, 24.0), 2, 0.0)
 
 	# Second-row Fort heritage & commercial blocks behind Clock Tower so east skyline feels genuinely urban
 	for fi: int in range(6):
@@ -2051,6 +2116,30 @@ func _build_round5_photogrammetry_architecture() -> void:
 	for spec: Array in fort_rows:
 		_place_round5_row_at_z(str(spec[0]), float(spec[1]), float(spec[2]), float(spec[3]), float(spec[4]), _round5_scale(float(spec[5]), float(spec[6])), float(spec[7]))
 
+	# Round-6 compact photogrammetry storefronts fill the exact hero-carriageway
+	# gaps where the older procedural boxes still dominated at road level.  They
+	# are deliberately varied in width/height/setback rather than continuous
+	# clones: grocery, small retail, dhaba, open market and one wider downtown
+	# row create parapet rhythm, signs, awnings and imperfect rooflines while
+	# remaining behind the footpath/bus-stop furniture.
+	var fort_round6_rows: Array[Array] = [
+		# asset, z, side, facade lateral, depth m, streetwise scale, depth scale, yaw jitter
+		["streetscape_corner_grocery_store", -388.0, 1.0, 11.25, 5.183, 1.10, 0.90, 0.018],
+		["streetscape_small_retail_shop", -397.0, -1.0, 11.35, 5.790, 1.12, 0.92, -0.022],
+		["streetscape_roadside_dhaba", -411.0, 1.0, 11.30, 5.769, 1.08, 0.88, 0.028],
+		["streetscape_downtown_storefront_row", -424.0, -1.0, 11.55, 13.999, 1.02, 0.76, -0.014],
+		["streetscape_open_air_market", -438.0, 1.0, 11.70, 8.497, 0.98, 0.82, 0.020],
+		["streetscape_small_retail_shop", -452.0, -1.0, 11.30, 5.790, 1.16, 0.92, 0.026],
+		["streetscape_corner_grocery_store", -464.0, 1.0, 11.28, 5.183, 1.14, 0.90, -0.024],
+		["streetscape_downtown_storefront_row", -479.0, 1.0, 11.62, 13.999, 1.05, 0.74, 0.018],
+		["streetscape_roadside_dhaba", -493.0, -1.0, 11.35, 5.769, 1.10, 0.90, -0.018],
+		["streetscape_small_retail_shop", -507.0, 1.0, 11.30, 5.790, 1.12, 0.92, 0.022],
+		["streetscape_corner_grocery_store", -520.0, -1.0, 11.28, 5.183, 1.12, 0.90, -0.020],
+		["streetscape_open_air_market", -535.0, 1.0, 11.72, 8.497, 0.96, 0.82, 0.024],
+	]
+	for spec6: Array in fort_round6_rows:
+		_place_round5_row_at_z(str(spec6[0]), float(spec6[1]), float(spec6[2]), float(spec6[3]), float(spec6[4]), _round5_scale(float(spec6[5]), float(spec6[6])), float(spec6[7]))
+
 	# Pettah midground variation.  These sit behind the activity/terminal clutter
 	# and provide imperfect stained market masses if the player continues naturally.
 	for z_spec: Array in [
@@ -2076,6 +2165,14 @@ func _build_round5_photogrammetry_architecture() -> void:
 	# deliberately interleaved rather than end-to-end clones.
 	_place_round5_row_on_curve("streetscape_asian_shophouse_row", rail_off - 24.0, 1.0, 12.9, 8.286, _round5_scale(1.26, 0.92), -2.0, -0.020)
 	_place_round5_row_on_curve("streetscape_indian_market_row", rail_off - 41.0, 1.0, 12.4, 7.441, _round5_scale(1.34, 0.95), 1.0, 0.035)
+	# Round-6 railway/street architecture anchors the crossing close-up with a
+	# physical platform canopy and small inhabited shopfronts.  They sit outside
+	# the barrier sweep and carriageway but close enough that their awnings,
+	# signage, stains and roof clutter occlude the older rectangular town masses.
+	_place_round5_row_on_curve("railway_bus_station_canopy", rail_off + 23.0, -1.0, 13.2, 7.090, _round5_scale(1.04, 0.96), -1.0, 0.015)
+	_place_round5_row_on_curve("streetscape_small_retail_shop", rail_off - 34.0, 1.0, 11.7, 5.790, _round5_scale(1.12, 0.92), 2.5, -0.018)
+	_place_round5_row_on_curve("streetscape_roadside_dhaba", rail_off - 15.0, 1.0, 11.55, 5.769, _round5_scale(1.08, 0.90), 1.0, 0.022)
+	_place_round5_row_on_curve("streetscape_corner_grocery_store", rail_off + 7.0, 1.0, 11.65, 5.183, _round5_scale(1.10, 0.90), -1.5, -0.016)
 
 	# Dense but small camera-side verge detail: grass clumps, ferns, exposed mineral
 	# rock and low meadow patches break the broad laterite/concrete foreground while
@@ -2240,6 +2337,21 @@ func _build_fort_hero_landscaping(rng: RandomNumberGenerator) -> void:
 		["bracken_fern", 10.4, -530.0, 1.08],
 		["grass_clump", 9.8, -417.0, 1.20],
 		["meadow_grass_patch", 10.0, -526.0, 1.18],
+		# Round-6 scanned palm species provide irregular tropical silhouettes and
+		# real bark/leaf texture immediately beside the hero corridor.  They are
+		# interspersed with grass/fern/rock layers, not planted as a repetitive row.
+		["date_palm_realistic", 11.7, -392.0, 0.82],
+		["fan_palm_realistic", -11.6, -411.0, 0.78],
+		["foxtail_palm_midground", 13.8, -436.0, 0.82],
+		["date_palm_realistic", -12.2, -471.0, 0.76],
+		["fan_palm_realistic", 11.5, -497.0, 0.80],
+		["foxtail_palm_midground", -11.8, -529.0, 0.84],
+		["grass_clump", 9.7, -433.0, 1.18],
+		["red_oat_grass_clump", -9.9, -438.5, 1.08],
+		["bracken_fern", 10.2, -489.0, 1.10],
+		["meadow_grass_patch", -10.1, -502.0, 1.16],
+		["granite_boulder", 10.9, -441.5, 0.72],
+		["mossy_rocks", -10.8, -488.0, 0.78],
 	]
 	for item: Array in clusters:
 		var species: String = str(item[0])
@@ -2515,10 +2627,15 @@ func _place_environment_asset(path: String, pos: Vector3, yaw: float, uniform_sc
 					var foliage_mat: Material = mi3d.get_active_material(surface_idx)
 					if foliage_mat is StandardMaterial3D:
 						var fmat: StandardMaterial3D = foliage_mat as StandardMaterial3D
-						fmat.roughness = maxf(fmat.roughness, 0.72)
+						fmat.roughness = maxf(fmat.roughness, 0.82)
 						fmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+						# Round-6 palm/undergrowth textures are already saturated.  Attenuate
+						# palm crowns especially strongly: at sunset their large lime-green
+						# planes otherwise read as neon plastic in the hero frame, while the
+						# smaller undergrowth only needs a mild olive correction.
+						fmat.albedo_color = Color(0.62, 0.66, 0.60) if path.contains("palm") else Color(0.74, 0.76, 0.72)
 						fmat.backlight_enabled = true
-						fmat.backlight = Color(0.16, 0.22, 0.075)
+						fmat.backlight = Color(0.028, 0.038, 0.012) if path.contains("palm") else Color(0.055, 0.070, 0.020)
 			# The clearest floating-object offenders — hero realistic palms and
 			# solid street furniture — keep contact/long shadows.  Cost validation
 			# under llvmpipe showed millions of extra rasterised primitives when

@@ -1,0 +1,496 @@
+{
+  "generated_by": "tools/build_environment_round6_assets.py",
+  "license_summary": "Architecture derivatives are staged Mint.gg CC0; vegetation is tevy.dev CC0; surface inputs are ambientCG CC0 derivatives/procedural; sky candidate is Poly Haven CC0.",
+  "architecture_extra_assets": [
+    {
+      "output": "assets/models/environment/streetscape_corner_grocery_store.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/corner-grocery-store.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture_extra/corner-grocery-store.glb",
+      "source_sha256": "cd4d2813b7852c55011ae0c9b03852be2a2339b5c0fbd8d56d40e9f59d392ad6",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg corner-grocery-store, CC0 1.0",
+      "use": "compact two-storey corner grocery/storefront; close-mid streetscape hero or corner filler",
+      "orientation_validation": "frontage orientation visually validated in round-6 contact probe; use local +Z as primary display/front side",
+      "recommended_distance": "close-mid only for grocery/dhaba/market rows; otherwise midground/background because scan edges can smear",
+      "target_height_m": 6.8,
+      "dimensions_m": [
+        5.242,
+        6.8,
+        5.183
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    },
+    {
+      "output": "assets/models/environment/streetscape_small_retail_shop.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/small-retail-shop-building.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture_extra/small-retail-shop-building.glb",
+      "source_sha256": "d0f7fccecfd3646dadf9b206301701f8178dc499084a55c069b350e0a8289bc6",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg small-retail-shop-building, CC0 1.0",
+      "use": "single/1.5-storey small retail parade with realistic signage/roof clutter",
+      "orientation_validation": "frontage orientation visually validated in round-6 contact probe; use local +Z as primary display/front side",
+      "recommended_distance": "close-mid only for grocery/dhaba/market rows; otherwise midground/background because scan edges can smear",
+      "target_height_m": 5.0,
+      "dimensions_m": [
+        8.462,
+        5.0,
+        5.79
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    },
+    {
+      "output": "assets/models/environment/streetscape_roadside_dhaba.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/roadside-dhaba-restaurant.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture_extra/roadside-dhaba-restaurant.glb",
+      "source_sha256": "389aa975d5bee367b20bdb33f2ed048ae9839bb12abd54380483d26e7bef7463",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg roadside-dhaba-restaurant, CC0 1.0",
+      "use": "open roadside eatery/dhaba with awnings and small-scale clutter; ideal bus-stop/shopfront edge dressing",
+      "orientation_validation": "frontage orientation visually validated in round-6 contact probe; use local +Z as primary display/front side",
+      "recommended_distance": "close-mid only for grocery/dhaba/market rows; otherwise midground/background because scan edges can smear",
+      "target_height_m": 4.2,
+      "dimensions_m": [
+        7.986,
+        4.2,
+        5.769
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    },
+    {
+      "output": "assets/models/environment/streetscape_open_air_market.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/open-air-street-market.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture_extra/open-air-street-market.glb",
+      "source_sha256": "d3ce100fe6aedf826390ddb3baed5662829b53c88b8bbfd157afc46345fc89c9",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg open-air-street-market, CC0 1.0",
+      "use": "low open-air market canopy/stall cluster; use at set-back verges rather than roadway",
+      "orientation_validation": "frontage orientation visually validated in round-6 contact probe; use local +Z as primary display/front side",
+      "recommended_distance": "close-mid only for grocery/dhaba/market rows; otherwise midground/background because scan edges can smear",
+      "target_height_m": 4.0,
+      "dimensions_m": [
+        8.574,
+        4.0,
+        8.497
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    },
+    {
+      "output": "assets/models/environment/streetscape_downtown_storefront_row.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/downtown-storefront-row.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture_extra/downtown-storefront-row.glb",
+      "source_sha256": "a905b19dafcb8206e47d269e3e9fcce3ae2343c3f457950a99de63eb796a673e",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg downtown-storefront-row, CC0 1.0",
+      "use": "wider dense storefront row for town corridor midground infill and varied parapet rhythm",
+      "orientation_validation": "frontage orientation visually validated in round-6 contact probe; use local +Z as primary display/front side",
+      "recommended_distance": "close-mid only for grocery/dhaba/market rows; otherwise midground/background because scan edges can smear",
+      "target_height_m": 7.2,
+      "dimensions_m": [
+        14.123,
+        7.2,
+        13.999
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    },
+    {
+      "output": "assets/models/environment/railway_bus_station_canopy.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/bus-station.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture_extra/bus-station.glb",
+      "source_sha256": "22866564a8df63f5e5f9288f6c93bf97c979ff7a43c5d424724e9aca61cd1fe8",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg bus-station, CC0 1.0",
+      "use": "long low station/canopy structure; usable as bus-station or railway platform context at a setback",
+      "orientation_validation": "long axis remains local X; opening/front side visually validated in round-6 contact probe as local +Z",
+      "recommended_distance": "close-mid only for grocery/dhaba/market rows; otherwise midground/background because scan edges can smear",
+      "target_height_m": 4.3,
+      "dimensions_m": [
+        17.332,
+        4.3,
+        7.09
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    },
+    {
+      "output": "assets/models/environment/residential_bahay_na_bato_house.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/bahay-na-bato-house.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture_extra/bahay-na-bato-house.glb",
+      "source_sha256": "e0bcc78140c1cb4aad1f8e7806f23ab88719e40d2ef5c62057cf56c065be1eff",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg bahay-na-bato-house, CC0 1.0",
+      "use": "two-storey tropical colonial house with deep facade detail; occasional low-density residential break",
+      "orientation_validation": "frontage orientation visually validated in round-6 contact probe; use local +Z as primary display/front side",
+      "recommended_distance": "close-mid only for grocery/dhaba/market rows; otherwise midground/background because scan edges can smear",
+      "target_height_m": 7.0,
+      "dimensions_m": [
+        7.274,
+        7.0,
+        4.684
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    },
+    {
+      "output": "assets/models/environment/residential_bangladeshi_village_house.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/bangladeshi-village-house.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture_extra/bangladeshi-village-house.glb",
+      "source_sha256": "0d925257fcbe75c90a719d97c9fcdb7231629641e763d44f7a79d5f2b8a05273",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg bangladeshi-village-house, CC0 1.0",
+      "use": "low weathered rural/village house for sparse outer-road sections",
+      "orientation_validation": "frontage orientation visually validated in round-6 contact probe; use local +Z as primary display/front side",
+      "recommended_distance": "close-mid only for grocery/dhaba/market rows; otherwise midground/background because scan edges can smear",
+      "target_height_m": 4.6,
+      "dimensions_m": [
+        6.621,
+        4.6,
+        4.995
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    },
+    {
+      "output": "assets/models/environment/residential_colonial_style_house.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/colonial-style-house.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture_extra/colonial-style-house.glb",
+      "source_sha256": "94c9687b06e3e3071f4e35d3c7b124d341f8dd5eea2b7bd61a39ba4e2e34878b",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg colonial-style-house, CC0 1.0",
+      "use": "weathered colonial-style house for low-density tropical streetscape variation",
+      "orientation_validation": "frontage orientation visually validated in round-6 contact probe; use local +Z as primary display/front side",
+      "recommended_distance": "close-mid only for grocery/dhaba/market rows; otherwise midground/background because scan edges can smear",
+      "target_height_m": 6.8,
+      "dimensions_m": [
+        9.186,
+        6.8,
+        6.32
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    },
+    {
+      "output": "assets/models/environment/residential_10_marla_house.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/10-marla-house.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_architecture_extra/10-marla-house.glb",
+      "source_sha256": "ce75ec70f87e55cc77bae452a2c3c2f82195d1b5acf2882728e1dcdb2d5d2e36",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg 10-marla-house, CC0 1.0",
+      "use": "suburban two-storey house with compound-like massing; sparse background variation only",
+      "orientation_validation": "frontage orientation visually validated in round-6 contact probe; use local +Z as primary display/front side",
+      "recommended_distance": "close-mid only for grocery/dhaba/market rows; otherwise midground/background because scan edges can smear",
+      "target_height_m": 6.4,
+      "dimensions_m": [
+        8.225,
+        6.4,
+        8.295
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    }
+  ],
+  "palm_variation_assets": [
+    {
+      "output": "assets/models/environment/date_palm_realistic.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/date-palm-tree.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_palms_extra/date-palm-tree.glb",
+      "source_sha256": "ec0afed5e6d6ca5857fc5e8f4db1b5413b42a05f1f11a1da1a2a0119d8f6c7c0",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg date-palm-tree, CC0 1.0",
+      "use": "ragged detailed date-palm crown for sparse near-building/verge variation",
+      "target_height_m": 8.5,
+      "dimensions_m": [
+        5.64,
+        8.5,
+        5.421
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "placement_note": "use sparingly as species variation near buildings/verges; do not form repetitive rows",
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    },
+    {
+      "output": "assets/models/environment/fan_palm_realistic.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/fan-palm-tree.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_palms_extra/fan-palm-tree.glb",
+      "source_sha256": "2bce2e4180aae8d1af1c449d54cea20a0fbf207a1dcfdf2e8463ea73ba5becac",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg fan-palm-tree, CC0 1.0",
+      "use": "dense fan-palm silhouette for occasional tropical garden/frontage accents",
+      "target_height_m": 7.5,
+      "dimensions_m": [
+        3.323,
+        7.5,
+        3.414
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "placement_note": "use sparingly as species variation near buildings/verges; do not form repetitive rows",
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    },
+    {
+      "output": "assets/models/environment/foxtail_palm_midground.glb",
+      "base_copy": "assets/models/cc0_bases/tropical/foxtail-palm-tree.glb",
+      "source_staged": "/home/ubuntu/cc0_graphics_staging/mint_palms_extra/foxtail-palm-tree.glb",
+      "source_sha256": "d4d429f41778b0c4f182c2a9669dc030fb2017fd7ffab1d91e5e402ee60850ab",
+      "license": "CC0 1.0 / public domain",
+      "provenance": "Mint.gg foxtail-palm-tree, CC0 1.0",
+      "use": "slender foxtail palm; restrained midground variation only, not a hero replacement",
+      "target_height_m": 9.0,
+      "dimensions_m": [
+        5.516,
+        9.0,
+        5.51
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1,
+      "placement_note": "use sparingly as species variation near buildings/verges; do not form repetitive rows",
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
+    }
+  ],
+  "lod0_png_vegetation": [
+    {
+      "output": "assets/models/environment/banana_plant.glb",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev CC0 LOD0 source; runtime derivative dequantized and PNG-repacked",
+      "use": "close/mid banana clusters",
+      "dimensions_m": [
+        4.986,
+        4.227,
+        4.957
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "embedded_texture_mime_types": [
+        "image/png"
+      ],
+      "requires_basisu": false,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/bamboo_clump.glb",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev CC0 LOD0 source; runtime derivative dequantized and PNG-repacked",
+      "use": "dense bamboo screens",
+      "dimensions_m": [
+        7.666,
+        6.392,
+        8.336
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "embedded_texture_mime_types": [
+        "image/png"
+      ],
+      "requires_basisu": false,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/tree_fern.glb",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev CC0 LOD0 source; runtime derivative dequantized and PNG-repacked",
+      "use": "shaded tropical understorey",
+      "dimensions_m": [
+        5.039,
+        5.476,
+        5.871
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "embedded_texture_mime_types": [
+        "image/png"
+      ],
+      "requires_basisu": false,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/mangrove_tree.glb",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev CC0 LOD0 source; runtime derivative dequantized and PNG-repacked",
+      "use": "large specimen/canopy tree",
+      "dimensions_m": [
+        8.552,
+        9.086,
+        10.694
+      ],
+      "embedded_images": 4,
+      "materials": 3,
+      "embedded_texture_mime_types": [
+        "image/png"
+      ],
+      "requires_basisu": false,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/grass_clump.glb",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev CC0 LOD0 source; runtime derivative dequantized and PNG-repacked",
+      "use": "foreground grass tufts",
+      "dimensions_m": [
+        0.925,
+        0.708,
+        0.993
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "embedded_texture_mime_types": [
+        "image/png"
+      ],
+      "requires_basisu": false,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/meadow_grass_patch.glb",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev CC0 LOD0 source; runtime derivative dequantized and PNG-repacked",
+      "use": "low ground-cover patches",
+      "dimensions_m": [
+        1.886,
+        0.761,
+        1.954
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "embedded_texture_mime_types": [
+        "image/png"
+      ],
+      "requires_basisu": false,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/bracken_fern.glb",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev CC0 LOD0 source; runtime derivative dequantized and PNG-repacked",
+      "use": "fern understory",
+      "dimensions_m": [
+        2.352,
+        0.968,
+        2.127
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "embedded_texture_mime_types": [
+        "image/png"
+      ],
+      "requires_basisu": false,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/elephant_ear_plant.glb",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev CC0 LOD0 source; runtime derivative dequantized and PNG-repacked",
+      "use": "broadleaf foreground accents",
+      "dimensions_m": [
+        2.469,
+        1.594,
+        2.409
+      ],
+      "embedded_images": 2,
+      "materials": 1,
+      "embedded_texture_mime_types": [
+        "image/png"
+      ],
+      "requires_basisu": false,
+      "alpha_masked_foliage": true
+    },
+    {
+      "output": "assets/models/environment/mossy_rocks.glb",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev CC0 LOD0 source; runtime derivative dequantized and PNG-repacked",
+      "use": "small textured rock clusters",
+      "dimensions_m": [
+        1.143,
+        0.345,
+        0.729
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "embedded_texture_mime_types": [
+        "image/png"
+      ],
+      "requires_basisu": false,
+      "alpha_masked_foliage": false
+    },
+    {
+      "output": "assets/models/environment/cliff_face.glb",
+      "license": "CC0 / public domain",
+      "provenance": "tevy.dev CC0 LOD0 source; runtime derivative dequantized and PNG-repacked",
+      "use": "large rock cutting/background",
+      "dimensions_m": [
+        36.231,
+        26.195,
+        10.267
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "embedded_texture_mime_types": [
+        "image/png"
+      ],
+      "requires_basisu": false,
+      "alpha_masked_foliage": false
+    }
+  ],
+  "sky_candidate": {
+    "output": "assets/textures/world/sky_dusk_belfast_sunset_puresky_2k.hdr",
+    "license": "CC0 1.0 / public domain",
+    "provenance": "Poly Haven Belfast Sunset PureSky 2k HDR, CC0",
+    "source_staged": "/home/ubuntu/cc0_graphics_staging/polyhaven_skies/belfast_sunset_puresky_2k.hdr",
+    "integration_warning": "Validate horizon rotation/exposure against the directional sun before use; asset staged but not integrated here.",
+    "size_bytes": 4563204
+  },
+  "surface_manifest": "assets/textures/world/round6_environment_surface_manifest.json",
+  "validation": {
+    "sha256_verified": true,
+    "transform_checks": "all converted architecture passed embedded-image, ground-registration and manually chosen target-height checks",
+    "texture_format_direction": "tevy LOD0 vegetation derivatives are plain PNG-embedded GLBs with KHR_texture_basisu removed, improving GL Compatibility/Forward+ import robustness",
+    "mikktspace_tangents": "normal-mapped architecture/palm/vegetation derivatives are baked with gltf-transform MikkTSpace tangents and structurally audited for TANGENT attributes",
+    "visual_scale_orientation_probe": "temporary xvfb contact-sheet probe with a red 1.8m human-scale marker validated plausible target heights and local +Z/front orientations; no probe image is a runtime asset or evidence artifact"
+  },
+  "integration_notes": [
+    "Use only a few architecture scans per corridor and vary rotation/setback; continuous cloning still reads artificial.",
+    "Use date/fan palms sparingly near buildings and verges; foxtail only as restrained midground variation; do not use the rejected cartoon coconut/bottle/areca versions.",
+    "Favor grocery/dhaba/market/retail rows close to bus stops and shopfront edges; use houses sparsely in outer corridors.",
+    "Keep architecture outside roadway/sidewalk collision space and use clutter/grime decals to ground their bases.",
+    "Belfast sunset is staged as the preferred warm textured sky candidate, but horizon orientation/exposure must be validated in world integration before replacing the current sky."
+  ]
+}

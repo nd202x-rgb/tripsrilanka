@@ -3,7 +3,7 @@
 ## Left-Hand Sri Lankan AI Traffic, Bus Routes, Passengers, Challenges + 3 Custom Modified Private Buses
 
 **Project root:** `/home/ubuntu/repos/sri-lanka-driving-sim`  
-**Engine:** Godot 4.3.stable, `GL Compatibility`, 1280×720 base viewport  
+**Engine:** Godot 4.3.stable, `GL Compatibility` desktop default, 1280×720 base viewport; Forward+/Vulkan remains an explicit experimental probe path but was rejected for final evidence after visual comparison
 **Status:** Requirements elaboration for implementation  
 **Hard preservation rule:** Phase 1 and Phase 2 gameplay must remain intact: Colombo–Negombo A3 world, Ashok Leyland Viking, red SLTB bus, Bajaj RE tuk-tuk, heavy vehicle physics, `AudioManager`, `GameState`, six-camera rig, HUD, doors, lights, indicators and `[V]` fleet switching.
 
@@ -353,7 +353,7 @@ Implementation requirements:
 - Expose exactly or equivalently:
   - `get_nearby_vehicle_positions(center: Vector3 = Vector3.ZERO, radius: float = 250.0) -> Array[Vector3]`
 - This API is a hard Phase 4 minimap dependency. If default arguments are problematic in typed GDScript, overload through optional parameters or a documented no-default signature plus wrapper.
-- Keep AI cost low: target under ~2 ms/frame on the shared VM for 28 vehicles in GL Compatibility.
+- Keep AI cost low: target under ~2 ms/frame of AI logic on the shared VM for the expanded mixed fleet; renderer cost is separate.
 
 ---
 
@@ -559,7 +559,8 @@ Implementation documentation/scripts should support commands equivalent to:
 python3 tools/build_custom_buses.py
 python3 tools/build_traffic_vehicles.py
 /home/ubuntu/.local/bin/godot4 --headless --path /home/ubuntu/repos/sri-lanka-driving-sim --quit
-xvfb-run -a -s "-screen 0 640x360x24" /home/ubuntu/.local/bin/godot4 --path /home/ubuntu/repos/sri-lanka-driving-sim --rendering-driver opengl3 scenes/validate_gameplay_smoke.tscn
+xvfb-run -a -s "-screen 0 640x360x24" /home/ubuntu/.local/bin/godot4 --path /home/ubuntu/repos/sri-lanka-driving-sim --rendering-method gl_compatibility --rendering-driver opengl3 scenes/validate_gameplay_smoke.tscn
+# Experimental probe: use --rendering-method forward_plus --rendering-driver vulkan instead
 /home/ubuntu/.local/bin/godot4 --headless --path /home/ubuntu/repos/sri-lanka-driving-sim scenes/record_phase3.tscn
 ffmpeg -y -framerate 30 -i artifacts/phase3_frames/frame_%04d.png -i artifacts/phase3_audio.wav \
   -c:v libx264 -pix_fmt yuv420p -r 30 -c:a aac -shortest artifacts/phase3_gameplay.mp4
@@ -649,7 +650,7 @@ Phase 3 is acceptable only when both implementation and graphics are effectively
 
 Reference provided by the user: `https://strada-passo-sera.lexn8.chatgpt.site/?utm_source=vibegamer.io&utm_medium=referral` — a realistic 3D driving scene with high-detail vehicle paint/reflections, sculpted body panels, visible mechanical/interior detail, dense vegetation, textured asphalt, atmospheric lighting, shadows and post-processing.
 
-**Minimum interpretation for Phase 3:** visuals must move decisively toward that reference level within Godot 4.3 GL Compatibility constraints. Do not accept flat low-poly/prototype presentation. Specifically require:
+**Minimum interpretation for Phase 3:** visuals must move decisively toward that reference level within the active Godot 4.3 renderer. Do not accept flat low-poly/prototype presentation. Specifically require:
 
 - Glossy/metallic PBR vehicle paint with visible reflections, clearcoat-like highlights, panel seams, rubber seals, grills, lights, mirrors, license plates, wheel rims and tire tread detail.
 - Interiors/cockpits visible through glazing, not blacked-out or empty shells; custom buses need curtains/LED/neon details crisp enough to read in screenshots.
@@ -693,7 +694,7 @@ Vehicle quality alone is insufficient: the showcase environment must also stop l
 1. Replace or augment blob bushes/low-poly palm placeholders with detailed CC0 tropical vegetation where performance permits. Verified examples include tevy.dev CC0 `mangrove-tree`, `strangler-fig`, `bird-of-paradise-plant`, and `tree-philodendron`; normalize scale/LOD before use. Keep the existing Colombo–Negombo layout, but cluster vegetation naturally along sidewalks, medians, coastal edges and railway surroundings.
 2. Add roadside detail density: wall/fence variation, signposts, poles, wires, small shop props, bus-stop clutter, road debris, curbs, drains, railway ballast and junction clutter. Avoid large empty green/sidewalk planes in showcase frames.
 3. Improve asphalt visually with layered procedural albedo/roughness: patched tar strips, tire-polished wheel tracks, edge dust, crack fills, faded paint, oil stains and roughness variation. Keep it subtle and original.
-4. Improve lighting/composition within GL Compatibility: warm directional sun angle, stronger contact shadows, fog/atmospheric depth, controlled exposure, glow for headlights/LEDs, color contrast, and camera angles close enough to show vehicle detail. Avoid blown-out white buildings and flat noon lighting in showcase evidence.
+4. Improve lighting/composition within the active renderer: warm directional sun angle, stronger contact shadows, fog/atmospheric depth, controlled exposure, glow for headlights/LEDs, color contrast, and camera angles close enough to show vehicle detail. Avoid blown-out white buildings and flat noon lighting in showcase evidence.
 5. Frame evidence intentionally: traffic-drive shot must visibly include several different AI vehicles and a readable traffic light; railway shot must center the crossing, barrier, train and queued traffic; custom-bus shot must show all three buses grounded correctly with no floating/exposed wheels.
 
 These environment/evidence fixes are part of the 10/10 graphics requirement, not optional polish.

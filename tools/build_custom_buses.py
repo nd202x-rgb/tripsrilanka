@@ -12,7 +12,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,6 +44,10 @@ from build_private_bus import (  # noqa: E402
     make_sculpted_tire_and_rim,
     make_wheel_arch_trim,
 )
+
+from build_mint_bus_hybrid import prepare_regional_shell  # noqa: E402
+
+HYBRID_SHELL_METADATA: dict[str, dict[str, object]] = {}
 
 # glTF baseColorFactor values are linear-light multipliers, while the color
 # tuples used to author these procedural materials are familiar sRGB values.
@@ -2356,6 +2362,31 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
         scene.add_geometry(apply_solid_mat(brow, mats["tail"]), node_name="Red_Brow_Accent_Lights")
 
 
+def _optimize_and_bake_tangents(path: Path) -> None:
+    """Compress embedded textures at source resolution and bake MikkTSpace tangents.
+
+    The assembled rigged scene contains many small procedural nodes plus the
+    textured Mint shell.  gltf-transform is run with flatten/join/simplify disabled
+    so Wheel_FL/FR/RL/RR, Door_Front/Door_Rear, SteeringWheel and every parent-child
+    rig relationship survive.  Texture resolution remains 2048 px.  The separate
+    tangents pass writes standard TANGENT attributes required for reliable normal
+    mapping in Godot Forward+/Vulkan rather than relying on importer reconstruction.
+    """
+    with tempfile.TemporaryDirectory(prefix="custom_bus_gltf_") as td:
+        tmp = Path(td)
+        optimized = tmp / "optimized.glb"
+        tangented = tmp / "tangented.glb"
+        subprocess.run([
+            "npx", "--yes", "@gltf-transform/cli", "optimize", str(path), str(optimized),
+            "--compress", "false", "--texture-compress", "webp", "--texture-size", "2048",
+            "--simplify", "false", "--flatten", "false", "--join", "false",
+        ], check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        subprocess.run([
+            "npx", "--yes", "@gltf-transform/cli", "tangents", optimized, tangented, "--overwrite",
+        ], check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        path.write_bytes(tangented.read_bytes())
+
+
 def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
     gltf = pygltflib.GLTF2().load(str(path))
     base_rgb = linear_rgb255(theme.base_a)
@@ -2417,8 +2448,10 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             # visibility tolerates (.45 vs the old .38); the stronger exterior
             # tint read instead comes from the darker colour, higher metallic
             # specular skin and the new geometric pillar/reveal depth cues.
-            pbr.baseColorFactor = [srgb01_to_linear(.11), srgb01_to_linear(.20), srgb01_to_linear(.26), .45]
-            pbr.metallicFactor = .30; pbr.roughnessFactor = .024
+            pbr.baseColorFactor = [srgb01_to_linear(.11), srgb01_to_linear(.20), srgb01_to_linear(.26), .42]
+            # Dielectric glazing: Forward+ Fresnel/environment response supplies the
+            # highlight; metalness is not needed as a Compatibility reflection hack.
+            pbr.metallicFactor = 0.0; pbr.roughnessFactor = .045
             mat.alphaMode = "BLEND"; mat.doubleSided = True
         elif name in {"light_front_body", "lamp_amber_body", "lamp_red_body", "light_rear_body"}:
             pbr.roughnessFactor = .08
@@ -2430,6 +2463,15 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             pbr.roughnessFactor = .32
         elif name in {"reflector_body", "mirror_glass"}:
             pbr.metallicFactor = max(.75, pbr.metallicFactor or 0); pbr.roughnessFactor = min(.26, pbr.roughnessFactor or .3)
+        elif pbr.baseColorTexture is not None and name not in {"LEDDestinationBoard", "DashboardGauges"}:
+            # Embedded scan PBR maps (notably the curved Mint regional shell) carry
+            # texel-level paint/glass/rubber response.  Keep scalar ORM factors neutral
+            # and strip all emissive fill so Forward+ lighting rather than a
+            # Compatibility-era hack determines reflections and shadow detail.
+            pbr.metallicFactor = 1.0
+            pbr.roughnessFactor = 1.0
+            mat.emissiveTexture = None
+            mat.emissiveFactor = [0.0, 0.0, 0.0]
         elif name == "PrivacyTintedGlass":
             mat.alphaMode = "BLEND"; mat.doubleSided = True
         elif name in {"LEDDestinationBoard", "ThemeNeon", "ThemeNeonSecondary", "HeadlightEmissive", "AmberLamp", "RedTaillight", "DashboardGauges"}:
@@ -2472,12 +2514,28 @@ def build_bus(theme: BusTheme) -> Path:
     print(f"[custom buses] normalizing CC0 high-detail city-bus core for {theme.key}")
     scene, meta = _normalized_cc0_city_bus()
     _add_common_cc0_customization(scene, meta, theme, mats)
+
+    # Round-6 hybrid: overlay a curved, regionally plausible Mint CC0 scan shell.
+    # The shell is opened at the contract wheel arches, sliding-door apertures and
+    # windscreen, while the complete proven rig/interior underneath remains intact.
+    # Because the scan is dimensionally normalized to the same envelope it hides the
+    # slab-like donor exterior and flat vinyl sheets instead of merely decorating them.
+    shell, shell_info = prepare_regional_shell(theme.key)
+    HYBRID_SHELL_METADATA[theme.key] = shell_info
+    scene.add_geometry(shell, node_name="Mint_Regional_Curved_Coach_Shell", geom_name="mint_regional_curved_coach_shell")
+
     _add_theme_cc0_decor(scene, meta, theme, mats)
 
     model_path = VEHICLE_DIR / f"{theme.key}.glb"
+    # Explicit normals are essential: trimesh otherwise writes POSITION/UV-only
+    # primitives, making MikkTSpace generation impossible and producing flat
+    # Forward+ shading regardless of the imported normal maps.
+    for exported_mesh in scene.geometry.values():
+        _ = exported_mesh.vertex_normals
     scene.export(str(model_path), file_type="glb")
     _patch_cc0_bus_materials(model_path, theme)
-    print(f"[custom buses] exported CC0 derivative {model_path}")
+    _optimize_and_bake_tangents(model_path)
+    print(f"[custom buses] exported hybrid curved-shell CC0 derivative {model_path}")
     return model_path
 
 
@@ -2528,11 +2586,26 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
             "glazing opacity/specularity rebalanced toward solar-film tinted glass while preserving driver-cockpit outward visibility",
             "livery micro-normal panel grooves/press lines and weathering chips/grime/streaks strengthened against the flat vector-decal read",
         ],
+        "round6_visual_work": [
+            "curved regional Mint CC0 scan shells replace the visual read of the slab-sided donor body while the proven rigged interior/doors/wheels remain underneath",
+            "shell meshes receive exact independent X/Y/Z normalization, forward -Z orientation, axle aperture warping, donor-wheel removal, sliding-door openings and windscreen openings for cockpit visibility",
+            "all playable bus meshes carry baked MikkTSpace TANGENT attributes and 2048px WebP textures for reliable Forward+/Vulkan normal-map response",
+            "glass is dielectric transparent material rather than metalness/emission-based Compatibility workaround; scan ORM/baseColor/normal texture response is preserved",
+        ],
+        "hybrid_shells": HYBRID_SHELL_METADATA,
         "outputs": {
             str((path if path.is_absolute() else REPO_ROOT / path).relative_to(REPO_ROOT)): {
                 "sha256": sha256(path if path.is_absolute() else REPO_ROOT / path),
                 "bytes": (path if path.is_absolute() else REPO_ROOT / path).stat().st_size,
                 "theme": path.stem,
+                "forward_plus_validation": (lambda gltf, full_path: {
+                    "normal_primitives": sum(1 for mesh in gltf.meshes for prim in mesh.primitives if prim.attributes.NORMAL is not None),
+                    "tangent_primitives": sum(1 for mesh in gltf.meshes for prim in mesh.primitives if prim.attributes.TANGENT is not None),
+                    "primitive_count": sum(len(mesh.primitives) for mesh in gltf.meshes),
+                    "required_nodes_present": all(req in {n.name or "" for n in gltf.nodes} for req in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Door_Front", "Door_Rear", "SteeringWheel"]),
+                    "hybrid_shell_present": "Mint_Regional_Curved_Coach_Shell" in {n.name or "" for n in gltf.nodes},
+                    "image_count": len(gltf.images),
+                })(pygltflib.GLTF2().load(str(path if path.is_absolute() else REPO_ROOT / path)), path),
             } for path in outputs
         },
     }

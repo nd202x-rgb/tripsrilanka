@@ -22,6 +22,8 @@ from pathlib import Path
 
 import trimesh
 
+from build_tropical_environment_assets import bake_mikktspace_tangents
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STAGING = Path("/home/ubuntu/cc0_graphics_staging")
 ARCH_STAGING = STAGING / "mint_architecture"
@@ -144,6 +146,7 @@ def convert_architecture(out_name: str, source_name: str, expected_sha256: str, 
     OUT.mkdir(parents=True, exist_ok=True)
     out = OUT / out_name
     write_glb(out, gltf, header, trailing)
+    bake_mikktspace_tangents(out)
 
     parsed, _, _ = read_glb(out)
     if len(parsed.get("images", [])) != len(gltf.get("images", [])):
@@ -174,6 +177,7 @@ def convert_architecture(out_name: str, source_name: str, expected_sha256: str, 
         "embedded_images": len(parsed.get("images", [])),
         "materials": len(parsed.get("materials", [])),
         "transform_preserves_embedded_pbr": True,
+        "mikktspace_tangents_baked": True,
     }
 
 

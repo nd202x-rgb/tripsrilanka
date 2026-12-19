@@ -34,7 +34,8 @@
       "ground_min_y_m": 0.0,
       "embedded_images": 3,
       "materials": 1,
-      "transform_preserves_embedded_pbr": true
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
     },
     {
       "output": "assets/models/environment/streetscape_indian_market_row.glb",
@@ -55,7 +56,8 @@
       "ground_min_y_m": 0.0,
       "embedded_images": 3,
       "materials": 1,
-      "transform_preserves_embedded_pbr": true
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
     },
     {
       "output": "assets/models/environment/railway_station_indian.glb",
@@ -76,7 +78,8 @@
       "ground_min_y_m": 0.0,
       "embedded_images": 3,
       "materials": 1,
-      "transform_preserves_embedded_pbr": true
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
     },
     {
       "output": "assets/models/environment/railway_station_brick.glb",
@@ -97,7 +100,8 @@
       "ground_min_y_m": 0.0,
       "embedded_images": 3,
       "materials": 1,
-      "transform_preserves_embedded_pbr": true
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
     }
   ],
   "lod0_tropical_vegetation": [

@@ -33,6 +33,11 @@
       "source_url": "https://mint.gg/free-3d-models/city-transit-bus",
       "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
     },
+    "mint_regional_vehicles/classic-indian-sedan-car.glb": {
+      "sha256": "9ebe01d0b4a2b403eb3247b6aa4cf8070e2241cd83339c17e76f6600a69b6058",
+      "source_url": "https://mint.gg/free-3d-models/classic-indian-sedan-car",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
     "mint_auto_rickshaw.glb": {
       "sha256": "05b14288bd131c524a3383235c74b6b2820af9f111710b0b24b364ea0075bc11",
       "source_url": "https://mint.gg/free-3d-models/auto-rickshaw",
@@ -165,7 +170,7 @@
         }
       },
       "verification": {
-        "bytes": 594024,
+        "bytes": 1451984,
         "extents_xyz": [
           1.76,
           1.48,
@@ -173,7 +178,11 @@
         ],
         "min_y": -0.0,
         "geometry_count": 5
-      }
+      },
+      "normal_primitives": 5,
+      "tangent_primitives": 5,
+      "primitive_count": 5,
+      "image_count": 3
     },
     "assets/models/traffic/suzuki_alto.glb": {
       "kind": "traffic hatchback",
@@ -265,7 +274,7 @@
         }
       },
       "verification": {
-        "bytes": 554152,
+        "bytes": 1322172,
         "extents_xyz": [
           1.48,
           1.47,
@@ -273,7 +282,11 @@
         ],
         "min_y": 0.0,
         "geometry_count": 5
-      }
+      },
+      "normal_primitives": 5,
+      "tangent_primitives": 5,
+      "primitive_count": 5,
+      "image_count": 3
     },
     "assets/models/traffic/toyota_hiace.glb": {
       "kind": "traffic van",
@@ -365,7 +378,7 @@
         }
       },
       "verification": {
-        "bytes": 551648,
+        "bytes": 1335464,
         "extents_xyz": [
           1.7,
           1.98,
@@ -373,7 +386,11 @@
         ],
         "min_y": -0.0,
         "geometry_count": 5
-      }
+      },
+      "normal_primitives": 5,
+      "tangent_primitives": 5,
+      "primitive_count": 5,
+      "image_count": 3
     },
     "assets/models/traffic/lorry_truck.glb": {
       "kind": "decorated South Asian lorry",
@@ -465,7 +482,7 @@
         }
       },
       "verification": {
-        "bytes": 925176,
+        "bytes": 2826184,
         "extents_xyz": [
           2.15,
           2.95,
@@ -473,7 +490,11 @@
         ],
         "min_y": 0.0,
         "geometry_count": 5
-      }
+      },
+      "normal_primitives": 5,
+      "tangent_primitives": 5,
+      "primitive_count": 5,
+      "image_count": 3
     },
     "assets/models/traffic/motorcycle.glb": {
       "kind": "commuter motorcycle",
@@ -544,7 +565,7 @@
         }
       },
       "verification": {
-        "bytes": 779000,
+        "bytes": 1905524,
         "extents_xyz": [
           0.72,
           1.15,
@@ -552,7 +573,11 @@
         ],
         "min_y": 0.0,
         "geometry_count": 3
-      }
+      },
+      "normal_primitives": 3,
+      "tangent_primitives": 3,
+      "primitive_count": 3,
+      "image_count": 3
     },
     "assets/models/traffic/sltb_city_bus.glb": {
       "kind": "city transit bus",
@@ -644,7 +669,7 @@
         }
       },
       "verification": {
-        "bytes": 568624,
+        "bytes": 1342896,
         "extents_xyz": [
           2.38,
           3.05,
@@ -652,7 +677,115 @@
         ],
         "min_y": 0.0,
         "geometry_count": 5
-      }
+      },
+      "normal_primitives": 5,
+      "tangent_primitives": 5,
+      "primitive_count": 5,
+      "image_count": 3
+    },
+    "assets/models/traffic/classic_indian_sedan.glb": {
+      "kind": "classic South Asian sedan",
+      "source": "mint_regional_vehicles/classic-indian-sedan-car.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.860224723815918,
+          0.8552536368370056,
+          1.9051721096038818
+        ],
+        "scale_xyz": [
+          1.9762277843618314,
+          1.8474051812785413,
+          2.283258283108312
+        ],
+        "normalized_extents_xyz": [
+          1.7,
+          1.58,
+          4.35
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_FL",
+              "pivot_xyz": [
+                -0.5926,
+                0.3163,
+                -1.4239
+              ],
+              "local_extents_xyz": [
+                0.0248,
+                0.3699,
+                0.3699
+              ],
+              "faces": 114,
+              "components": 2
+            },
+            {
+              "node": "Wheel_FR",
+              "pivot_xyz": [
+                0.592,
+                0.3108,
+                -1.4306
+              ],
+              "local_extents_xyz": [
+                0.0252,
+                0.3793,
+                0.3793
+              ],
+              "faces": 128,
+              "components": 4
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.6401,
+                0.3069,
+                1.2844
+              ],
+              "local_extents_xyz": [
+                0.3562,
+                0.5646,
+                0.5646
+              ],
+              "faces": 201,
+              "components": 6
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.7162,
+                0.3384,
+                1.3364
+              ],
+              "local_extents_xyz": [
+                0.2502,
+                0.5334,
+                0.5334
+              ],
+              "faces": 128,
+              "components": 3
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 1002
+        }
+      },
+      "verification": {
+        "bytes": 1350200,
+        "extents_xyz": [
+          1.7,
+          1.58,
+          4.35
+        ],
+        "min_y": 0.0,
+        "geometry_count": 5
+      },
+      "normal_primitives": 5,
+      "tangent_primitives": 5,
+      "primitive_count": 5,
+      "image_count": 3
     },
     "assets/models/vehicles/mint_auto_rickshaw.glb": {
       "kind": "auto rickshaw",
@@ -729,7 +862,7 @@
         }
       },
       "verification": {
-        "bytes": 610560,
+        "bytes": 1445552,
         "extents_xyz": [
           1.38,
           1.74,
@@ -737,7 +870,11 @@
         ],
         "min_y": 0.0,
         "geometry_count": 4
-      }
+      },
+      "normal_primitives": 4,
+      "tangent_primitives": 4,
+      "primitive_count": 4,
+      "image_count": 3
     },
     "assets/models/passengers/waiting_pedestrian_man.glb": {
       "kind": "waiting pedestrian man",
@@ -762,7 +899,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 461804,
+        "bytes": 970032,
         "extents_xyz": [
           0.6891,
           1.83,
@@ -770,7 +907,11 @@
         ],
         "min_y": 0.0,
         "geometry_count": 1
-      }
+      },
+      "normal_primitives": 1,
+      "tangent_primitives": 1,
+      "primitive_count": 1,
+      "image_count": 3
     },
     "assets/models/passengers/waiting_pedestrian_woman.glb": {
       "kind": "waiting pedestrian woman",
@@ -795,7 +936,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 446584,
+        "bytes": 943872,
         "extents_xyz": [
           0.7588,
           1.75,
@@ -803,7 +944,11 @@
         ],
         "min_y": 0.0,
         "geometry_count": 1
-      }
+      },
+      "normal_primitives": 1,
+      "tangent_primitives": 1,
+      "primitive_count": 1,
+      "image_count": 3
     },
     "assets/models/passengers/waiting_tea_seller.glb": {
       "kind": "tea seller/vendor standing man",
@@ -828,7 +973,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 656464,
+        "bytes": 1560244,
         "extents_xyz": [
           0.9268,
           1.72,
@@ -836,7 +981,11 @@
         ],
         "min_y": 0.0,
         "geometry_count": 1
-      }
+      },
+      "normal_primitives": 1,
+      "tangent_primitives": 1,
+      "primitive_count": 1,
+      "image_count": 3
     },
     "assets/models/passengers/waiting_young_woman.glb": {
       "kind": "young woman in casual dress",
@@ -861,7 +1010,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 466532,
+        "bytes": 1015028,
         "extents_xyz": [
           0.5795,
           1.68,
@@ -869,7 +1018,11 @@
         ],
         "min_y": 0.0,
         "geometry_count": 1
-      }
+      },
+      "normal_primitives": 1,
+      "tangent_primitives": 1,
+      "primitive_count": 1,
+      "image_count": 3
     },
     "assets/models/passengers/waiting_woman_saree.glb": {
       "kind": "woman in saree",
@@ -894,7 +1047,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 462464,
+        "bytes": 985588,
         "extents_xyz": [
           0.5031,
           1.7,
@@ -902,7 +1055,11 @@
         ],
         "min_y": 0.0,
         "geometry_count": 1
-      }
+      },
+      "normal_primitives": 1,
+      "tangent_primitives": 1,
+      "primitive_count": 1,
+      "image_count": 3
     },
     "assets/models/passengers/waiting_old_woman_sari.glb": {
       "kind": "elderly woman in sari",
@@ -927,7 +1084,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 518292,
+        "bytes": 1264736,
         "extents_xyz": [
           0.6574,
           1.6,
@@ -935,7 +1092,11 @@
         ],
         "min_y": 0.0,
         "geometry_count": 1
-      }
+      },
+      "normal_primitives": 1,
+      "tangent_primitives": 1,
+      "primitive_count": 1,
+      "image_count": 3
     },
     "assets/models/passengers/waiting_old_man_dhoti.glb": {
       "kind": "elderly man in dhoti",
@@ -960,7 +1121,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 512660,
+        "bytes": 1164084,
         "extents_xyz": [
           0.6632,
           1.68,
@@ -968,12 +1129,16 @@
         ],
         "min_y": 0.0,
         "geometry_count": 1
-      }
+      },
+      "normal_primitives": 1,
+      "tangent_primitives": 1,
+      "primitive_count": 1,
+      "image_count": 3
     },
     "assets/models/passengers/casual_walker_animated.glb": {
       "kind": "rigged animated pedestrian",
       "normalization": {
-        "method": "single-root scale/ground translation patched; skeleton, idle/look_around/walk/wave clips and KTX2 textures preserved",
+        "method": "single-root scale/ground translation patched; skeleton, idle/look_around/walk/wave clips and KTX2 textures preserved; MikkTSpace tangents baked",
         "source": "casual-walker-lod0.dequant.glb",
         "source_url": "https://tevy.dev/models/casual-walker/v1/lod0.glb",
         "license": "CC0/public domain (tevy.dev)",
@@ -986,14 +1151,18 @@
         ]
       },
       "verification": {
-        "bytes": 2705844,
+        "bytes": 3043712,
         "extents_xyz": [
           1.3766,
           1.8,
           0.3826
         ],
         "min_y": 0.0
-      }
+      },
+      "normal_primitives": 1,
+      "tangent_primitives": 1,
+      "primitive_count": 1,
+      "image_count": 3
     },
     "assets/models/passengers/casual_walker_animated_warm.glb": {
       "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
@@ -1011,7 +1180,11 @@
         "walk",
         "wave"
       ],
-      "license": "CC0/public domain derivative of tevy.dev casual-walker"
+      "license": "CC0/public domain derivative of tevy.dev casual-walker",
+      "normal_primitives": 1,
+      "tangent_primitives": 1,
+      "primitive_count": 1,
+      "image_count": 3
     },
     "assets/models/passengers/casual_walker_animated_cool.glb": {
       "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
@@ -1029,7 +1202,11 @@
         "walk",
         "wave"
       ],
-      "license": "CC0/public domain derivative of tevy.dev casual-walker"
+      "license": "CC0/public domain derivative of tevy.dev casual-walker",
+      "normal_primitives": 1,
+      "tangent_primitives": 1,
+      "primitive_count": 1,
+      "image_count": 3
     },
     "assets/models/passengers/casual_walker_animated_deep.glb": {
       "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
@@ -1047,7 +1224,11 @@
         "walk",
         "wave"
       ],
-      "license": "CC0/public domain derivative of tevy.dev casual-walker"
+      "license": "CC0/public domain derivative of tevy.dev casual-walker",
+      "normal_primitives": 1,
+      "tangent_primitives": 1,
+      "primitive_count": 1,
+      "image_count": 3
     }
   }
 }

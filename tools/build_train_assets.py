@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
+import tempfile
 from pathlib import Path
 
 import pygltflib
@@ -97,7 +99,11 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
             # GL Compatibility.  The locomotive needs a stronger lift than the
             # pale metro car because its scanned green/black paint otherwise
             # crushes into a silhouette at dusk.
-            mat.emissiveFactor = [bounce, bounce * 0.935, bounce * 0.825]
+            # Forward+/Vulkan supplies real environment/key response, so the old
+            # large Compatibility fill is reduced to a trace residue rather than
+            # being the reason panel detail is visible.
+            trace = min(float(bounce), 0.04)
+            mat.emissiveFactor = [trace, trace * 0.935, trace * 0.825]
             # Painted/weathered metal: mostly dielectric, but not chalk-flat.
             # Round-4: the metro car body is nearly pure white in the scan and
             # blew out to flat plastic in dusk evidence.  Binding its albedo to
@@ -117,9 +123,11 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
             # Lift the nearly black window factors and use true transparency so
             # cab/interior structure and reflections remain visible instead of a
             # black slab in Compatibility mode.
-            pbr.baseColorFactor = [0.32, 0.43, 0.46, 0.58]
-            pbr.metallicFactor = 0.08
-            pbr.roughnessFactor = 0.10
+            pbr.baseColorFactor = [0.32, 0.43, 0.46, 0.36]
+            # Glazing is dielectric: Forward+ Fresnel/environment response supplies
+            # reflections without metalness or opaque-black Compatibility tricks.
+            pbr.metallicFactor = 0.0
+            pbr.roughnessFactor = 0.055
             mat.alphaMode = "BLEND"
             mat.doubleSided = True
         elif name in ("mirror", "chrome"):
@@ -153,6 +161,20 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
     }
 
 
+def bake_tangents(source: Path, final: Path) -> None:
+    """Bake MikkTSpace tangent attributes without disturbing train node pivots.
+
+    The tevy meshes omit TANGENT even though their normal maps require it.  Godot's
+    import-time ensure_tangents path is unreliable for these primitives under
+    Forward+/Vulkan, so the runtime derivative carries standard tangents directly.
+    gltf-transform preserves the wheelset/door hierarchy and KTX2 textures.
+    """
+    final.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([
+        "npx", "--yes", "@gltf-transform/cli", "tangents", str(source), str(final), "--overwrite",
+    ], check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+
 def inspect_gltf(path: Path) -> dict[str, object]:
     gltf = pygltflib.GLTF2().load(str(path))
     scene = trimesh.load(str(path), force="scene")
@@ -168,6 +190,7 @@ def inspect_gltf(path: Path) -> dict[str, object]:
         "material_count": len(gltf.materials),
         "image_count": len(gltf.images),
         "image_mime_types": sorted({str(i.mimeType) for i in gltf.images}),
+        "tangent_primitives": sum(1 for mesh in gltf.meshes for prim in mesh.primitives if prim.attributes.TANGENT is not None),
         "wheelset_nodes": len([n for n in node_names if "wheelset" in n.lower()]),
         "door_nodes": len([n for n in node_names if "door" in n.lower()]),
     }
@@ -185,7 +208,11 @@ def main() -> None:
     for spec in TRAIN_SPECS:
         src = STAGING / spec["source"]
         final = OUT_DIR / spec["output"]
-        normalization = normalize_train_copy(src, final, float(spec.get("bounce", 0.16)))
+        with tempfile.TemporaryDirectory(prefix="train_tangent_") as td:
+            untangented = Path(td) / spec["output"]
+            normalization = normalize_train_copy(src, untangented, float(spec.get("bounce", 0.16)))
+            bake_tangents(untangented, final)
+        normalization["tangents"] = "MikkTSpace TANGENT attributes generated with gltf-transform; hierarchy/KTX2 textures preserved"
         verification = inspect_gltf(final)
         print(
             f"[train] {spec['output']}: {verification['extents_xyz']} "

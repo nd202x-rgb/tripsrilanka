@@ -9,8 +9,8 @@ uniform float contrast_amount : hint_range(0.9, 1.15) = 1.035;
 uniform float saturation_amount : hint_range(0.8, 1.2) = 1.025;
 uniform float vignette_strength : hint_range(0.0, 0.2) = 0.075;
 uniform float grain_strength : hint_range(0.0, 0.02) = 0.0045;
-uniform vec3 warm_highlight : source_color = vec3(1.018, 0.997, 0.968);
-uniform vec3 cool_shadow : source_color = vec3(0.972, 0.989, 1.018);
+uniform vec3 warm_highlight : source_color = vec3(1.030, 0.998, 0.945);
+uniform vec3 cool_shadow : source_color = vec3(0.988, 0.986, 0.978);
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);

@@ -21,6 +21,8 @@ from pathlib import Path
 
 import trimesh
 
+from build_tropical_environment_assets import bake_mikktspace_tangents
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STAGING = Path("/home/ubuntu/cc0_graphics_staging")
 BASE_OUT = REPO_ROOT / "assets" / "models" / "cc0_bases" / "tropical"
@@ -166,6 +168,7 @@ def convert_asset(out_name: str, source: Path, target_height: float, use: str, p
     out = OUT / out_name
     OUT.mkdir(parents=True, exist_ok=True)
     write_glb(out, gltf, header, trailing)
+    bake_mikktspace_tangents(out)
 
     # Runtime validation: parse transformed result and verify embedded PBR payload survived.
     validate_gltf, _, _ = read_glb(out)
@@ -198,6 +201,7 @@ def convert_asset(out_name: str, source: Path, target_height: float, use: str, p
         "embedded_images": len(validate_gltf.get("images", [])),
         "materials": len(validate_gltf.get("materials", [])),
         "transform_preserves_embedded_pbr": True,
+        "mikktspace_tangents_baked": True,
     }
 
 

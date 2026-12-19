@@ -31,7 +31,8 @@
       "ground_min_y_m": 0.0,
       "embedded_images": 3,
       "materials": 1,
-      "transform_preserves_embedded_pbr": true
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
     },
     {
       "output": "assets/models/environment/coconut_palm_realistic_b.glb",
@@ -49,7 +50,8 @@
       "ground_min_y_m": 0.0,
       "embedded_images": 3,
       "materials": 1,
-      "transform_preserves_embedded_pbr": true
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
     },
     {
       "output": "assets/models/environment/street_tea_stall.glb",
@@ -67,7 +69,8 @@
       "ground_min_y_m": 0.0,
       "embedded_images": 3,
       "materials": 1,
-      "transform_preserves_embedded_pbr": true
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
     },
     {
       "output": "assets/models/environment/street_food_cart_a.glb",
@@ -85,7 +88,8 @@
       "ground_min_y_m": 0.0,
       "embedded_images": 3,
       "materials": 1,
-      "transform_preserves_embedded_pbr": true
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
     },
     {
       "output": "assets/models/environment/street_food_cart_b.glb",
@@ -103,7 +107,8 @@
       "ground_min_y_m": 0.0,
       "embedded_images": 3,
       "materials": 1,
-      "transform_preserves_embedded_pbr": true
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
     },
     {
       "output": "assets/models/environment/street_fruit_vendor_cart.glb",
@@ -121,7 +126,8 @@
       "ground_min_y_m": 0.0,
       "embedded_images": 3,
       "materials": 1,
-      "transform_preserves_embedded_pbr": true
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
     },
     {
       "output": "assets/models/environment/street_warung_stall.glb",
@@ -139,7 +145,8 @@
       "ground_min_y_m": 0.0,
       "embedded_images": 3,
       "materials": 1,
-      "transform_preserves_embedded_pbr": true
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
     },
     {
       "output": "assets/models/environment/street_newspaper_box.glb",
@@ -157,7 +164,8 @@
       "ground_min_y_m": 0.0,
       "embedded_images": 3,
       "materials": 1,
-      "transform_preserves_embedded_pbr": true
+      "transform_preserves_embedded_pbr": true,
+      "mikktspace_tangents_baked": true
     }
   ],
   "existing_tevy_lod0_assets": [

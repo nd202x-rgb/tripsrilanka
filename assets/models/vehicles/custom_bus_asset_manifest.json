@@ -44,21 +44,206 @@
     "glazing opacity/specularity rebalanced toward solar-film tinted glass while preserving driver-cockpit outward visibility",
     "livery micro-normal panel grooves/press lines and weathering chips/grime/streaks strengthened against the flat vector-decal read"
   ],
+  "round6_visual_work": [
+    "curved regional Mint CC0 scan shells replace the visual read of the slab-sided donor body while the proven rigged interior/doors/wheels remain underneath",
+    "shell meshes receive exact independent X/Y/Z normalization, forward -Z orientation, axle aperture warping, donor-wheel removal, sliding-door openings and windscreen openings for cockpit visibility",
+    "all playable bus meshes carry baked MikkTSpace TANGENT attributes and 2048px WebP textures for reliable Forward+/Vulkan normal-map response",
+    "glass is dielectric transparent material rather than metalness/emission-based Compatibility workaround; scan ORM/baseColor/normal texture response is preserved"
+  ],
+  "hybrid_shells": {
+    "silver_arrow_bus": {
+      "source_file": "blue-intercity-coach-bus.glb",
+      "source_url": "https://mint.gg/free-3d-models/blue-intercity-coach-bus",
+      "license": "CC0 1.0/public domain (Mint.gg)",
+      "source_sha256_expected": "4599d009de061144f3ad6808a0c4fe02bc26272468fd8a8c2a64b287b358380c",
+      "source_sha256": "4599d009de061144f3ad6808a0c4fe02bc26272468fd8a8c2a64b287b358380c",
+      "source_extents_xyz": [
+        0.51263,
+        0.68195,
+        1.8899
+      ],
+      "independent_scale_xyz": [
+        4.7598,
+        4.61907,
+        5.45002
+      ],
+      "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest donor wheel vertex grounded before wheel removal",
+      "axle_alignment": {
+        "measured_front_z": -2.72,
+        "target_front_z": -3.15,
+        "measured_rear_z": 2.42,
+        "target_rear_z": 2.45,
+        "front_correction_m": -0.4299999999999997,
+        "rear_correction_m": 0.03000000000000025
+      },
+      "openings": {
+        "wheel_faces_removed_at_contract_axles": true,
+        "left_door_apertures": [
+          [
+            -4.6,
+            -3.7
+          ],
+          [
+            0.52,
+            1.45
+          ]
+        ],
+        "windscreen_opening_for_cockpit": true,
+        "removed_face_count": 6628,
+        "wheel_component_face_removals": 4778
+      },
+      "verification": {
+        "extents_xyz": [
+          2.44,
+          2.9259,
+          10.3
+        ],
+        "min_y": 0.22408,
+        "faces": 13356
+      }
+    },
+    "emerald_express_bus": {
+      "source_file": "indian-tourist-bus.glb",
+      "source_url": "https://mint.gg/free-3d-models/indian-tourist-bus",
+      "license": "CC0 1.0/public domain (Mint.gg)",
+      "source_sha256_expected": "ba8eec3daf561ea257ec986d22e81ad8e20ab4d88c7984f2f86f2c687cc8799b",
+      "source_sha256": "ba8eec3daf561ea257ec986d22e81ad8e20ab4d88c7984f2f86f2c687cc8799b",
+      "source_extents_xyz": [
+        0.63752,
+        0.81876,
+        1.89329
+      ],
+      "independent_scale_xyz": [
+        3.82734,
+        3.84727,
+        5.44026
+      ],
+      "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest donor wheel vertex grounded before wheel removal",
+      "axle_alignment": {
+        "measured_front_z": -2.72,
+        "target_front_z": -3.15,
+        "measured_rear_z": 2.42,
+        "target_rear_z": 2.45,
+        "front_correction_m": -0.4299999999999997,
+        "rear_correction_m": 0.03000000000000025
+      },
+      "openings": {
+        "wheel_faces_removed_at_contract_axles": true,
+        "left_door_apertures": [
+          [
+            -4.6,
+            -3.7
+          ],
+          [
+            0.52,
+            1.45
+          ]
+        ],
+        "windscreen_opening_for_cockpit": true,
+        "removed_face_count": 6298,
+        "wheel_component_face_removals": 3975
+      },
+      "verification": {
+        "extents_xyz": [
+          2.44,
+          3.0905,
+          10.3
+        ],
+        "min_y": 0.05955,
+        "faces": 13134
+      }
+    },
+    "crimson_royal_bus": {
+      "source_file": "indian-state-transport-bus.glb",
+      "source_url": "https://mint.gg/free-3d-models/indian-state-transport-bus",
+      "license": "CC0 1.0/public domain (Mint.gg)",
+      "source_sha256_expected": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
+      "source_sha256": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
+      "source_extents_xyz": [
+        1.00829,
+        1.32988,
+        1.87847
+      ],
+      "independent_scale_xyz": [
+        2.41994,
+        2.36863,
+        5.48319
+      ],
+      "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest donor wheel vertex grounded before wheel removal",
+      "axle_alignment": {
+        "measured_front_z": -2.72,
+        "target_front_z": -3.15,
+        "measured_rear_z": 2.42,
+        "target_rear_z": 2.45,
+        "front_correction_m": -0.4299999999999997,
+        "rear_correction_m": 0.03000000000000025
+      },
+      "openings": {
+        "wheel_faces_removed_at_contract_axles": true,
+        "left_door_apertures": [
+          [
+            -4.6,
+            -3.7
+          ],
+          [
+            0.52,
+            1.45
+          ]
+        ],
+        "windscreen_opening_for_cockpit": true,
+        "removed_face_count": 4696,
+        "wheel_component_face_removals": 1880
+      },
+      "verification": {
+        "extents_xyz": [
+          2.4222,
+          3.0969,
+          10.3
+        ],
+        "min_y": 0.05308,
+        "faces": 14444
+      }
+    }
+  },
   "outputs": {
     "assets/models/vehicles/silver_arrow_bus.glb": {
-      "sha256": "da9a498cd585b9db92f0b6411aa023a186edc2030b2ffe1a46ad05e49dca5215",
-      "bytes": 6062568,
-      "theme": "silver_arrow_bus"
+      "sha256": "0a51b703905a196a1d32a9d1c57a48451a735d65d1824116ad8f9ffaf98d5dec",
+      "bytes": 4847020,
+      "theme": "silver_arrow_bus",
+      "forward_plus_validation": {
+        "normal_primitives": 125,
+        "tangent_primitives": 125,
+        "primitive_count": 125,
+        "required_nodes_present": true,
+        "hybrid_shell_present": true,
+        "image_count": 13
+      }
     },
     "assets/models/vehicles/emerald_express_bus.glb": {
-      "sha256": "157c0ca37f871030e3d926193b8cf5ae1b86b462fc96a265ef0fde77f9c78080",
-      "bytes": 6699056,
-      "theme": "emerald_express_bus"
+      "sha256": "241c4aedd6891ec93be3b31046dad250e0f7190a55bd6072ff083a8d5c1095af",
+      "bytes": 5149804,
+      "theme": "emerald_express_bus",
+      "forward_plus_validation": {
+        "normal_primitives": 127,
+        "tangent_primitives": 127,
+        "primitive_count": 127,
+        "required_nodes_present": true,
+        "hybrid_shell_present": true,
+        "image_count": 14
+      }
     },
     "assets/models/vehicles/crimson_royal_bus.glb": {
-      "sha256": "7064915232d07f81c0db8f919591231d5677d9d5685c23a375590c649909c63f",
-      "bytes": 6310708,
-      "theme": "crimson_royal_bus"
+      "sha256": "ddd113bf5c7916143b6fce922cb7b70fd86708dd0c5061dfa3cb35701d0a49c0",
+      "bytes": 5631112,
+      "theme": "crimson_royal_bus",
+      "forward_plus_validation": {
+        "normal_primitives": 127,
+        "tangent_primitives": 127,
+        "primitive_count": 127,
+        "required_nodes_present": true,
+        "hybrid_shell_present": true,
+        "image_count": 14
+      }
     }
   }
 }

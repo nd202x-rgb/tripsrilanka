@@ -178,20 +178,13 @@ func _build_waiting_group() -> void:
 
 
 func _tune_scanned_pedestrian_materials(instance: Node3D) -> void:
-	# Mint scanned people use photographic albedo plus a tiny baked emissive bounce.
-	# In the golden-hour rig that response makes white sari/dhoti cloth clip into
-	# featureless silhouettes.  Force rough dielectric cloth/skin and compress the
-	# overall albedo once per shared material; the texture's own folds/shadows remain
-	# multiplicative and therefore visible.  Stronger compression is limited to the
-	# two predominantly white outfits rather than darkening the whole scene.
+	# Mint scanned people use photographic albedo.  Round-6 conversion already
+	# removes the old baked emissive bounce, while the retired round-5 per-outfit
+	# multipliers double-darkened those corrected textures.  Runtime treatment is
+	# therefore limited to rough dielectric cloth/skin response; albedo texture
+	# detail is left untouched.
 	if instance == null:
 		return
-	var instance_name: String = str(instance.name)
-	var albedo_factor: float = 0.88
-	if instance_name == "waiting_old_woman_sari":
-		albedo_factor = 0.70
-	elif instance_name == "waiting_old_man_dhoti":
-		albedo_factor = 0.76
 	var stack: Array[Node] = [instance]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
@@ -207,9 +200,6 @@ func _tune_scanned_pedestrian_materials(instance: Node3D) -> void:
 						smat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 						if smat.emission_texture != null and smat.emission_texture == smat.albedo_texture:
 							smat.emission_enabled = false
-						if not smat.has_meta("round5_pedestrian_exposure_balanced"):
-							smat.albedo_color = Color(smat.albedo_color.r * albedo_factor, smat.albedo_color.g * albedo_factor, smat.albedo_color.b * albedo_factor, smat.albedo_color.a)
-							smat.set_meta("round5_pedestrian_exposure_balanced", true)
 		for child: Node in node.get_children():
 			stack.append(child)
 

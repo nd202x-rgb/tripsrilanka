@@ -56,7 +56,7 @@ func _ready() -> void:
 
 	vehicle = VEHICLE_SCENE.instantiate() as VehicleController
 	vehicle.name = "PlayerVehicle"
-	vehicle.vehicle_id = "silver_arrow_bus"
+	vehicle.vehicle_id = "crimson_royal_bus"
 	vehicle.ai_control_enabled = true
 	add_child(vehicle)
 
@@ -108,7 +108,7 @@ func _ready() -> void:
 	_stop_trigger = stop.get("trigger_pos", Vector3(0.0, 0.0, -450.0)) as Vector3
 	_stop_forward = stop.get("forward", Vector3.FORWARD) as Vector3
 
-	# Spawn the Silver Arrow bus ~52m south of the Fort stop in the northbound
+	# Spawn the Crimson Royal bus ~52m south of the Fort stop in the northbound
 	# left lane, ALREADY ROLLING at 38 km/h — a continuous unassisted drive.
 	# The Fort traffic light (curve offset ~540) sits ~14m ahead of the spawn,
 	# so the opening frames read a large legible GREEN signal as the bus
@@ -276,11 +276,11 @@ func _process(delta: float) -> void:
 		var bus_right: Vector3 = vehicle.global_transform.basis.x
 		bus_right.y = 0.0
 		bus_right = bus_right.normalized()
-		var cam_p: Vector3 = bus_pos - bus_fwd * 8.65 + Vector3(0.0, 1.78, 0.0) + bus_right * 3.15
-		var look_p: Vector3 = bus_pos + bus_fwd * 19.5 + bus_right * 0.82 + Vector3(0.0, 1.06, 0.0)
+		var cam_p: Vector3 = bus_pos - bus_fwd * 11.85 + Vector3(0.0, 2.08, 0.0) + bus_right * 4.35
+		var look_p: Vector3 = bus_pos + bus_fwd * 21.5 + bus_right * 0.25 + Vector3(0.0, 1.14, 0.0)
 		if camera_rig.current_mode != CameraRig.CamMode.FREE_CAM:
 			camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
-		_set_free_cam(cam_p, look_p, 49.0)
+		_set_free_cam(cam_p, look_p, 52.0)
 	if _frame_idx == 58 and not _saved_traffic:
 		_saved_traffic = true
 		_save_screenshot("phase3_traffic_drive.png")
@@ -417,7 +417,7 @@ func _queue_ai_at_railway() -> void:
 	var xc_off: float = traffic_manager.railway.curve_offset
 	var nb_done: int = 0
 	var sb_done: int = 0
-	var nb_keys: Array[String] = ["prius", "alto", "hiace", "tuktuk"]
+	var nb_keys: Array[String] = ["hiace", "prius", "alto", "tuktuk"]
 	var sb_keys: Array[String] = ["motorcycle", "lorry"]
 	var nb_cursor: float = 7.6
 	for tv: TrafficVehicle in traffic_manager.vehicles:
@@ -449,7 +449,12 @@ func _seed_opening_traffic(spawn_off: float) -> void:
 	# lane so oncoming traffic visibly streams past during the whole segment.
 	var nb_plan: Array = [
 		# [model_key, delta_offset ahead of spawn, speed_kmh]
-		["motorcycle", 12.0, 42.0],
+		# Keep the seeded northbound motorcycle out of the compressed opening queue:
+		# at the previous +12m slot it braked into the Alto/player gap and its red
+		# silhouette read as if it were clipped inside the foreground classic sedan.
+		# Starting behind the bus keeps it genuine live AI without a visually ambiguous
+		# frame-58 overlap; the separate Fort motorcycle remains in the ambient fleet.
+		["motorcycle", -18.0, 38.0],
 		["alto", 21.0, 35.0],
 		["prius", 30.0, 33.0],
 		["hiace", 41.0, 31.0],
@@ -465,19 +470,18 @@ func _seed_opening_traffic(spawn_off: float) -> void:
 		# beside the hero bus in the opening composition, satisfying the reference
 		# style near-vehicle/midground/background traffic layering rather than
 		# leaving every licensed vehicle as a distant miniature.
-		["hiace", 2.0, 50.0],
-		# Keep the first filtering motorcycle fully inside the cinematic frame at
-		# the 1.93s keyframe rather than clipping its wheel/body at the right edge.
-		["motorcycle", 24.0, 55.0],
-		["prius", 20.0, 49.0],
-		["tuktuk", 31.0, 39.0],
-		["hiace", 43.0, 46.0],
-		["lorry", 56.0, 36.0],
-		["alto", 70.0, 45.0],
-		["motorcycle", 84.0, 53.0],
-		["sltb", 99.0, 39.0],
-		["prius", 116.0, 47.0],
-		["tuktuk", 135.0, 38.0],
+		["motorcycle", 2.0, 55.0],
+		["classic", 14.0, 48.0],
+		["hiace", 27.0, 50.0],
+		["alto", 40.0, 46.0],
+		["prius", 53.0, 45.0],
+		["tuktuk", 66.0, 39.0],
+		["hiace", 80.0, 38.0],
+		["lorry", 95.0, 34.0],
+		["alto", 110.0, 35.0],
+		["sltb", 126.0, 34.0],
+		["prius", 143.0, 36.0],
+		["tuktuk", 162.0, 34.0],
 	]
 	var curve_len: float = road_curve.get_baked_length()
 	var used: Dictionary = {}
@@ -487,6 +491,10 @@ func _seed_opening_traffic(spawn_off: float) -> void:
 			continue
 		tv.curve_offset = clampf(spawn_off + float(plan[1]), 8.0, curve_len - 8.0)
 		tv._lateral = tv._base_lateral()
+		# Seed both current and target speed: otherwise TrafficVehicle immediately
+		# accelerates back to its catalogue base speed and then brake-shocks against
+		# the intentionally staggered evidence queue.
+		tv.base_speed_kmh = float(plan[2])
 		tv.current_speed_kmh = float(plan[2])
 		tv.visible = true
 		tv._recycle_state = 0
@@ -499,6 +507,7 @@ func _seed_opening_traffic(spawn_off: float) -> void:
 		# north of the bus so they sweep past the camera during the opening.
 		tv2.curve_offset = clampf(spawn_off + float(plan[1]) + 30.0, 8.0, curve_len - 8.0)
 		tv2._lateral = tv2._base_lateral()
+		tv2.base_speed_kmh = float(plan[2])
 		tv2.current_speed_kmh = float(plan[2])
 		tv2.visible = true
 		tv2._recycle_state = 0
@@ -532,7 +541,7 @@ func _log_traffic_debug() -> void:
 	for tv: TrafficVehicle in traffic_manager.vehicles:
 		var d: float = tv.global_position.distance_to(bp)
 		if d < 90.0:
-			rows.append("%s(d=%.0f,spd=%.0f)" % [tv.name, d, tv.current_speed_kmh])
+			rows.append("%s(d=%.0f,spd=%.0f,off=%.0f,lat=%.1f)" % [tv.name, d, tv.current_speed_kmh, tv.curve_offset, tv._lateral])
 	print("[record_phase3] frame=%d near-traffic(%d): %s" % [_frame_idx, rows.size(), ", ".join(rows)])
 	print("[record_phase3] render-info draw_calls=%d primitives=%d" % [
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
@@ -556,7 +565,9 @@ func _setup_custom_bus_showcase() -> void:
 	hud.visible = false
 	camera_rig.auto_orbit_speed = 0.0
 
-	# Park the live Silver Arrow bus hero-center at Galle Face
+	# Park the live Crimson Royal bus hero-center at Galle Face.  The red/yellow
+	# regional shell remains legible at dusk where the older dark-blue Silver rear
+	# read as a broad featureless slab in the opening chase framing.
 	vehicle.linear_velocity = Vector3.ZERO
 	vehicle.angular_velocity = Vector3.ZERO
 	# A modest three-quarter angle keeps the destination glass readable while
@@ -578,14 +589,14 @@ func _setup_custom_bus_showcase() -> void:
 	var showcase_fill := OmniLight3D.new()
 	showcase_fill.name = "ShowcaseSoftFill"
 	showcase_fill.position = Vector3(0.0, 4.6, -61.0)
-	showcase_fill.light_color = Color(0.86, 0.91, 1.0)
-	showcase_fill.light_energy = 1.05
+	showcase_fill.light_color = Color(0.92, 0.95, 1.0)
+	showcase_fill.light_energy = 0.88
 	showcase_fill.omni_range = 19.0
 	showcase_fill.omni_attenuation = 1.35
 	showcase_fill.shadow_enabled = false
 	showcase_group.add_child(showcase_fill)
 
-	# Emerald Express Modified on the left, Crimson Royal Special on the right.
+	# Emerald Express Modified on the left, Silver Arrow Luxury on the right.
 	# They are staggered several metres behind the hero and pulled inward so the
 	# full buses remain inside the road-level frame instead of being edge-cropped.
 	_spawn_showcase_glb(
@@ -594,7 +605,7 @@ func _setup_custom_bus_showcase() -> void:
 		deg_to_rad(22.0)
 	)
 	_spawn_showcase_glb(
-		"res://assets/models/vehicles/crimson_royal_bus.glb",
+		"res://assets/models/vehicles/silver_arrow_bus.glb",
 		Vector3(4.75, 0.02, -47.75),
 		deg_to_rad(-20.0)
 	)
@@ -603,9 +614,11 @@ func _setup_custom_bus_showcase() -> void:
 	# foreground and partially occludes the cardboard procedural palm backdrop
 	# with real alpha-textured LOD0 leaves.  These sit on the verge, outside the
 	# drivable carriageway and collision footprints.
-	_spawn_showcase_glb("res://assets/models/environment/banana_plant.glb", Vector3(-7.25, 0.0, -55.8), deg_to_rad(34.0))
+	_spawn_showcase_glb("res://assets/models/environment/fan_palm_realistic.glb", Vector3(-10.4, 0.0, -58.4), deg_to_rad(34.0))
 	_spawn_showcase_glb("res://assets/models/environment/tree_fern.glb", Vector3(7.25, 0.0, -56.4), deg_to_rad(-18.0))
-	_spawn_showcase_glb("res://assets/models/environment/elephant_ear_plant.glb", Vector3(7.1, 0.0, -57.4), deg_to_rad(51.0))
+	_spawn_showcase_glb("res://assets/models/environment/date_palm_realistic.glb", Vector3(11.3, 0.0, -59.6), deg_to_rad(51.0))
+	_spawn_showcase_glb("res://assets/models/environment/meadow_grass_patch.glb", Vector3(-6.9, 0.0, -56.8), deg_to_rad(12.0))
+	_spawn_showcase_glb("res://assets/models/environment/granite_boulder.glb", Vector3(6.8, 0.0, -57.2), deg_to_rad(-31.0))
 
 	camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
 	_set_free_cam(Vector3(8.8, 1.86, -65.6), Vector3(0.0, 1.48, -50.55), 48.0)

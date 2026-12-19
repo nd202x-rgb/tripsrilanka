@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 import pygltflib
 import trimesh
+from PIL import Image, ImageFilter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STAGING = Path("/home/ubuntu/cc0_graphics_staging")
@@ -47,6 +48,7 @@ VEHICLE_SPECS = [
         "width": 1.76,
         "height": 1.48,
         "kind": "traffic sedan",
+        "albedo": 0.90,
         "wheel_layout": "car",
     },
     {
@@ -58,6 +60,7 @@ VEHICLE_SPECS = [
         "width": 1.48,
         "height": 1.47,
         "kind": "traffic hatchback",
+        "albedo": 0.96,
         "wheel_layout": "car",
     },
     {
@@ -69,6 +72,7 @@ VEHICLE_SPECS = [
         "width": 1.70,
         "height": 1.98,
         "kind": "traffic van",
+        "albedo": 0.76,
         "wheel_layout": "car",
     },
     {
@@ -80,6 +84,7 @@ VEHICLE_SPECS = [
         "width": 2.15,
         "height": 2.95,
         "kind": "decorated South Asian lorry",
+        "albedo": 0.97,
         "wheel_layout": "car",
     },
     {
@@ -91,6 +96,7 @@ VEHICLE_SPECS = [
         "width": 0.72,
         "height": 1.15,
         "kind": "commuter motorcycle",
+        "albedo": 0.94,
         "wheel_layout": "motorcycle",
     },
     {
@@ -106,6 +112,21 @@ VEHICLE_SPECS = [
         "width": 2.38,
         "height": 3.05,
         "kind": "city transit bus",
+        "albedo": 0.86,
+        "wheel_layout": "car",
+    },
+    {
+        # Optional South Asian traffic variety: Ambassador-like classic white sedan.
+        # It is additive; the five required traffic types remain unchanged.
+        "output": "classic_indian_sedan.glb",
+        "source": "mint_regional_vehicles/classic-indian-sedan-car.glb",
+        "slug": "classic-indian-sedan-car",
+        "out_dir": TRAFFIC_DIR,
+        "length": 4.35,
+        "width": 1.70,
+        "height": 1.58,
+        "kind": "classic South Asian sedan",
+        "albedo": 0.82,
         "wheel_layout": "car",
     },
     {
@@ -120,6 +141,7 @@ VEHICLE_SPECS = [
         "width": 1.38,
         "height": 1.74,
         "kind": "auto rickshaw",
+        "albedo": 0.94,
         "wheel_layout": "rickshaw",
     },
 ]
@@ -131,6 +153,8 @@ PEDESTRIAN_SPECS = [
         "slug": "walking-pedestrian-man",
         "height": 1.83,
         "kind": "waiting pedestrian man",
+        "albedo": 0.88,
+        "bounce": 0.0,
     },
     {
         "output": "waiting_pedestrian_woman.glb",
@@ -138,6 +162,8 @@ PEDESTRIAN_SPECS = [
         "slug": "walking-pedestrian-woman",
         "height": 1.75,
         "kind": "waiting pedestrian woman",
+        "albedo": 0.88,
+        "bounce": 0.0,
     },
     # Round-5 crowd diversity pass: five additional static Mint.gg CC0 South
     # (mint_people/walking-pedestrian-man.glb is byte-identical to the already
@@ -156,6 +182,8 @@ PEDESTRIAN_SPECS = [
         "slug": "indian-tea-seller",
         "height": 1.72,
         "kind": "tea seller/vendor standing man",
+        "albedo": 0.84,
+        "bounce": 0.0,
     },
     {
         "output": "waiting_young_woman.glb",
@@ -163,6 +191,8 @@ PEDESTRIAN_SPECS = [
         "slug": "realistic-young-indian-woman",
         "height": 1.68,
         "kind": "young woman in casual dress",
+        "albedo": 0.86,
+        "bounce": 0.0,
     },
     {
         "output": "waiting_woman_saree.glb",
@@ -170,6 +200,8 @@ PEDESTRIAN_SPECS = [
         "slug": "indian-woman-in-saree",
         "height": 1.70,
         "kind": "woman in saree",
+        "albedo": 0.86,
+        "bounce": 0.0,
     },
     {
         "output": "waiting_old_woman_sari.glb",
@@ -177,6 +209,8 @@ PEDESTRIAN_SPECS = [
         "slug": "indian-old-woman-in-sari",
         "height": 1.60,
         "kind": "elderly woman in sari",
+        "albedo": 0.80,
+        "bounce": 0.0,
     },
     {
         "output": "waiting_old_man_dhoti.glb",
@@ -184,6 +218,8 @@ PEDESTRIAN_SPECS = [
         "slug": "indian-old-man-in-dhoti",
         "height": 1.68,
         "kind": "elderly man in dhoti",
+        "albedo": 0.72,
+        "bounce": 0.0,
     },
 ]
 
@@ -234,6 +270,7 @@ def _car_hubs(z_front: float, z_rear: float, capture_radius: float) -> list[tupl
 # are deliberately left in the body because they must not rotate.
 WHEEL_CAPTURES: dict[str, list[tuple[str, int, float, float]]] = {
     "toyota_prius.glb": _car_hubs(-1.425, 1.265, 0.355),
+    "classic_indian_sedan.glb": _car_hubs(-1.390, 1.285, 0.345),
     "suzuki_alto.glb": _car_hubs(-0.975, 1.150, 0.325),
     "toyota_hiace.glb": _car_hubs(-1.590, 1.460, 0.325),
     "lorry_truck.glb": _car_hubs(-1.780, 1.615, 0.365),
@@ -256,6 +293,7 @@ WHEEL_CAPTURES: dict[str, list[tuple[str, int, float, float]]] = {
 # each extracted wheel back to a circular tire below.
 WHEEL_CAPTURE_Z_SCALE = {
     "toyota_prius.glb": 1.02,
+    "classic_indian_sedan.glb": 1.00,
     "suzuki_alto.glb": 0.94,
     "toyota_hiace.glb": 1.03,
     "lorry_truck.glb": 1.39,
@@ -298,6 +336,7 @@ def _export_vehicle_with_wheel_pivots(mesh: trimesh.Trimesh, raw_out: Path, outp
     """
     captures = WHEEL_CAPTURES.get(output_name, [])
     if not captures:
+        _ = mesh.vertex_normals
         mesh.export(str(raw_out))
         return {"wheel_nodes": [], "method": "single mesh (no capture layout)"}
 
@@ -364,6 +403,7 @@ def _export_vehicle_with_wheel_pivots(mesh: trimesh.Trimesh, raw_out: Path, outp
         face_ids_by_wheel[wheel_name] = (face_ids, len(face_groups))
 
     if not face_ids_by_wheel:
+        _ = mesh.vertex_normals
         mesh.export(str(raw_out))
         return {"wheel_nodes": [], "method": "capture found no disconnected wheel components; single mesh fallback"}
 
@@ -456,6 +496,11 @@ def _export_vehicle_with_wheel_pivots(mesh: trimesh.Trimesh, raw_out: Path, outp
         })
 
     scene.add_geometry(body_mesh, node_name="Body", geom_name="Body_mesh")
+    # trimesh only serializes NORMAL when the vertex-normal cache has been
+    # evaluated.  Forward+/Vulkan normal mapping and MikkTSpace generation both
+    # require explicit normals, so force evaluation for every exported part.
+    for exported_mesh in scene.geometry.values():
+        _ = exported_mesh.vertex_normals
     scene.export(str(raw_out))
     return {
         "wheel_nodes": wheel_info,
@@ -465,9 +510,73 @@ def _export_vehicle_with_wheel_pivots(mesh: trimesh.Trimesh, raw_out: Path, outp
     }
 
 
+def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
+    """Add restrained procedural micro-weathering to flat Mint texture fills.
+
+    Several staged Mint vehicles use attractively shaped but very clean, almost
+    flat color islands.  At road level that reads as plastic even when the scan's
+    normal/ORM maps survive.  This deterministic build-time treatment preserves
+    the original CC0 texture artwork and UV layout while adding fine paint grain,
+    broad clearcoat/soiling variation and micro-normal/roughness breakup.  It is
+    deliberately subtle: no decal-like stripes, no invented branding and no large
+    noise contrast that would shimmer in mipmaps.
+    """
+    material = getattr(mesh.visual, "material", None)
+    if material is None or getattr(material, "baseColorTexture", None) is None:
+        return
+    seed = int(hashlib.sha256(output_name.encode("utf-8")).hexdigest()[:8], 16)
+    rng = np.random.default_rng(seed)
+
+    def upscale_noise(width: int, height: int, cells_x: int, cells_y: int, sigma: float) -> np.ndarray:
+        small = rng.normal(0.0, sigma, (cells_y, cells_x)).astype(np.float32)
+        im = Image.fromarray(np.clip(small * 8.0 + 128.0, 0, 255).astype(np.uint8), "L").resize((width, height), Image.Resampling.BILINEAR)
+        return (np.asarray(im).astype(np.float32) - 128.0) / 8.0
+
+    base = material.baseColorTexture.convert("RGB")
+    w, h = base.size
+    arr = np.asarray(base).astype(np.float32)
+    broad = upscale_noise(w, h, 96, 96, 1.0)
+    medium = upscale_noise(w, h, 384, 384, 1.0)
+    fine = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
+    # Add centered noise, then restore exact channel means so liveries do not
+    # become globally darker or more saturated.  Broad variation is strongest;
+    # fine pixel noise mostly affects close road-level evidence.
+    arr += broad[:, :, None] * 4.2 + medium[:, :, None] * 2.0 + fine[:, :, None] * 1.15
+    arr -= arr.mean(axis=(0, 1), keepdims=True) - np.asarray(base).astype(np.float32).mean(axis=(0, 1), keepdims=True)
+    base_out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    # Mild unsharp masking recovers edge/grime definition after WebP compression;
+    # it does not invent large vector-like detail.
+    base_out = base_out.filter(ImageFilter.UnsharpMask(radius=1.4, percent=24, threshold=4))
+    material.baseColorTexture = base_out
+
+    nrm = getattr(material, "normalTexture", None)
+    if nrm is not None:
+        nimg = nrm.convert("RGB")
+        nw, nh = nimg.size
+        na = np.asarray(nimg).astype(np.float32)
+        nx = upscale_noise(nw, nh, 256, 256, 1.0) * 2.4 + rng.normal(0.0, 0.65, (nh, nw))
+        ny = upscale_noise(nw, nh, 256, 256, 1.0) * 2.1 + rng.normal(0.0, 0.60, (nh, nw))
+        na[:, :, 0] += nx
+        na[:, :, 1] += ny
+        material.normalTexture = Image.fromarray(np.clip(na, 0, 255).astype(np.uint8), "RGB")
+
+    mr = getattr(material, "metallicRoughnessTexture", None)
+    if mr is not None:
+        mimg = mr.convert("RGB")
+        mw, mh = mimg.size
+        ma = np.asarray(mimg).astype(np.float32)
+        rough_noise = upscale_noise(mw, mh, 192, 192, 1.0) * 12.0 + rng.normal(0.0, 2.5, (mh, mw))
+        # glTF ORM: R occlusion, G roughness, B metallic.  Vary occlusion and
+        # roughness subtly but do not invent metallic paint/rubber regions.
+        ma[:, :, 0] -= np.clip(rough_noise, 0.0, None) * 0.24
+        ma[:, :, 1] += rough_noise
+        material.metallicRoughnessTexture = Image.fromarray(np.clip(ma, 0, 255).astype(np.uint8), "RGB")
+
+
 def normalize_vehicle(src: Path, raw_out: Path, length: float, width: float, height: float, output_name: str = "") -> dict[str, object]:
     scene = trimesh.load(str(src), force="scene")
     mesh = baked_mesh(scene)
+    weather_mint_pbr_textures(mesh, output_name)
     extents = mesh.bounds[1] - mesh.bounds[0]
 
     # Bake the real-world dimension contract exactly on all three axes.  Mint
@@ -509,6 +618,7 @@ def normalize_pedestrian(src: Path, raw_out: Path, height: float) -> dict[str, f
     center_xz = (bounds[0] + bounds[1]) * 0.5
     mesh.apply_translation([-center_xz[0], -bounds[0, 1], -center_xz[2]])
     raw_out.parent.mkdir(parents=True, exist_ok=True)
+    _ = mesh.vertex_normals
     mesh.export(str(raw_out))
     return {
         "source_extents_xyz": [float(v) for v in extents],
@@ -519,80 +629,86 @@ def normalize_pedestrian(src: Path, raw_out: Path, height: float) -> dict[str, f
     }
 
 
-def enhance_pedestrian_materials(path: Path) -> None:
-    """Add a very small warm bounce term and cloth-correct dielectric response.
+def enhance_pedestrian_materials(path: Path, albedo: float = 0.88, bounce: float = 0.0) -> None:
+    """Use physically lit cloth/skin response without Forward+-breaking hacks.
 
-    The Mint pedestrians are realistic but their shirts/skin sit deep in shadow in
-    Compatibility mode, where the pick-up evidence is only a few seconds long.
-    Reusing each model's own albedo at 3% emissive strength preserves all clothing
-    texture detail while preventing a black silhouette; it is intentionally far
-    below beacon/UI emission strength.  Cloth and skin are non-metallic, with
-    moderately high roughness.
+    Earlier rounds reused albedo as a small emissive term because GL Compatibility
+    crushed unlit scan detail.  That is no longer desirable as the primary material
+    solution: in Forward+ it double-lights clothing and can blow out white dhoti/
+    shirts.  The scanned pedestrians therefore use ordinary dielectric roughness,
+    restrained albedo exposure, and no texture-emissive shortcut.  The small
+    per-person albedo factor preserves the high-resolution scan while preventing
+    white garments clipping under the warm dusk key.
     """
     gltf = pygltflib.GLTF2().load(str(path))
     for mat in gltf.materials:
         if mat.pbrMetallicRoughness is None:
             mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
         pbr = mat.pbrMetallicRoughness
+        pbr.baseColorFactor = [albedo, albedo * 0.985, albedo * 0.965, 1.0]
         pbr.metallicFactor = 0.0
-        pbr.roughnessFactor = 0.84
-        if pbr.baseColorTexture is not None:
-            mat.emissiveTexture = pygltflib.TextureInfo(
-                index=pbr.baseColorTexture.index,
-                texCoord=pbr.baseColorTexture.texCoord or 0,
-            )
-            mat.emissiveFactor = [0.027, 0.024, 0.020]
+        pbr.roughnessFactor = 0.92
+        mat.emissiveTexture = None
+        mat.emissiveFactor = [float(bounce), float(bounce), float(bounce)] if bounce else [0.0, 0.0, 0.0]
     gltf.save(str(path))
 
 
-def enhance_vehicle_materials(path: Path) -> None:
-    """De-plasticize Mint traffic vehicle paint/glass for GL Compatibility.
+def enhance_vehicle_materials(path: Path, albedo: float = 0.94) -> None:
+    """Preserve the authored Mint PBR response for Forward+/Vulkan.
 
-    The Mint source exports use a single fused PBR material with scalar
-    metallic=1.0/roughness=1.0.  Under Godot GL Compatibility there is no real
-    image-based reflection capture, so metallic=1 bodies read either as flat
-    charcoal or blown plastic depending on angle, and glass/rubber share the
-    same wrong response.  A fused single-material mesh cannot split paint from
-    rubber, so this pass chooses a physically plausible automotive clearcoat
-    compromise: mostly dielectric with a mild metallic component, mid-low
-    roughness for a glossy-but-not-mirror clearcoat, plus a very small warm
-    albedo-referenced emissive bounce (identical in spirit to the pedestrian
-    and train treatment) so shadow-side panels never crush into silhouettes.
-    Bright white vans additionally get their albedo bound to realistic paint
-    reflectance instead of clipping white.
+    The fused single-material Mint meshes carry real baseColor, normal and ORM
+    textures.  Round-5 scalar factors flattened those maps into a compromise
+    plastic/clearcoat response.  Here the scalar metallic/roughness factors stay
+    neutral so the authored texel-level rubber/glass/paint variation survives.
+    Only albedo exposure is restrained (most importantly the white delivery van),
+    and all Compatibility-era albedo-as-emissive fill is removed.  Correct normal
+    response is supplied by baked MikkTSpace tangents in ``optimize_glb`` rather
+    than by material hacks.
     """
     gltf = pygltflib.GLTF2().load(str(path))
     for mat in gltf.materials:
         if mat.pbrMetallicRoughness is None:
             mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
         pbr = mat.pbrMetallicRoughness
-        # Bind albedo slightly below clipping: scanned white paint at 1.0
-        # blows out under golden-hour key plus fill; 0.86 keeps whites white
-        # while preserving highlight rolloff and texture contrast.
-        pbr.baseColorFactor = [0.86, 0.86, 0.86, 1.0]
-        pbr.metallicFactor = 0.22
-        pbr.roughnessFactor = 0.44
-        if pbr.baseColorTexture is not None:
-            mat.emissiveTexture = pygltflib.TextureInfo(
-                index=pbr.baseColorTexture.index,
-                texCoord=pbr.baseColorTexture.texCoord or 0,
-            )
-            # Half the strength of the pedestrian lift: vehicles are large and
-            # already catch the key light; this only floors the shadow side.
-            mat.emissiveFactor = [0.016, 0.0145, 0.012]
+        pbr.baseColorFactor = [albedo, albedo, albedo, 1.0]
+        pbr.metallicFactor = 1.0
+        pbr.roughnessFactor = 1.0
+        mat.emissiveTexture = None
+        mat.emissiveFactor = [0.0, 0.0, 0.0]
     gltf.save(str(path))
 
 
 def optimize_glb(raw: Path, final: Path) -> None:
+    """Compress textures without resolution loss and bake MikkTSpace tangents."""
+    final.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="gltf_opt_") as td:
+        optimized = Path(td) / "optimized.glb"
+        cmd = [
+            "npx", "--yes", "@gltf-transform/cli", "optimize", str(raw), str(optimized),
+            "--compress", "false",
+            "--texture-compress", "webp",
+            "--texture-size", "2048",
+            "--simplify", "false",
+            "--flatten", "false",
+            "--join", "false",
+        ]
+        subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        tangent_glb(optimized, final)
+
+
+def tangent_glb(source: Path, final: Path) -> None:
+    """Generate overwriting MikkTSpace tangent attributes while preserving nodes.
+
+    Godot's ``meshes/ensure_tangents`` import option does not reliably provide
+    tangent attributes for these fused glTF primitives under Forward+/Vulkan.
+    Baking the standard tangent frame into the asset itself removes renderer-
+    dependent behavior.  gltf-transform preserves node names, hierarchy, skins,
+    animation clips and KTX2/WebP textures; this is validated by the manifests.
+    """
     final.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
-        "npx", "--yes", "@gltf-transform/cli", "optimize", str(raw), str(final),
-        "--compress", "false",
-        "--texture-compress", "webp",
-        "--texture-size", "1024",
-        "--simplify", "false",
-        "--flatten", "false",
-        "--join", "false",
+        "npx", "--yes", "@gltf-transform/cli", "tangents", str(source), str(final),
+        "--overwrite",
     ]
     subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
@@ -600,11 +716,17 @@ def optimize_glb(raw: Path, final: Path) -> None:
 def verify_glb(path: Path) -> dict[str, object]:
     scene = trimesh.load(str(path), force="scene")
     extents = scene.bounds[1] - scene.bounds[0]
+    gltf = pygltflib.GLTF2().load(str(path))
+    primitives = [prim for mesh in gltf.meshes for prim in mesh.primitives]
     return {
         "bytes": path.stat().st_size,
         "extents_xyz": [round(float(v), 4) for v in extents],
         "min_y": round(float(scene.bounds[0, 1]), 5),
         "geometry_count": len(scene.geometry),
+        "normal_primitives": sum(1 for prim in primitives if prim.attributes.NORMAL is not None),
+        "tangent_primitives": sum(1 for prim in primitives if prim.attributes.TANGENT is not None),
+        "primitive_count": len(primitives),
+        "image_count": len(gltf.images),
     }
 
 
@@ -630,9 +752,12 @@ def prepare_animated_walker(final: Path) -> dict[str, object]:
     root.scale = [scale, scale, scale]
     root.translation = [0.0, scale, 0.0]
     final.parent.mkdir(parents=True, exist_ok=True)
-    gltf.save(str(final))
+    with tempfile.TemporaryDirectory(prefix="walker_tangent_") as td:
+        untangented = Path(td) / "walker.glb"
+        gltf.save(str(untangented))
+        tangent_glb(untangented, final)
     return {
-        "method": "single-root scale/ground translation patched; skeleton, idle/look_around/walk/wave clips and KTX2 textures preserved",
+        "method": "single-root scale/ground translation patched; skeleton, idle/look_around/walk/wave clips and KTX2 textures preserved; MikkTSpace tangents baked",
         "source": "casual-walker-lod0.dequant.glb",
         "source_url": "https://tevy.dev/models/casual-walker/v1/lod0.glb",
         "license": "CC0/public domain (tevy.dev)",
@@ -669,7 +794,10 @@ def prepare_walker_variants(base: Path) -> dict[str, dict[str, object]]:
             root.scale = [v * height_scale for v in root.scale]
             root.translation = [root.translation[0], (root.translation[1] or 0.0) * height_scale, root.translation[2]]
         out = PASSENGER_DIR / filename
-        gltf.save(str(out))
+        with tempfile.TemporaryDirectory(prefix="walker_variant_tangent_") as td:
+            untangented = Path(td) / filename
+            gltf.save(str(untangented))
+            tangent_glb(untangented, out)
         result[str(out.relative_to(REPO_ROOT))] = {
             "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
             "description": description,
@@ -715,7 +843,7 @@ def main() -> None:
             norm = normalize_vehicle(src, raw, float(spec["length"]), float(spec["width"]), float(spec["height"]), str(spec["output"]))
             final = spec["out_dir"] / spec["output"]  # type: ignore[operator]
             optimize_glb(raw, final)
-            enhance_vehicle_materials(final)
+            enhance_vehicle_materials(final, float(spec.get("albedo", 0.94)))
             verification = verify_glb(final)
             print(f"[mint] {spec['output']}: {verification['extents_xyz']} minY={verification['min_y']} {verification['bytes']/1024:.0f}KiB")
             manifest["outputs"][str(final.relative_to(REPO_ROOT))] = {  # type: ignore[index]
@@ -727,7 +855,7 @@ def main() -> None:
             norm = normalize_pedestrian(src, raw, float(spec["height"]))
             final = PASSENGER_DIR / spec["output"]
             optimize_glb(raw, final)
-            enhance_pedestrian_materials(final)
+            enhance_pedestrian_materials(final, float(spec.get("albedo", 0.88)), float(spec.get("bounce", 0.0)))
             verification = verify_glb(final)
             print(f"[mint] {spec['output']}: {verification['extents_xyz']} minY={verification['min_y']} {verification['bytes']/1024:.0f}KiB")
             manifest["outputs"][str(final.relative_to(REPO_ROOT))] = {  # type: ignore[index]

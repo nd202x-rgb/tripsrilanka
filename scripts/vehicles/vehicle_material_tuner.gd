@@ -104,19 +104,16 @@ static func _tune_standard_material(mat: StandardMaterial3D, white_photogrammetr
 			mat.emission_enabled = false
 
 	if white_photogrammetry_vehicle and not painted and not glass and not rubber:
-		# Prius/Hiace use one atlas material.  Their near-white body paint was
-		# effectively 0.86-0.94 reflective plus a small emissive bounce, so panel
-		# shading disappeared even though the texture contains it.  Pull the base
-		# paint into a physically plausible white-car range once (never compounding
-		# across repeated AI spawns) and make the coating dielectric with clearcoat.
+		# Round-6 Mint conversions already bake corrected photographic albedo and
+		# remove the old emissive bounce.  Do not multiply their paint again here:
+		# the retired round-5 0.84 white-balance factor double-darkened the new
+		# textures and flattened panel shading.  Restrict runtime tuning to the
+		# physically necessary dielectric/clearcoat response.
 		mat.metallic = minf(mat.metallic, 0.07)
 		mat.roughness = clampf(mat.roughness, 0.34, 0.46)
 		mat.clearcoat_enabled = true
 		mat.clearcoat = 0.30
 		mat.clearcoat_roughness = 0.26
-		if not mat.has_meta("round5_white_balance_applied"):
-			mat.albedo_color = Color(mat.albedo_color.r * 0.84, mat.albedo_color.g * 0.84, mat.albedo_color.b * 0.84, mat.albedo_color.a)
-			mat.set_meta("round5_white_balance_applied", true)
 
 	if painted:
 		# Bus paint/vinyl is a dielectric coating over metal; metalness must remain

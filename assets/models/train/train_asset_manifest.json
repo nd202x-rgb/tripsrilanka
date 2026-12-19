@@ -16,10 +16,11 @@
         "yaw_degrees": 180.0,
         "ground_translation_y": -0.6060456120179509,
         "source_min_y": 0.6060456120179509,
-        "scale": "unchanged real-world source scale"
+        "scale": "unchanged real-world source scale",
+        "tangents": "MikkTSpace TANGENT attributes generated with gltf-transform; hierarchy/KTX2 textures preserved"
       },
       "verification": {
-        "bytes": 4632884,
+        "bytes": 6099440,
         "extents_xyz": [
           3.3791,
           4.6602,
@@ -36,6 +37,7 @@
         "image_mime_types": [
           "image/ktx2"
         ],
+        "tangent_primitives": 11,
         "wheelset_nodes": 12,
         "door_nodes": 6
       }
@@ -52,10 +54,11 @@
         "yaw_degrees": 180.0,
         "ground_translation_y": -0.6059587533073518,
         "source_min_y": 0.6059587533073518,
-        "scale": "unchanged real-world source scale"
+        "scale": "unchanged real-world source scale",
+        "tangents": "MikkTSpace TANGENT attributes generated with gltf-transform; hierarchy/KTX2 textures preserved"
       },
       "verification": {
-        "bytes": 4594760,
+        "bytes": 6466048,
         "extents_xyz": [
           2.8387,
           3.88,
@@ -72,6 +75,7 @@
         "image_mime_types": [
           "image/ktx2"
         ],
+        "tangent_primitives": 23,
         "wheelset_nodes": 8,
         "door_nodes": 48
       }
