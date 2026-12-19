@@ -29,6 +29,7 @@ func build_world() -> void:
 	_build_terrain_and_ocean()
 	_build_road_ribbon_and_collision()
 	_build_road_markings()
+	_build_road_wear_decals()
 	_build_sidewalks_and_curbs()
 	_build_laterite_shoulders()
 	_build_gantries()
@@ -36,6 +37,7 @@ func build_world() -> void:
 	_build_street_lamps()
 	_build_landmarks()
 	_build_tropical_vegetation()
+	_build_railway_rocky_verges()
 
 
 func get_road_curve() -> Curve3D:
@@ -67,11 +69,11 @@ func _setup_environment_and_lighting() -> void:
 		var env := Environment.new()
 		var sky := Sky.new()
 		var sky_mat := ProceduralSkyMaterial.new()
-		sky_mat.sky_top_color = Color(0.12, 0.24, 0.46)
-		sky_mat.sky_horizon_color = Color(0.95, 0.58, 0.32)
+		sky_mat.sky_top_color = Color(0.16, 0.235, 0.34)
+		sky_mat.sky_horizon_color = Color(0.82, 0.53, 0.34)
 		sky_mat.sky_curve = 0.16
 		sky_mat.ground_bottom_color = Color(0.09, 0.15, 0.11)
-		sky_mat.ground_horizon_color = Color(0.64, 0.42, 0.26)
+		sky_mat.ground_horizon_color = Color(0.38, 0.28, 0.20)
 		sky_mat.sun_angle_max = 28.0
 		sky_mat.sun_curve = 0.12
 		sky.sky_material = sky_mat
@@ -83,16 +85,17 @@ func _setup_environment_and_lighting() -> void:
 		# backdrop and the sun provides golden-hour direction, but asphalt,
 		# concrete and vehicle paint keep their natural gray/white/material colors
 		# in shade — a key part of the reference image's photographic read.
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.54, 0.565, 0.59)
-		env.ambient_light_energy = 0.56
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_color = Color(0.60, 0.62, 0.66)
+		env.ambient_light_energy = 0.44
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 0.88
+		env.tonemap_exposure = 0.91
 		env.tonemap_white = 1.35
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.78, 0.67, 0.56)
+		env.fog_light_color = Color(0.68, 0.61, 0.54)
 		env.fog_light_energy = 0.86
-		env.fog_density = 0.00046
+		env.fog_density = 0.00062
 		env.fog_sky_affect = 0.55
 		env.fog_height = 22.0
 		env.fog_height_density = 0.0048
@@ -117,7 +120,7 @@ func _setup_environment_and_lighting() -> void:
 		var sun := DirectionalLight3D.new()
 		sun.name = "SunLight"
 		sun.light_color = Color(1.0, 0.82, 0.62)
-		sun.light_energy = 1.18
+		sun.light_energy = 1.34
 		sun.shadow_enabled = true
 		sun.shadow_bias = 0.18
 		sun.shadow_normal_bias = 1.6
@@ -125,7 +128,7 @@ func _setup_environment_and_lighting() -> void:
 		sun.directional_shadow_max_distance = 100.0
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.shadow_opacity = 0.88
-		sun.rotation_degrees = Vector3(-26.0, -34.0, 0.0)
+		sun.rotation_degrees = Vector3(-19.0, -48.0, 0.0)
 		add_child(sun)
 
 	if not has_node("CounterFillLight"):
@@ -136,8 +139,11 @@ func _setup_environment_and_lighting() -> void:
 		var fill := DirectionalLight3D.new()
 		fill.name = "CounterFillLight"
 		fill.light_color = Color(0.82, 0.88, 1.0)
-		fill.light_energy = 0.26
+		fill.light_energy = 0.20
 		fill.shadow_enabled = false
+		# Keep the counter-fill out of the procedural sky: without this Godot
+		# renders it as a second soft dark/light sun disk in the camera backdrop.
+		fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 		fill.rotation_degrees = Vector3(-22.0, 146.0, 0.0)
 		add_child(fill)
 
@@ -322,9 +328,20 @@ func _prepare_materials() -> void:
 	mat_bus_sign.roughness = 0.42
 	_mat_cache["bus_sign"] = mat_bus_sign
 
-	# Road markings
-	_mat_cache["mark_white"] = _make_flat_mat(Color(0.66, 0.68, 0.69), 0.86)
-	_mat_cache["mark_yellow"] = _make_flat_mat(Color(0.68, 0.47, 0.09), 0.84)
+	# Road markings — deliberately aged rather than freshly painted white.
+	_mat_cache["mark_white"] = _make_flat_mat(Color(0.58, 0.60, 0.61), 0.91)
+	_mat_cache["mark_yellow"] = _make_flat_mat(Color(0.56, 0.39, 0.075), 0.90)
+
+	# Additional architectural detail materials used by recessed windows,
+	# shutters, wiring, roof hardware and street clutter.
+	_mat_cache["window_recess"] = _make_flat_mat(Color(0.035, 0.048, 0.052), 0.28, 0.12)
+	_mat_cache["window_glass"] = _make_flat_mat(Color(0.10, 0.19, 0.22), 0.12, 0.34)
+	_mat_cache["wood_shutter"] = _make_flat_mat(Color(0.22, 0.105, 0.055), 0.78)
+	_mat_cache["roller_shutter"] = _make_flat_mat(Color(0.35, 0.38, 0.39), 0.56, 0.32)
+	_mat_cache["wire_dark"] = _make_flat_mat(Color(0.018, 0.021, 0.022), 0.62, 0.25)
+	_mat_cache["signage_red"] = _make_flat_mat(Color(0.54, 0.055, 0.038), 0.62)
+	_mat_cache["signage_blue"] = _make_flat_mat(Color(0.035, 0.20, 0.43), 0.58)
+	_mat_cache["plastic_chair"] = _make_flat_mat(Color(0.58, 0.12, 0.065), 0.66)
 
 	# Architectural & natural solid PBR materials (warmer heritage tones that avoid ACES white blowout)
 	_mat_cache["terracotta"] = _make_flat_mat(Color(0.54, 0.22, 0.13), 0.84)
@@ -799,6 +816,104 @@ func _build_road_markings() -> void:
 	y_mi.mesh = st_y.commit()
 	y_mi.material_override = _mat_cache["mark_yellow"]
 	add_child(y_mi)
+
+
+func _make_road_decal_material(path: String, tint: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _load_tex(path)
+	mat.albedo_color = tint
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.94
+	mat.metallic = 0.0
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.render_priority = 2
+	return mat
+
+
+func _build_road_wear_decals() -> void:
+	# Sparse physically placed wear overlays, separate from the tiled CC0 asphalt:
+	# polished paired tire paths, tar crack repairs, idle oil drips and dusty edge
+	# encroachment.  These sit just below the painted markings at real-world scale
+	# and break up the otherwise uniform one-material carriageway in close shots.
+	var root := Node3D.new()
+	root.name = "PhysicalRoadWearDecals"
+	add_child(root)
+
+	var mats: Dictionary = {
+		"wheel": _make_road_decal_material("res://assets/textures/world/road_wheel_tracks_decal.png", Color(0.72, 0.72, 0.70, 0.62)),
+		"tar": _make_road_decal_material("res://assets/textures/world/road_tar_seams_decal.png", Color(0.48, 0.48, 0.47, 0.72)),
+		"oil": _make_road_decal_material("res://assets/textures/world/road_oil_stains_decal.png", Color(0.36, 0.35, 0.33, 0.68)),
+		"dust": _make_road_decal_material("res://assets/textures/world/road_edge_dust_decal.png", Color(0.72, 0.48, 0.27, 0.56)),
+	}
+	for mat: StandardMaterial3D in mats.values():
+		if mat.albedo_texture == null:
+			return
+
+	var length: float = road_curve.get_baked_length()
+	var half_w: float = ColomboNegomboData.ROAD_WIDTH * 0.5
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 93017
+
+	# Evidence-critical first kilometre plus the railway corridor receive the
+	# densest readable wear; sparse continuation further north avoids repetition.
+	var rail_offset: float = road_curve.get_closest_offset(ColomboNegomboData.get_railway_crossing_pos())
+	var centers: Array[float] = []
+	var d: float = 34.0
+	while d < minf(length - 40.0, 1040.0):
+		centers.append(d)
+		d += rng.randf_range(28.0, 42.0)
+	for delta: float in [-112.0, -71.0, -34.0, 27.0, 68.0, 119.0]:
+		centers.append(clampf(rail_offset + delta, 25.0, length - 25.0))
+
+	for i: int in range(centers.size()):
+		var off: float = centers[i]
+		var seg_len: float = rng.randf_range(16.0, 25.0)
+		var mid: float = clampf(off + seg_len * 0.5, 1.0, length - 1.0)
+		var xf: Transform3D = road_curve.sample_baked_with_rotation(mid, true)
+		var right: Vector3 = xf.basis.x.normalized()
+		var lane_side: float = -1.0 if i % 2 == 0 else 1.0
+		var lateral: float = lane_side * ColomboNegomboData.LANE_OFFSET + rng.randf_range(-0.24, 0.24)
+		_add_decal_strip(root, xf, right, lateral, seg_len, 3.15, mats["wheel"], 0.018)
+
+		if i % 2 == 0 or absf(off - rail_offset) < 120.0:
+			_add_decal_strip(root, xf, right, rng.randf_range(-0.42, 0.42), seg_len * rng.randf_range(0.74, 1.0), 2.45, mats["tar"], 0.021)
+		if i % 3 == 1:
+			# Oil/drip patches congregate near lane centres and slow traffic areas.
+			_add_decal_strip(root, xf, right, lane_side * rng.randf_range(1.0, 2.4), rng.randf_range(7.0, 13.0), 2.15, mats["oil"], 0.023)
+		if i % 2 == 1:
+			var dust_side: float = -1.0 if i % 4 == 1 else 1.0
+			_add_decal_strip(root, xf, right, dust_side * (half_w - 1.15), seg_len * 1.18, 2.35, mats["dust"], 0.020)
+
+
+func _add_decal_strip(root: Node3D, xf: Transform3D, right: Vector3, lateral: float, length_m: float, width_m: float, mat: Material, y_off: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = "RoadWearDecal"
+	# Custom quad UVs are deliberate: the decal source textures tile/run along
+	# image U in the direction of travel.  PlaneMesh would map U across the road,
+	# rotating wheel tracks and tar snakes ninety degrees; here U follows local Z
+	# (curve travel) and V spans lateral width.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw: float = width_m * 0.5
+	var hl: float = length_m * 0.5
+	var pts: Array[Vector3] = [
+		Vector3(-hw, 0.0, -hl), Vector3(hw, 0.0, -hl),
+		Vector3(hw, 0.0, hl), Vector3(-hw, 0.0, hl),
+	]
+	var uvs: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(0.0, 1.0), Vector2(1.0, 1.0), Vector2(1.0, 0.0)]
+	for tri: Array in [[0, 2, 1], [0, 3, 2]]:
+		for idx: int in tri:
+			st.set_normal(Vector3.UP)
+			st.set_uv(uvs[idx])
+			st.add_vertex(pts[idx])
+	st.generate_tangents()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	# Preserve the curve orientation: local mesh Z follows the road direction,
+	# while local X is lateral across the carriageway.
+	mi.transform = Transform3D(xf.basis, xf.origin + right * lateral + Vector3(0.0, y_off, 0.0))
+	root.add_child(mi)
 
 
 func _emit_strip_quad(st: SurfaceTool, o0: Vector3, r0: Vector3, o1: Vector3, r1: Vector3, x_a: float, x_b: float, y_off: float) -> void:
@@ -1408,6 +1523,7 @@ func _add_colonial_building(parent: Node3D, pos: Vector3, size: Vector3, yaw: fl
 	col_mat.uv1_scale = Vector3(bays, 1.0, 1.0)
 	_add_box_mesh(b, Vector3(0.0, size.y * 0.5, 0.0), size, _mat_cache["plaster_wall"])
 	_add_facade_plane(b, Vector3(-size.x * 0.5 - 0.045, size.y * 0.5, 0.0), Vector3(size.x, size.y, size.z), col_mat)
+	_add_colonial_architectural_detail(b, size)
 
 	# Mid-floor architectural balcony ledge & stone corner pilasters
 	_add_box_mesh(b, Vector3(0.0, size.y * 0.50, 0.0), Vector3(size.x + 0.55, 0.34, size.z + 0.55), _mat_cache["cream_stone"])
@@ -1442,12 +1558,122 @@ func _add_shop_building(parent: Node3D, pos: Vector3, size: Vector3, facade_idx:
 	var mat_key: String = "shop_%d" % clampi(facade_idx, 1, 3)
 	_add_box_mesh(b, Vector3(0.0, size.y * 0.5, 0.0), size, _mat_cache["plaster_wall"])
 	_add_facade_plane(b, Vector3(-size.x * 0.5 - 0.045, size.y * 0.5, 0.0), Vector3(size.x, size.y, size.z), _mat_cache[mat_key])
+	_add_shop_architectural_detail(b, size, facade_idx)
 	# Parapet roof trim
 	_add_box_mesh(b, Vector3(0.0, size.y + 0.4, 0.0), Vector3(size.x + 0.5, 0.8, size.z + 0.5), _mat_cache["cream_stone"])
 	# Sloped corrugated Sri Lankan shopfront awning facing road (-X)
 	var awning_mats: Array = [_mat_cache["awning_red"], _mat_cache["awning_blue"], _mat_cache["awning_gold"]]
 	var awning := _add_box_mesh(b, Vector3(-size.x * 0.5 - 1.3, 3.3, 0.0), Vector3(2.8, 0.16, size.z * 0.94), awning_mats[facade_idx % 3])
 	awning.rotation_degrees.z = 16.0
+
+
+func _add_recessed_window(parent: Node3D, face_x: float, y: float, z: float, width_z: float, height_y: float, shutters: bool = false, arched: bool = false) -> void:
+	# Layered real geometry rather than a pasted-on facade texture: a dark reveal,
+	# slightly forward glass pane, protruding plaster frame and optional timber shutters.
+	_add_box_mesh(parent, Vector3(face_x - 0.012, y, z), Vector3(0.075, height_y, width_z), _mat_cache["window_recess"])
+	_add_box_mesh(parent, Vector3(face_x - 0.052, y, z), Vector3(0.026, height_y * 0.82, width_z * 0.78), _mat_cache["window_glass"])
+	# Plaster surround and sill/lintel catch the low raking sun.
+	for side_z: float in [-1.0, 1.0]:
+		_add_box_mesh(parent, Vector3(face_x - 0.075, y, z + side_z * (width_z * 0.5 + 0.055)), Vector3(0.12, height_y + 0.18, 0.11), _mat_cache["cream_stone"])
+	_add_box_mesh(parent, Vector3(face_x - 0.078, y + height_y * 0.5 + 0.055, z), Vector3(0.13, 0.12, width_z + 0.24), _mat_cache["cream_stone"])
+	_add_box_mesh(parent, Vector3(face_x - 0.105, y - height_y * 0.5 - 0.055, z), Vector3(0.22, 0.11, width_z + 0.30), _mat_cache["cream_stone"])
+	if arched:
+		# A shallow half-round fanlight whose lower half overlaps the rectangular
+		# reveal, producing a genuine arched silhouette instead of a flat printed arch.
+		var fan := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = width_z * 0.5
+		cm.bottom_radius = width_z * 0.5
+		cm.height = 0.085
+		cm.radial_segments = 18
+		fan.mesh = cm
+		fan.material_override = _mat_cache["window_recess"]
+		fan.rotation.z = PI * 0.5
+		fan.position = Vector3(face_x - 0.018, y + height_y * 0.5, z)
+		parent.add_child(fan)
+	if shutters:
+		for side_z: float in [-1.0, 1.0]:
+			var shutter := _add_box_mesh(parent, Vector3(face_x - 0.115, y, z + side_z * (width_z * 0.5 + 0.19)), Vector3(0.055, height_y * 0.88, 0.25), _mat_cache["wood_shutter"])
+			shutter.rotation.x = side_z * 0.05
+			# Narrow highlight slats make the shutter read as timber rather than a flat plank.
+			for slat_i: int in range(4):
+				_add_box_mesh(parent, Vector3(face_x - 0.151, y - height_y * 0.32 + float(slat_i) * height_y * 0.21, z + side_z * (width_z * 0.5 + 0.19)), Vector3(0.018, 0.018, 0.24), _mat_cache["bronze"])
+
+
+func _add_colonial_architectural_detail(parent: Node3D, size: Vector3) -> void:
+	var face_x: float = -size.x * 0.5 - 0.095
+	var bay_count: int = maxi(3, int(size.z / 4.2))
+	for bay: int in range(bay_count):
+		var z: float = lerpf(-size.z * 0.42, size.z * 0.42, float(bay) / float(maxi(1, bay_count - 1)))
+		# Ground-floor arcade openings behind the colonnade.
+		_add_recessed_window(parent, face_x, 1.72, z, 1.38, 2.18, false, true)
+		# Upper timber-shuttered windows and small wrought balcony rails.
+		_add_recessed_window(parent, face_x, size.y * 0.68, z, 1.10, 1.48, true, true)
+		_add_box_mesh(parent, Vector3(face_x - 0.19, size.y * 0.52, z), Vector3(0.065, 0.055, 1.36), _mat_cache["dark_steel"])
+		for rail_i: int in range(4):
+			_add_box_mesh(parent, Vector3(face_x - 0.19, size.y * 0.52 + 0.18, z - 0.54 + float(rail_i) * 0.36), Vector3(0.045, 0.36, 0.035), _mat_cache["dark_steel"])
+
+	# Fine terracotta ridge/eave strips break the otherwise featureless roof mass.
+	for row: int in range(5):
+		var yy: float = size.y + 0.72 + float(row) * 0.34
+		var xx: float = -size.x * 0.23 + float(row) * size.x * 0.10
+		_add_box_mesh(parent, Vector3(xx, yy, 0.0), Vector3(0.075, 0.075, size.z + 1.72), _mat_cache["terracotta"])
+	_add_box_mesh(parent, Vector3(0.0, size.y + 3.72, 0.0), Vector3(0.22, 0.18, size.z + 1.85), _mat_cache["terracotta"])
+
+	# Frontage clutter: a planter, crate and leaning sign create street-scale life
+	# without affecting gameplay collision (visual-only small meshes).
+	_add_box_mesh(parent, Vector3(face_x - 1.05, 0.34, -size.z * 0.34), Vector3(0.65, 0.58, 0.65), _mat_cache["terracotta"])
+	_add_box_mesh(parent, Vector3(face_x - 1.18, 0.28, size.z * 0.30), Vector3(0.52, 0.52, 0.52), _mat_cache["wood"])
+
+
+func _add_shop_architectural_detail(parent: Node3D, size: Vector3, facade_idx: int) -> void:
+	var face_x: float = -size.x * 0.5 - 0.095
+	var bay_count: int = maxi(2, int(size.z / 5.0))
+	for bay: int in range(bay_count):
+		var z: float = lerpf(-size.z * 0.39, size.z * 0.39, float(bay) / float(maxi(1, bay_count - 1)))
+		# Recessed upper windows with shutters.
+		_add_recessed_window(parent, face_x, size.y * 0.69, z, 1.02, 1.34, true, false)
+		# Ground-floor roller shutter/recessed doorway.  Horizontal ribs are separate
+		# geometry, visible at road level instead of a flat printed rectangle.
+		_add_box_mesh(parent, Vector3(face_x - 0.01, 1.36, z), Vector3(0.08, 2.28, 1.82), _mat_cache["window_recess"])
+		_add_box_mesh(parent, Vector3(face_x - 0.065, 1.28, z), Vector3(0.035, 2.02, 1.58), _mat_cache["roller_shutter"])
+		for rib: int in range(8):
+			_add_box_mesh(parent, Vector3(face_x - 0.092, 0.46 + float(rib) * 0.235, z), Vector3(0.025, 0.032, 1.58), _mat_cache["dark_steel"])
+
+	# Physical fascia sign band, not merely texture. Alternate subdued Sri Lankan
+	# red/blue enamel panels with a raised cream edge strip.
+	var sign_mat: Material = _mat_cache["signage_red"] if facade_idx % 2 == 1 else _mat_cache["signage_blue"]
+	_add_box_mesh(parent, Vector3(face_x - 0.16, 3.38, 0.0), Vector3(0.18, 0.72, size.z * 0.91), sign_mat)
+	_add_box_mesh(parent, Vector3(face_x - 0.26, 3.78, 0.0), Vector3(0.12, 0.10, size.z * 0.95), _mat_cache["cream_stone"])
+
+	# Awning support brackets and corrugated ribs give the thin canopy construction.
+	for z_edge: float in [-size.z * 0.43, 0.0, size.z * 0.43]:
+		var bracket := _add_box_mesh(parent, Vector3(face_x - 0.88, 2.63, z_edge), Vector3(0.055, 1.25, 0.055), _mat_cache["dark_steel"])
+		bracket.rotation.z = -0.68
+	for rib_i: int in range(7):
+		_add_box_mesh(parent, Vector3(face_x - 1.28, 3.33, lerpf(-size.z * 0.43, size.z * 0.43, float(rib_i) / 6.0)), Vector3(2.45, 0.035, 0.035), _mat_cache["dark_steel"])
+
+	# Uneven parapet silhouette, roof tank and wall-mounted AC hardware.
+	for pi: int in range(3):
+		var pz: float = lerpf(-size.z * 0.36, size.z * 0.36, float(pi) / 2.0)
+		_add_box_mesh(parent, Vector3(0.0, size.y + 0.92 + float(pi % 2) * 0.18, pz), Vector3(size.x * 0.72, 0.28 + float(pi % 2) * 0.24, size.z * 0.18), _mat_cache["plaster_wall"])
+	var tank := MeshInstance3D.new()
+	var tm := CylinderMesh.new()
+	tm.top_radius = 0.55
+	tm.bottom_radius = 0.55
+	tm.height = 0.85
+	tm.radial_segments = 16
+	tank.mesh = tm
+	tank.material_override = _mat_cache["window_recess"]
+	tank.position = Vector3(size.x * 0.18, size.y + 1.15, -size.z * 0.28)
+	parent.add_child(tank)
+	_add_box_mesh(parent, Vector3(face_x - 0.18, size.y * 0.49, size.z * 0.36), Vector3(0.34, 0.42, 0.72), _mat_cache["roller_shutter"])
+
+	# Front utility wires/cable drops and modest pavement clutter.
+	for wire_i: int in range(3):
+		_add_box_mesh(parent, Vector3(face_x - 0.24, size.y * (0.61 + float(wire_i) * 0.08), 0.0), Vector3(0.025, 0.025, size.z + 0.7), _mat_cache["wire_dark"])
+	_add_box_mesh(parent, Vector3(face_x - 1.35, 0.25, -size.z * 0.31), Vector3(0.58, 0.50, 0.58), _mat_cache["wood"])
+	_add_box_mesh(parent, Vector3(face_x - 1.22, 0.34, size.z * 0.26), Vector3(0.48, 0.68, 0.48), _mat_cache["plastic_chair"])
 
 
 func _add_facade_plane(parent: Node3D, local_pos: Vector3, building_size: Vector3, mat: Material) -> MeshInstance3D:
@@ -1508,7 +1734,7 @@ func _build_tropical_vegetation() -> void:
 			var detailed_close_corridor: bool = d < 1100.0 or absf(d - rail_offset) < 190.0
 			# Left (-X) coastal palm grove & promenade foliage. Near the cinematic
 			# evidence cameras keep only a sparse subset; far rows remain dense.
-			if not detailed_close_corridor or rng.randf() < 0.38 or z_val > -380.0:
+			if not detailed_close_corridor or z_val > -380.0:
 				var left_dist: float = half_w + rng.randf_range(5.5, 16.0)
 				if z_val > -380.0:
 					left_dist = rng.randf_range(12.0, 68.0)
@@ -1526,7 +1752,7 @@ func _build_tropical_vegetation() -> void:
 
 			# Roadside tropical bushes along verges (adds ground-level foliage richness)
 			for side_b: float in [-1.0, 1.0]:
-				var bush_probability: float = 0.26 if detailed_close_corridor else 0.72
+				var bush_probability: float = 0.0 if detailed_close_corridor else 0.72
 				if rng.randf() < bush_probability:
 					var b_dist: float = half_w + rng.randf_range(3.8, 10.5)
 					var bush_p: Vector3 = xf.origin + r * (side_b * b_dist)
@@ -1535,26 +1761,32 @@ func _build_tropical_vegetation() -> void:
 					var bush_b := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(bush_s, bush_s * rng.randf_range(0.75, 1.15), bush_s))
 					bush_xforms.append(Transform3D(bush_b, bush_p))
 
-			# Right (+X) mid-distance tropical trees & palms between/behind buildings
-			var right_dist: float = half_w + rng.randf_range(26.0, 52.0)
-			var rp: Vector3 = xf.origin + r * right_dist
-			rp.y = maxf(xf.origin.y - 0.15, -0.15)
-			var r_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.88, 1.30))
-			if rng.randf() < 0.52:
-				palm_xforms.append(Transform3D(r_basis, rp))
-			else:
-				tree_xforms.append(Transform3D(r_basis, rp))
-
-			# Deep inland tropical rain-tree & palm canopy groves (breaks up eastern horizon grass plain!)
-			for g_idx: int in range(2):
-				var far_dist: float = rng.randf_range(66.0, 165.0)
-				var fp: Vector3 = xf.origin + r * far_dist
-				fp.y = -0.16
-				var f_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(1.10, 1.65))
-				if g_idx == 0:
-					tree_xforms.append(Transform3D(f_basis, fp))
+			# Right (+X) mid-distance tropical trees & palms between/behind buildings.
+			# In the Ja-Ela railway evidence corridor the low-poly multimesh crowns
+			# are suppressed entirely: backlit procedural canopy fragments otherwise
+			# enter the top of the crossing frame as soft black/faceted blobs.  The
+			# detailed textured LOD0 undergrowth/specimens below carry that close-up.
+			var near_railway_evidence: bool = absf(d - rail_offset) < 210.0
+			if not near_railway_evidence:
+				var right_dist: float = half_w + (rng.randf_range(42.0, 68.0) if detailed_close_corridor else rng.randf_range(26.0, 52.0))
+				var rp: Vector3 = xf.origin + r * right_dist
+				rp.y = maxf(xf.origin.y - 0.15, -0.15)
+				var r_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.88, 1.30))
+				if rng.randf() < 0.52:
+					palm_xforms.append(Transform3D(r_basis, rp))
 				else:
-					palm_xforms.append(Transform3D(f_basis, fp))
+					tree_xforms.append(Transform3D(r_basis, rp))
+
+				# Deep inland tropical rain-tree & palm canopy groves (breaks up eastern horizon grass plain!)
+				for g_idx: int in range(2):
+					var far_dist: float = rng.randf_range(66.0, 165.0)
+					var fp: Vector3 = xf.origin + r * far_dist
+					fp.y = -0.16
+					var f_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(1.10, 1.65))
+					if g_idx == 0:
+						tree_xforms.append(Transform3D(f_basis, fp))
+					else:
+						palm_xforms.append(Transform3D(f_basis, fp))
 
 		d += 14.0
 
@@ -1562,6 +1794,7 @@ func _build_tropical_vegetation() -> void:
 	_spawn_multimesh("TropicalRainTrees", _tree_mesh, tree_xforms)
 	_spawn_multimesh("TropicalBushes", _bush_mesh, bush_xforms)
 	_build_fort_hero_landscaping(rng)
+	_build_high_detail_coconut_palms(rng, length, half_w)
 	_build_detailed_cc0_environment(rng, length, half_w)
 
 
@@ -1580,6 +1813,18 @@ func _build_fort_hero_landscaping(rng: RandomNumberGenerator) -> void:
 		["elephant_ear_plant", 9.5, -448.5, 1.02],
 		["banana_plant", -11.2, -452.0, 0.88],
 		["red_oat_grass_clump", -9.8, -455.0, 1.05],
+		# Close street-tree/undergrowth layers along the actual opening camera
+		# corridor.  These use the tuned high-detail coconut palms and broadleaf
+		# CC0 plants, avoiding the former empty verge/flat procedural-palm read.
+		["coconut_palm_b", 12.4, -414.0, 0.82],
+		["coconut_palm_a", 13.1, -466.0, 0.76],
+		["coconut_palm_c", 12.2, -522.0, 0.88],
+		["banana_plant", 10.6, -421.5, 1.04],
+		["bamboo_clump", 11.4, -474.0, 0.88],
+		["elephant_ear_plant", 10.1, -480.5, 1.14],
+		["bracken_fern", 10.4, -530.0, 1.08],
+		["grass_clump", 9.8, -417.0, 1.20],
+		["meadow_grass_patch", 10.0, -526.0, 1.18],
 	]
 	for item: Array in clusters:
 		var species: String = str(item[0])
@@ -1587,6 +1832,45 @@ func _build_fort_hero_landscaping(rng: RandomNumberGenerator) -> void:
 		pos.x += rng.randf_range(-0.28, 0.28)
 		pos.z += rng.randf_range(-0.55, 0.55)
 		_place_environment_asset("res://assets/models/environment/%s.glb" % species, pos, rng.randf_range(0.0, TAU), float(item[3]) * rng.randf_range(0.92, 1.10))
+
+
+func _build_high_detail_coconut_palms(rng: RandomNumberGenerator, length: float, half_w: float) -> void:
+	# Close/mid-camera coconut palms are individually placed high-detail ringed
+	# alpha-card assets generated procedurally in-repo.  Low-poly multimesh palms
+	# remain only in deep background rows; these curved textured trunks and dense
+	# pinnate crowns carry the tropical foreground without billboard-flat fronds.
+	var palm_paths: Array[String] = [
+		"res://assets/models/environment/coconut_palm_a.glb",
+		"res://assets/models/environment/coconut_palm_b.glb",
+		"res://assets/models/environment/coconut_palm_c.glb",
+	]
+	for path: String in palm_paths:
+		if not ResourceLoader.exists(path):
+			return
+
+	var offsets: Array[float] = []
+	var d: float = 52.0
+	while d < minf(length - 30.0, 930.0):
+		offsets.append(d)
+		d += rng.randf_range(48.0, 68.0)
+	var rail_offset: float = road_curve.get_closest_offset(ColomboNegomboData.get_railway_crossing_pos())
+	# Railway palms are deliberately farther back: they layer the scene without
+	# intersecting the low cinematic camera frustum or creating black edge blobs.
+	for delta: float in [-158.0, -96.0, 88.0, 150.0]:
+		offsets.append(clampf(rail_offset + delta, 25.0, length - 25.0))
+
+	for i: int in range(offsets.size()):
+		var xf: Transform3D = road_curve.sample_baked_with_rotation(offsets[i], true)
+		var right: Vector3 = xf.basis.x.normalized()
+		var side: float = -1.0 if i % 3 != 1 else 1.0
+		var dist: float = half_w + rng.randf_range(10.5, 18.5)
+		if absf(offsets[i] - rail_offset) < 190.0:
+			dist = half_w + rng.randf_range(20.0, 30.0)
+		var pos: Vector3 = xf.origin + right * side * dist
+		pos += (-xf.basis.z).normalized() * rng.randf_range(-6.0, 6.0)
+		pos.y = maxf(xf.origin.y - 0.18, -0.18)
+		var scale_v: float = rng.randf_range(0.76, 1.02)
+		_place_environment_asset(palm_paths[i % palm_paths.size()], pos, rng.randf_range(0.0, TAU), scale_v)
 
 
 func _build_detailed_cc0_environment(rng: RandomNumberGenerator, length: float, half_w: float) -> void:
@@ -1604,8 +1888,10 @@ func _build_detailed_cc0_environment(rng: RandomNumberGenerator, length: float, 
 		"res://assets/models/environment/strangler_fig.glb",
 	]
 	var undergrowth_assets: Array[String] = [
-		"res://assets/models/environment/bird_of_paradise.glb",
-		"res://assets/models/environment/tree_philodendron.glb",
+		# Evidence-close undergrowth is restricted to the dense LOD0 sets.  The
+		# optional LOD1 bird-of-paradise/philodendron conversions remain licensed
+		# provenance but their broad low-poly cards read as flat green blobs in
+		# the railway close-up, so they are not used in this foreground layer.
 		"res://assets/models/environment/elephant_ear_plant.glb",
 		"res://assets/models/environment/bracken_fern.glb",
 		"res://assets/models/environment/grass_clump.glb",
@@ -1617,7 +1903,7 @@ func _build_detailed_cc0_environment(rng: RandomNumberGenerator, length: float, 
 	var d: float = 18.0
 	while d < minf(length - 20.0, 1080.0):
 		offsets.append(d)
-		d += 38.0
+		d += 30.0
 
 	var rail_offset: float = road_curve.get_closest_offset(ColomboNegomboData.get_railway_crossing_pos())
 	for delta: float in [-165.0, -118.0, -72.0, -28.0, 32.0, 82.0, 136.0, 178.0]:
@@ -1639,7 +1925,7 @@ func _build_detailed_cc0_environment(rng: RandomNumberGenerator, length: float, 
 
 		# Dense low tropical undergrowth close enough to read in the driving shots,
 		# but outside the carriageway and pedestrian walking line.
-		if index % 2 == 0 or near_rail:
+		if index % 3 != 2 or near_rail:
 			for side_idx: int in range(2):
 				var side: float = -1.0 if side_idx == 0 else 1.0
 				var low_path: String = undergrowth_assets[(index * 2 + side_idx * 3) % undergrowth_assets.size()]
@@ -1706,6 +1992,50 @@ func _spawn_multimesh(node_name: String, mesh: Mesh, xforms: Array[Transform3D])
 		mm.set_instance_transform(i, xforms[i])
 	mmi.multimesh = mm
 	add_child(mmi)
+
+
+func _build_railway_rocky_verges() -> void:
+	# Photogrammetry-derived warm granite ground around Ja-Ela replaces broad empty
+	# laterite/grass planes in the crossing close-up.  The patches sit outside the
+	# footpath/carriageway and are complemented by detailed boulders and a distant
+	# textured rocky cut-face (CC0 tevy derivative) rather than faceted blobs.
+	var rock_mat: Material = null
+	if ResourceLoader.exists("res://assets/textures/world/rock_ground_material.tres"):
+		rock_mat = load("res://assets/textures/world/rock_ground_material.tres") as Material
+	if rock_mat == null:
+		return
+	var root := Node3D.new()
+	root.name = "RailwayRockyVerges"
+	add_child(root)
+	var rail_off: float = road_curve.get_closest_offset(ColomboNegomboData.get_railway_crossing_pos())
+	var half_w: float = ColomboNegomboData.ROAD_WIDTH * 0.5
+	for spec: Array in [
+		[-24.0, -1.0, 8.5, 34.0], [18.0, 1.0, 9.0, 38.0],
+		[42.0, -1.0, 7.0, 24.0], [-48.0, 1.0, 7.5, 27.0],
+	]:
+		var off: float = clampf(rail_off + float(spec[0]), 5.0, road_curve.get_baked_length() - 5.0)
+		var xf: Transform3D = road_curve.sample_baked_with_rotation(off, true)
+		var right: Vector3 = xf.basis.x.normalized()
+		var mi := MeshInstance3D.new()
+		mi.name = "PhotogrammetryRockyVerge"
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(float(spec[2]), float(spec[3]))
+		mi.mesh = plane
+		mi.material_override = rock_mat
+		var side: float = float(spec[1])
+		mi.transform = Transform3D(xf.basis, xf.origin + right * (side * (half_w + ColomboNegomboData.SIDEWALK_WIDTH + float(spec[2]) * 0.32)) + Vector3(0.0, 0.025, 0.0))
+		root.add_child(mi)
+
+	# Distant rocky cut faces add natural mineral texture/parallax to the inland
+	# horizon.  They are intentionally far from footpaths and scaled down; the
+	# detailed cliff mesh is documented as a tevy CC0 derivative in asset licenses.
+	if ResourceLoader.exists("res://assets/models/environment/cliff_face.glb"):
+		for spec2: Array in [[-128.0, 1.0, 0.34, 0.35], [116.0, 1.0, 0.30, -0.42], [620.0, 1.0, 0.28, 0.18]]:
+			var off2: float = clampf(rail_off + float(spec2[0]), 15.0, road_curve.get_baked_length() - 15.0)
+			var xf2: Transform3D = road_curve.sample_baked_with_rotation(off2, true)
+			var pos: Vector3 = xf2.origin + xf2.basis.x.normalized() * (float(spec2[1]) * (half_w + 54.0))
+			pos.y = maxf(xf2.origin.y - 0.6, -0.55)
+			_place_environment_asset("res://assets/models/environment/cliff_face.glb", pos, float(spec2[3]), float(spec2[2]))
 
 
 func _find_offset_near_z(target_z: float) -> float:

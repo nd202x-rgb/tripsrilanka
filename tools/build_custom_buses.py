@@ -568,8 +568,9 @@ def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, 
     m["alu"] = make_pbr_mat("BrushedAluminum", rgba=(190, 198, 206, 255), metallic=0.78, roughness=0.3)
     m["black"] = make_pbr_mat("BlackRubber", rgba=(24, 26, 30, 255), metallic=0.04, roughness=0.84)
     m["chassis"] = make_pbr_mat("ChassisDark", rgba=(30, 34, 40, 255), metallic=0.35, roughness=0.72)
-    glass_rgb = (118, 164, 194, 106) if theme.key == "silver_arrow_bus" else ((58, 128, 112, 108) if theme.key == "emerald_express_bus" else (96, 48, 52, 108))
+    glass_rgb = (28, 64, 84, 128) if theme.key == "silver_arrow_bus" else ((28, 82, 72, 126) if theme.key == "emerald_express_bus" else (66, 30, 34, 126))
     m["glass"] = make_pbr_mat("PrivacyTintedGlass", rgba=glass_rgb, metallic=0.16, roughness=0.045, alpha_mode="BLEND", double_sided=True)
+    m["rear_glass"] = make_pbr_mat("RearSmokedGlass", rgba=(9, 22, 30, 154), metallic=0.30, roughness=0.065, alpha_mode="BLEND", double_sided=True)
     m["headlight"] = make_pbr_mat("HeadlightEmissive", rgba=(255, 250, 226, 255), metallic=0.1, roughness=0.12, emissive_factor=[0.95, 0.9, 0.72])
     m["amber"] = make_pbr_mat("AmberLamp", rgba=(255, 166, 18, 255), metallic=0.1, roughness=0.2, emissive_factor=[0.9, 0.43, 0.03])
     m["tail"] = make_pbr_mat("RedTaillight", rgba=(232, 20, 28, 255), metallic=0.1, roughness=0.2, emissive_factor=[0.9, 0.05, 0.04])
@@ -1256,6 +1257,36 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
         skin = _livery_skin_with_arch_cutouts(side, side_x + .010, -4.81, 4.79, 1.68, arch_zs, mats["livery"], flip)
         scene.add_geometry(skin, node_name=f"Original_Livery_Vinyl_{'L' if side < 0 else 'R'}")
 
+    # Manufactured sheet-metal break lines and lower-sill rivet heads.  These
+    # are intentionally shallow, imperfectly spaced geometry rather than black
+    # vector pinstripes: at road-level they catch highlights/shadows and stop
+    # the large wrapped side panels reading as one flat decal sheet.  They stay
+    # below the window band and clear of the Door_Front/Door_Rear sliding rig.
+    seam_parts = []
+    rivet_parts = []
+    panel_breaks = (-4.48, -3.62, -2.48, -1.34, -.18, .98, 2.14, 3.30, 4.48)
+    rng_seams = np.random.default_rng(theme.seed + 441)
+    for side in (-1.0, 1.0):
+        x_seam = side * (side_x + .014)
+        for z in panel_breaks:
+            # Skip the passenger-door apertures on the left side; their moving
+            # compatibility panels already supply deep manufactured gaps.
+            if side < 0 and ((-4.60 < z < -3.70) or (.52 < z < 1.44)):
+                continue
+            seam_parts.append(make_box(x_seam, 1.13, z + float(rng_seams.uniform(-.018, .018)), .010, .91, .012))
+        rivet_zs = np.linspace(-4.58, 4.58, 25)
+        for rz in rivet_zs:
+            if any(abs(float(rz) - wz) < .72 for wz in arch_zs):
+                continue
+            if side < 0 and ((-4.60 < rz < -3.70) or (.52 < rz < 1.44)):
+                continue
+            rivet = trimesh.creation.cylinder(radius=.0105, height=.007, sections=10)
+            rivet.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [0, 1, 0]))
+            rivet.apply_translation([side * (side_x + .018), .665 + float(rng_seams.uniform(-.006, .006)), float(rz)])
+            rivet_parts.append(rivet)
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(seam_parts), mats["chassis"]), node_name="Body_Panel_Seams")
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(rivet_parts), mats["alu"]), node_name="Lower_Panel_Rivets")
+
     # Deep shadowed wheel-well tubs: a half-cylindrical shroud wrapping the top
     # of each tire plus a dark upper-half inner closure panel.  The panel is
     # deliberately not a full disc: the lower half of the opening is occupied
@@ -1350,6 +1381,50 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
         make_chamfered_box(.82, .93, rear_z + .025, .19, .27, .05, .022),
         make_chamfered_box(0, 2.72, rear_z + .02, .46, .055, .035, .012),
     ]), mats["tail"]), node_name="Rear_Taillights")
+
+    # Rear sheet-metal structure: the donor coach rear is intrinsically smooth,
+    # so add shallow manufactured engine-door seams, ventilation slots, a wiper,
+    # bumper step and exhaust rather than leaving a blank flat white tail panel.
+    rear_seams = [
+        make_box(-.69, 1.39, rear_z + .052, .026, 1.30, .020),
+        make_box(.69, 1.39, rear_z + .052, .026, 1.30, .020),
+        make_box(0, .75, rear_z + .052, 1.39, .026, .020),
+        make_box(0, 2.03, rear_z + .052, 1.39, .026, .020),
+        # Lower bumper upper/lower break lines.
+        make_box(0, .48, rear_z + .055, 1.92, .028, .022),
+        make_box(0, .31, rear_z + .055, 1.78, .026, .020),
+    ]
+    # Asymmetric real engine ventilation grille slots, slightly imperfect like
+    # pressed sheet metal rather than a symmetrical vector sticker.
+    for vent_i in range(7):
+        yy = .91 + float(vent_i) * .105
+        rear_seams.append(make_box(.20 + .015 * math.sin(float(vent_i) * 1.7), yy, rear_z + .061, .78 - .025 * float(vent_i % 2), .027, .018))
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(rear_seams), mats["chassis"]), node_name="Rear_Engine_Panel_Seams")
+    # Dark interior/recess backing behind the rear glazing.  Without this the
+    # low-roughness glass can reflect the pale dusk sky as one blank sheet in
+    # GL Compatibility; layered seat/headrest silhouettes preserve depth instead.
+    rear_glass_backing = trimesh.util.concatenate([
+        make_chamfered_box(0, 2.02, rear_z - .090, 1.42, .91, .035, .025),
+        make_box(0, 2.02, rear_z - .058, .030, .88, .025),
+    ])
+    scene.add_geometry(apply_solid_mat(rear_glass_backing, mats["dash"]), node_name="Rear_Glass_Dark_Interior_Backing")
+    rear_headrests = []
+    for hx in (-.43, 0.0, .43):
+        rear_headrests.append(make_chamfered_box(hx, 1.76, rear_z - .040, .25, .25, .055, .035))
+        rear_headrests.append(make_box(hx, 1.52, rear_z - .050, .055, .26, .035))
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(rear_headrests), mats["black"]), node_name="Rear_Interior_Seat_Silhouettes")
+    # Smoked exterior rear-glazing layer.  It remains transparent enough for the
+    # dark seat silhouettes/centre divider to read, but prevents the broad rear
+    # window becoming a blank pale reflection sheet under golden-hour sun.
+    rear_smoke = make_chamfered_box(0, 2.02, rear_z + .047, 1.34, .86, .018, .035)
+    scene.add_geometry(apply_solid_mat(rear_smoke, mats["rear_glass"]), node_name="Rear_Smoked_Glass")
+    rear_wiper = trimesh.util.concatenate([
+        make_cylinder_between(np.array([-.42, 2.02, rear_z + .074]), np.array([.18, 2.39, rear_z + .074]), .017, 8),
+        make_cylinder_between(np.array([.18, 2.39, rear_z + .074]), np.array([.40, 2.46, rear_z + .074]), .011, 8),
+    ])
+    scene.add_geometry(apply_solid_mat(rear_wiper, mats["black"]), node_name="Rear_Window_Wiper")
+    exhaust = make_cylinder_between(np.array([.66, .34, rear_z + .02]), np.array([.66, .34, rear_z + .35]), .045, 14)
+    scene.add_geometry(apply_solid_mat(exhaust, mats["chassis"]), node_name="Rear_Exhaust_Pipe")
     ind_l = trimesh.util.concatenate([
         make_chamfered_box(-.98, .91, front_z - .025, .13, .15, .055, .015),
         make_chamfered_box(-.91, 1.10, rear_z + .02, .15, .13, .045, .015),
@@ -1430,10 +1505,10 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
             # forward arrowhead and a hot cyan edge tube
             trim.append(_side_triangle(side, side_x, (-4.76, 1.42), (-3.92, 1.77), (-3.92, 1.07)))
             pts = [np.array([side * (side_x + .012), y, z]) for z, y in path]
-            glow.append(tube_polyline(pts, .0075, 8))
+            glow.append(tube_polyline(pts, .0042, 8))
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(trim), make_pbr_mat("SilverArrowBlueVinyl", rgba=(0, 68, 232, 255), metallic=.46, roughness=.20)),
                            node_name="Electric_Blue_Arrow_Vinyl")
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(glow), make_pbr_mat("SilverArrowCyanPaint", rgba=(0, 128, 212, 255), metallic=.38, roughness=.24)), node_name="Lightning_Arrow_3D_Trim")
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(glow), make_pbr_mat("SilverArrowCyanPaint", rgba=(0, 82, 150, 255), metallic=.30, roughness=.34)), node_name="Lightning_Arrow_3D_Trim")
         # The front arrow artwork is baked into the textured vinyl; a raised
         # zigzag tube read as a vector sticker rather than painted bodywork.
         # Straight stainless rub rails above and below the window line.  The
@@ -1569,8 +1644,13 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
         elif name in {"roof_paint_body", "roof_paint"}:
             pbr.baseColorFactor = roof_rgb; pbr.metallicFactor = theme.metallic; pbr.roughnessFactor = theme.roughness + .05
         elif name == "glass":
-            pbr.baseColorFactor = [.18, .31, .38, .56]
-            pbr.metallicFactor = .16; pbr.roughnessFactor = .045
+            # Dark, low-roughness glazing with substantial transparency.  The
+            # prior 56%-alpha blue-grey sheet became a pale opaque windshield
+            # under even mild showcase fill; this tuning preserves specular
+            # reflections while allowing seats, poles, curtains and the RHD cab
+            # to remain visible through the glass.
+            pbr.baseColorFactor = [.12, .24, .31, .38]
+            pbr.metallicFactor = .22; pbr.roughnessFactor = .028
             mat.alphaMode = "BLEND"; mat.doubleSided = True
         elif name in {"light_front_body", "lamp_amber_body", "lamp_red_body", "light_rear_body"}:
             pbr.roughnessFactor = .08

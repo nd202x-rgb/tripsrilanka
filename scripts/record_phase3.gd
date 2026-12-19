@@ -34,6 +34,7 @@ var _stop_forward: Vector3 = Vector3.FORWARD
 var _doors_opened: bool = false
 var _boarding_seen: bool = false
 var _boarding_finished: bool = false
+var _boarding_finish_frame: int = 0
 var _departing: bool = false
 var _route_hud_accum: float = 0.0
 
@@ -265,8 +266,8 @@ func _process(delta: float) -> void:
 		var bus_right: Vector3 = vehicle.global_transform.basis.x
 		bus_right.y = 0.0
 		bus_right = bus_right.normalized()
-		var cam_p: Vector3 = bus_pos - bus_fwd * 9.8 + Vector3(0.0, 3.35, 0.0) + bus_right * 2.7
-		var look_p: Vector3 = bus_pos + bus_fwd * 17.5 - bus_right * 0.75 + Vector3(0.0, 0.85, 0.0)
+		var cam_p: Vector3 = bus_pos - bus_fwd * 9.4 + Vector3(0.0, 2.65, 0.0) + bus_right * 2.35
+		var look_p: Vector3 = bus_pos + bus_fwd * 16.4 + bus_right * 2.05 + Vector3(0.0, 1.05, 0.0)
 		if camera_rig.current_mode != CameraRig.CamMode.FREE_CAM:
 			camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
 		_set_free_cam(cam_p, look_p)
@@ -292,13 +293,31 @@ func _process(delta: float) -> void:
 			_boarding_seen = true
 		elif _boarding_seen and not _boarding_finished:
 			_boarding_finished = true
+			_boarding_finish_frame = _frame_idx
 
 	# Camera swing for boarding visibility
 	if _frame_idx == 150:
-		camera_rig.orbit_distance = 8.5
-		camera_rig.orbit_pitch = 0.14
-		camera_rig.auto_orbit_speed = 0.12
-		camera_rig.set_camera_mode(CameraRig.CamMode.EXTERIOR_ORBIT)
+		camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
+
+	# Low door-level pickup framing: passengers, open doors, shelter and physical
+	# bay markings carry the shot instead of a high prototype orbit.
+	if _frame_idx > 150 and _frame_idx < 246 and not _departing:
+		var bus_pos2: Vector3 = vehicle.global_position
+		var bus_fwd2: Vector3 = -vehicle.global_transform.basis.z
+		bus_fwd2.y = 0.0
+		bus_fwd2 = bus_fwd2.normalized()
+		var bus_right2: Vector3 = vehicle.global_transform.basis.x
+		bus_right2.y = 0.0
+		bus_right2 = bus_right2.normalized()
+		# Front-left three-quarter view from the road-side edge of the walking
+		# corridor, not inside it.  The bus stops several metres short of the
+		# trigger, so this larger forward offset lands beyond the shelter stream
+		# rather than exactly inside it; the camera remains east of the shelter
+		# posts and high enough that boarding/alighting figures stay complete
+		# human-scale evidence rather than foreground silhouettes.
+		var door_focus: Vector3 = bus_pos2 - bus_right2 * 1.32 + bus_fwd2 * 2.0 + Vector3(0.0, 1.15, 0.0)
+		var pickup_cam: Vector3 = bus_pos2 - bus_right2 * 3.10 + bus_fwd2 * 8.00 + Vector3(0.0, 2.55, 0.0)
+		_set_free_cam(pickup_cam, door_focus)
 
 	if _frame_idx == 186 and not _saved_pickup:
 		_saved_pickup = true
@@ -308,7 +327,10 @@ func _process(delta: float) -> void:
 	# arrives), close the doors and pull back into traffic — all inside 4.5-8.5s.
 	if not _departing and _frame_idx < 250:
 		var deadline_hit: bool = _frame_idx >= 244
-		if _boarding_finished or (deadline_hit and _boarding_seen):
+		# Hold the doors open briefly after the fare is credited so the video
+		# itself proves both the LKR increment and still-open physical doors.
+		var boarding_hold_done: bool = _boarding_finished and _frame_idx >= _boarding_finish_frame + 18
+		if boarding_hold_done or (deadline_hit and _boarding_seen):
 			_departing = true
 			if vehicle.doors_open:
 				vehicle.toggle_doors()
@@ -345,13 +367,13 @@ func _process(delta: float) -> void:
 			# Elevated three-quarter view DOWN the road: the striped booms and the
 			# queued northbound AI vehicles read in the foreground while the train
 			# sweeps across broadside in the mid-ground — never inside the consist.
-			var cam_pos2: Vector3 = xc_pos + Vector3(-6.8 + t2 * 1.8, 3.0, 16.2 - t2 * 2.2)
-			_set_free_cam(cam_pos2, xc_pos + Vector3(-1.2, 1.15, -3.0))
-		# Capture once the locomotive is actually in the crossing rather than
+			var cam_pos2: Vector3 = xc_pos + Vector3(-8.6 + t2 * 1.7, 4.15, 20.5 - t2 * 2.7)
+			_set_free_cam(cam_pos2, xc_pos + Vector3(-0.7, 1.35, -2.4))
+		# Capture once the locomotive is actually entering the crossing rather than
 		# during the approach: warning starts at frame 264, the short closing
-		# sequence finishes around frame 297, and at frame 338 the detailed LOD0
-		# locomotive/cars occupy the crossing in side view.
-		if _frame_idx == 338 and not _saved_railway:
+		# sequence finishes around frame 297, and at frame 320 the detailed LOD0
+		# locomotive nose/body occupies the crossing in side view.
+		if _frame_idx == 320 and not _saved_railway:
 			_saved_railway = true
 			_save_screenshot("phase3_railway_crossing.png")
 
@@ -406,17 +428,23 @@ func _seed_opening_traffic(spawn_off: float) -> void:
 	# lane so oncoming traffic visibly streams past during the whole segment.
 	var nb_plan: Array = [
 		# [model_key, delta_offset ahead of spawn, speed_kmh]
-		["prius", 26.0, 34.0],
-		["hiace", 46.0, 32.0],
-		["sltb", 78.0, 30.0],
-		["lorry", 112.0, 24.0],
+		["motorcycle", 17.0, 40.0],
+		["alto", 27.0, 32.0],
+		["prius", 34.0, 32.0],
+		["hiace", 44.0, 30.0],
+		["sltb", 57.0, 27.0],
+		["prius", 68.0, 27.0],
+		["lorry", 82.0, 22.0],
 	]
 	var sb_plan: Array = [
-		["alto", 8.0, 44.0],
-		["prius", 34.0, 48.0],
-		["tuktuk", 60.0, 36.0],
-		["motorcycle", 86.0, 52.0],
-		["hiace", 116.0, 46.0],
+		["alto", 4.0, 45.0],
+		["motorcycle", 17.0, 54.0],
+		["prius", 31.0, 48.0],
+		["tuktuk", 45.0, 37.0],
+		["alto", 59.0, 44.0],
+		["hiace", 75.0, 46.0],
+		["motorcycle", 93.0, 52.0],
+		["prius", 114.0, 47.0],
 	]
 	var curve_len: float = road_curve.get_baked_length()
 	var used: Dictionary = {}
@@ -541,12 +569,12 @@ func _cut_to_railway_crossing() -> void:
 		rail_fill.name = "RailwaySoftFill"
 		rail_fill.position = xc_pos + Vector3(-4.5, 5.2, 8.0)
 		rail_fill.light_color = Color(0.88, 0.92, 1.0)
-		rail_fill.light_energy = 0.95
-		rail_fill.omni_range = 34.0
+		rail_fill.light_energy = 1.28
+		rail_fill.omni_range = 40.0
 		rail_fill.omni_attenuation = 1.45
 		rail_fill.shadow_enabled = false
 		add_child(rail_fill)
-	_set_free_cam(xc_pos + Vector3(-6.8, 3.0, 16.2), xc_pos + Vector3(-1.2, 1.15, -3.0))
+	_set_free_cam(xc_pos + Vector3(-8.6, 4.15, 20.5), xc_pos + Vector3(-0.7, 1.35, -2.4))
 
 
 func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float) -> void:

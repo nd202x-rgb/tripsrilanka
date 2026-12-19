@@ -70,17 +70,84 @@
           4.48
         ],
         "min_y": 0.0,
-        "yaw_degrees": 180.0
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_FL",
+              "pivot_xyz": [
+                -0.6623,
+                0.3348,
+                -1.4241
+              ],
+              "local_extents_xyz": [
+                0.2401,
+                0.656,
+                0.6724
+              ],
+              "faces": 1521,
+              "components": 30
+            },
+            {
+              "node": "Wheel_FR",
+              "pivot_xyz": [
+                0.6618,
+                0.3402,
+                -1.4248
+              ],
+              "local_extents_xyz": [
+                0.2416,
+                0.6804,
+                0.6751
+              ],
+              "faces": 1575,
+              "components": 28
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.6638,
+                0.3435,
+                1.2688
+              ],
+              "local_extents_xyz": [
+                0.2424,
+                0.6701,
+                0.6614
+              ],
+              "faces": 1547,
+              "components": 26
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.6619,
+                0.3441,
+                1.2689
+              ],
+              "local_extents_xyz": [
+                0.241,
+                0.6686,
+                0.6622
+              ],
+              "faces": 1452,
+              "components": 24
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 1406
+        }
       },
       "verification": {
-        "bytes": 590772,
+        "bytes": 593504,
         "extents_xyz": [
           1.76,
           1.48,
           4.48
         ],
-        "min_y": 0.0,
-        "geometry_count": 1
+        "min_y": -0.0,
+        "geometry_count": 5
       }
     },
     "assets/models/traffic/suzuki_alto.glb": {
@@ -103,17 +170,84 @@
           3.4
         ],
         "min_y": 0.0,
-        "yaw_degrees": 180.0
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_FL",
+              "pivot_xyz": [
+                -0.5667,
+                0.3028,
+                -0.9704
+              ],
+              "local_extents_xyz": [
+                0.2069,
+                0.6036,
+                0.6036
+              ],
+              "faces": 1723,
+              "components": 33
+            },
+            {
+              "node": "Wheel_FR",
+              "pivot_xyz": [
+                0.5672,
+                0.3037,
+                -0.976
+              ],
+              "local_extents_xyz": [
+                0.2088,
+                0.6074,
+                0.6074
+              ],
+              "faces": 1602,
+              "components": 31
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.533,
+                0.3113,
+                1.1563
+              ],
+              "local_extents_xyz": [
+                0.2693,
+                0.6196,
+                0.6196
+              ],
+              "faces": 1650,
+              "components": 39
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.5346,
+                0.3025,
+                1.1507
+              ],
+              "local_extents_xyz": [
+                0.2701,
+                0.6048,
+                0.6048
+              ],
+              "faces": 1739,
+              "components": 34
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 928
+        }
       },
       "verification": {
-        "bytes": 550912,
+        "bytes": 553640,
         "extents_xyz": [
           1.48,
           1.47,
           3.4
         ],
         "min_y": 0.0,
-        "geometry_count": 1
+        "geometry_count": 5
       }
     },
     "assets/models/traffic/toyota_hiace.glb": {
@@ -136,17 +270,84 @@
           4.700000000000001
         ],
         "min_y": 0.0,
-        "yaw_degrees": 180.0
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_FL",
+              "pivot_xyz": [
+                -0.6102,
+                0.2952,
+                -1.5893
+              ],
+              "local_extents_xyz": [
+                0.1899,
+                0.5854,
+                0.5854
+              ],
+              "faces": 927,
+              "components": 12
+            },
+            {
+              "node": "Wheel_FR",
+              "pivot_xyz": [
+                0.6058,
+                0.2959,
+                -1.589
+              ],
+              "local_extents_xyz": [
+                0.1899,
+                0.5836,
+                0.5836
+              ],
+              "faces": 955,
+              "components": 13
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.6103,
+                0.2908,
+                1.4642
+              ],
+              "local_extents_xyz": [
+                0.1881,
+                0.5799,
+                0.5799
+              ],
+              "faces": 890,
+              "components": 16
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.6053,
+                0.291,
+                1.463
+              ],
+              "local_extents_xyz": [
+                0.19,
+                0.582,
+                0.582
+              ],
+              "faces": 903,
+              "components": 13
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 1100
+        }
       },
       "verification": {
-        "bytes": 548416,
+        "bytes": 551132,
         "extents_xyz": [
           1.7,
           1.98,
           4.7
         ],
-        "min_y": 0.0,
-        "geometry_count": 1
+        "min_y": -0.0,
+        "geometry_count": 5
       }
     },
     "assets/models/traffic/lorry_truck.glb": {
@@ -169,17 +370,84 @@
           6.200000000000001
         ],
         "min_y": 0.0,
-        "yaw_degrees": 180.0
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_FL",
+              "pivot_xyz": [
+                -0.832,
+                0.3387,
+                -1.782
+              ],
+              "local_extents_xyz": [
+                0.3444,
+                0.6721,
+                0.6721
+              ],
+              "faces": 377,
+              "components": 8
+            },
+            {
+              "node": "Wheel_FR",
+              "pivot_xyz": [
+                0.6974,
+                0.3371,
+                -1.782
+              ],
+              "local_extents_xyz": [
+                0.6283,
+                0.6743,
+                0.6743
+              ],
+              "faces": 382,
+              "components": 11
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.6559,
+                0.3377,
+                1.6127
+              ],
+              "local_extents_xyz": [
+                0.6036,
+                0.6707,
+                0.6707
+              ],
+              "faces": 404,
+              "components": 10
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.6657,
+                0.3387,
+                1.6151
+              ],
+              "local_extents_xyz": [
+                0.5983,
+                0.6701,
+                0.6701
+              ],
+              "faces": 414,
+              "components": 13
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 3926
+        }
       },
       "verification": {
-        "bytes": 921960,
+        "bytes": 924656,
         "extents_xyz": [
           2.15,
           2.95,
           6.2
         ],
         "min_y": 0.0,
-        "geometry_count": 1
+        "geometry_count": 5
       }
     },
     "assets/models/traffic/motorcycle.glb": {
@@ -202,17 +470,63 @@
           2.05
         ],
         "min_y": 0.0,
-        "yaw_degrees": 180.0
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_Front",
+              "pivot_xyz": [
+                0.0002,
+                0.297,
+                -0.7281
+              ],
+              "local_extents_xyz": [
+                0.2501,
+                0.5938,
+                0.5938
+              ],
+              "faces": 2303,
+              "components": 59
+            },
+            {
+              "node": "Wheel_Rear",
+              "pivot_xyz": [
+                0.0015,
+                0.2773,
+                0.6673
+              ],
+              "local_extents_xyz": [
+                0.2776,
+                0.5546,
+                0.5546
+              ],
+              "faces": 2693,
+              "components": 108
+            }
+          ],
+          "axle_adjustments": [
+            {
+              "end": "front",
+              "nodes": [
+                "Wheel_Front"
+              ],
+              "dz": -0.04861,
+              "reason": "preserve exact vehicle length after circular tire correction"
+            }
+          ],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 2518
+        }
       },
       "verification": {
-        "bytes": 776984,
+        "bytes": 778596,
         "extents_xyz": [
           0.72,
           1.15,
           2.05
         ],
         "min_y": 0.0,
-        "geometry_count": 1
+        "geometry_count": 3
       }
     },
     "assets/models/traffic/sltb_city_bus.glb": {
@@ -235,17 +549,84 @@
           9.75
         ],
         "min_y": 0.0,
-        "yaw_degrees": 180.0
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_FL",
+              "pivot_xyz": [
+                -1.0121,
+                0.5061,
+                -2.5213
+              ],
+              "local_extents_xyz": [
+                0.3457,
+                1.0055,
+                1.0055
+              ],
+              "faces": 675,
+              "components": 14
+            },
+            {
+              "node": "Wheel_FR",
+              "pivot_xyz": [
+                1.0069,
+                0.5053,
+                -2.5235
+              ],
+              "local_extents_xyz": [
+                0.3468,
+                1.0075,
+                1.0075
+              ],
+              "faces": 716,
+              "components": 12
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.7486,
+                0.5199,
+                2.2451
+              ],
+              "local_extents_xyz": [
+                0.7715,
+                1.0374,
+                1.0374
+              ],
+              "faces": 1224,
+              "components": 34
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.7478,
+                0.5106,
+                2.2411
+              ],
+              "local_extents_xyz": [
+                0.772,
+                1.0212,
+                1.0212
+              ],
+              "faces": 1196,
+              "components": 29
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 1484
+        }
       },
       "verification": {
-        "bytes": 565348,
+        "bytes": 568104,
         "extents_xyz": [
           2.38,
           3.05,
           9.75
         ],
         "min_y": 0.0,
-        "geometry_count": 1
+        "geometry_count": 5
       }
     },
     "assets/models/vehicles/mint_auto_rickshaw.glb": {
@@ -268,17 +649,69 @@
           2.54
         ],
         "min_y": 0.0,
-        "yaw_degrees": 180.0
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_F",
+              "pivot_xyz": [
+                0.0025,
+                0.2321,
+                -1.0322
+              ],
+              "local_extents_xyz": [
+                0.2446,
+                0.4642,
+                0.4756
+              ],
+              "faces": 1102,
+              "components": 25
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.5928,
+                0.2311,
+                0.8418
+              ],
+              "local_extents_xyz": [
+                0.1944,
+                0.4237,
+                0.4237
+              ],
+              "faces": 688,
+              "components": 9
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.59,
+                0.2304,
+                0.8415
+              ],
+              "local_extents_xyz": [
+                0.1943,
+                0.4252,
+                0.4347
+              ],
+              "faces": 606,
+              "components": 6
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 1815
+        }
       },
       "verification": {
-        "bytes": 608072,
+        "bytes": 610100,
         "extents_xyz": [
           1.38,
           1.74,
           2.54
         ],
         "min_y": 0.0,
-        "geometry_count": 1
+        "geometry_count": 4
       }
     },
     "assets/models/passengers/waiting_pedestrian_man.glb": {
@@ -291,24 +724,24 @@
           0.8558788895606995
         ],
         "scale_xyz": [
-          0.9357583101640271,
-          0.9357583101640271,
-          0.9357583101640271
+          0.9620436559551515,
+          0.9620436559551515,
+          0.9620436559551515
         ],
         "normalized_extents_xyz": [
-          0.6702865321180951,
-          1.78,
-          0.800895783400384
+          0.6891148054921988,
+          1.83,
+          0.8233928559678108
         ],
         "min_y": 0.0,
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 461520,
+        "bytes": 461804,
         "extents_xyz": [
-          0.6703,
-          1.78,
-          0.8009
+          0.6891,
+          1.83,
+          0.8234
         ],
         "min_y": 0.0,
         "geometry_count": 1
@@ -324,24 +757,24 @@
           0.5885111689567566
         ],
         "scale_xyz": [
-          0.8957960138220334,
-          0.8957960138220334,
-          0.8957960138220334
+          0.9221429554050344,
+          0.9221429554050344,
+          0.9221429554050344
         ],
         "normalized_extents_xyz": [
-          0.7371251753351704,
-          1.7,
-          0.5271859592412078
+          0.7588053275509108,
+          1.75,
+          0.5426914286306551
         ],
         "min_y": 0.0,
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 446316,
+        "bytes": 446584,
         "extents_xyz": [
-          0.7371,
-          1.7,
-          0.5272
+          0.7588,
+          1.75,
+          0.5427
         ],
         "min_y": 0.0,
         "geometry_count": 1
@@ -354,7 +787,7 @@
         "source": "casual-walker-lod0.dequant.glb",
         "source_url": "https://tevy.dev/models/casual-walker/v1/lod0.glb",
         "license": "CC0/public domain (tevy.dev)",
-        "target_height_m": 1.75,
+        "target_height_m": 1.8,
         "animations": [
           "idle",
           "look_around",
@@ -363,11 +796,11 @@
         ]
       },
       "verification": {
-        "bytes": 2705800,
+        "bytes": 2705844,
         "extents_xyz": [
-          1.3383,
-          1.75,
-          0.3719
+          1.3766,
+          1.8,
+          0.3826
         ],
         "min_y": 0.0
       }

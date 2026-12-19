@@ -71,10 +71,51 @@ def normalize_train_copy(src: Path, final: Path) -> dict[str, object]:
     # glTF quaternions are x,y,z,w; [0,1,0,0] is 180 degrees about +Y.
     root.rotation = [0.0, 1.0, 0.0, 0.0]
     root.translation = [0.0, -min_y, 0.0]
+
+    # Round-2 readability pass.  The tevy locomotive is intrinsically very dark
+    # green/black and Godot GL Compatibility has no strong image-based lighting
+    # to separate its panels from shadow.  Rather than flattening or replacing
+    # the CC0 paintwork, reuse its own baseColor texture as a very low-level
+    # emissive bounce term and give painted metal a plausible mild specular
+    # response.  This preserves all grime/livery detail while keeping bogies,
+    # railings and yellow striping legible in dusk evidence.  Values are small
+    # enough that the train still reads as a lit physical object, not a self-lit
+    # game marker.
+    for mat in gltf.materials:
+        if mat.pbrMetallicRoughness is None:
+            mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
+        pbr = mat.pbrMetallicRoughness
+        name = (mat.name or "").lower()
+        if "body" in name and pbr.baseColorTexture is not None:
+            mat.emissiveTexture = pygltflib.TextureInfo(
+                index=pbr.baseColorTexture.index,
+                texCoord=pbr.baseColorTexture.texCoord or 0,
+            )
+            mat.emissiveFactor = [0.160, 0.150, 0.132]
+            # Painted/weathered metal: mostly dielectric, but not chalk-flat.
+            pbr.metallicFactor = 0.12
+            pbr.roughnessFactor = 0.72
+        elif name == "glass":
+            # Lift the nearly black window factors and use true transparency so
+            # cab/interior structure and reflections remain visible instead of a
+            # black slab in Compatibility mode.
+            pbr.baseColorFactor = [0.32, 0.43, 0.46, 0.58]
+            pbr.metallicFactor = 0.08
+            pbr.roughnessFactor = 0.10
+            mat.alphaMode = "BLEND"
+            mat.doubleSided = True
+        elif name in ("mirror", "chrome"):
+            # Compatibility has no mirror reflections; a dark neutral metal
+            # factor keeps bright trim legible without mirror-black crushing.
+            pbr.baseColorFactor = [0.34, 0.37, 0.39, 1.0]
+            pbr.metallicFactor = 0.72
+            pbr.roughnessFactor = 0.24
+
     final.parent.mkdir(parents=True, exist_ok=True)
     gltf.save(str(final))
     return {
         "method": "single-root transform patched; geometry, pivots and KTX2 textures preserved byte-for-byte",
+        "material_readability": "body baseColor reused as 15% warm bounce emissive; mild painted-metal response; translucent lifted glass; legible dark chrome",
         "yaw_degrees": 180.0,
         "ground_translation_y": -min_y,
         "source_min_y": min_y,

@@ -47,6 +47,7 @@ VEHICLE_SPECS = [
         "width": 1.76,
         "height": 1.48,
         "kind": "traffic sedan",
+        "wheel_layout": "car",
     },
     {
         "output": "suzuki_alto.glb",
@@ -57,6 +58,7 @@ VEHICLE_SPECS = [
         "width": 1.48,
         "height": 1.47,
         "kind": "traffic hatchback",
+        "wheel_layout": "car",
     },
     {
         "output": "toyota_hiace.glb",
@@ -67,6 +69,7 @@ VEHICLE_SPECS = [
         "width": 1.70,
         "height": 1.98,
         "kind": "traffic van",
+        "wheel_layout": "car",
     },
     {
         "output": "lorry_truck.glb",
@@ -77,6 +80,7 @@ VEHICLE_SPECS = [
         "width": 2.15,
         "height": 2.95,
         "kind": "decorated South Asian lorry",
+        "wheel_layout": "car",
     },
     {
         "output": "motorcycle.glb",
@@ -87,6 +91,7 @@ VEHICLE_SPECS = [
         "width": 0.72,
         "height": 1.15,
         "kind": "commuter motorcycle",
+        "wheel_layout": "motorcycle",
     },
     {
         # Detailed modern transit bus for AI traffic.  The legacy playable
@@ -101,6 +106,7 @@ VEHICLE_SPECS = [
         "width": 2.38,
         "height": 3.05,
         "kind": "city transit bus",
+        "wheel_layout": "car",
     },
     {
         # Runtime-ready realistic rickshaw replacement.  The legacy playable
@@ -114,6 +120,7 @@ VEHICLE_SPECS = [
         "width": 1.38,
         "height": 1.74,
         "kind": "auto rickshaw",
+        "wheel_layout": "rickshaw",
     },
 ]
 
@@ -122,14 +129,14 @@ PEDESTRIAN_SPECS = [
         "output": "waiting_pedestrian_man.glb",
         "source": "mint_pedestrian_man.glb",
         "slug": "walking-pedestrian-man",
-        "height": 1.78,
+        "height": 1.83,
         "kind": "waiting pedestrian man",
     },
     {
         "output": "waiting_pedestrian_woman.glb",
         "source": "mint_pedestrian_woman.glb",
         "slug": "walking-pedestrian-woman",
-        "height": 1.70,
+        "height": 1.75,
         "kind": "waiting pedestrian woman",
     },
 ]
@@ -166,7 +173,253 @@ def rotate_y_mesh(mesh: trimesh.Trimesh, degrees: float) -> None:
     mesh.apply_transform(rot)
 
 
-def normalize_vehicle(src: Path, raw_out: Path, length: float, width: float, height: float) -> dict[str, float | list[float]]:
+def _car_hubs(z_front: float, z_rear: float, capture_radius: float) -> list[tuple[str, int, float, float]]:
+    """Four-wheel capture contract: name, X sign (-1 left/+1 right), hub Z, capture radius."""
+    return [
+        ("Wheel_FL", -1, z_front, capture_radius), ("Wheel_FR", 1, z_front, capture_radius),
+        ("Wheel_RL", -1, z_rear, capture_radius), ("Wheel_RR", 1, z_rear, capture_radius),
+    ]
+
+
+# Manual capture cylinders measured from the normalized Mint geometry.  The Mint
+# source models are single fused render meshes, but their tires/rims are almost
+# entirely disconnected vertex components.  These tight cylinders recover only
+# geometry fully inside the physical wheel envelope; wheel-arch/fender fragments
+# are deliberately left in the body because they must not rotate.
+WHEEL_CAPTURES: dict[str, list[tuple[str, int, float, float]]] = {
+    "toyota_prius.glb": _car_hubs(-1.425, 1.265, 0.355),
+    "suzuki_alto.glb": _car_hubs(-0.975, 1.150, 0.325),
+    "toyota_hiace.glb": _car_hubs(-1.590, 1.460, 0.325),
+    "lorry_truck.glb": _car_hubs(-1.780, 1.615, 0.365),
+    "sltb_city_bus.glb": _car_hubs(-2.520, 2.245, 0.545),
+    "motorcycle.glb": [
+        ("Wheel_Front", 0, -0.690, 0.345),
+        ("Wheel_Rear", 0, 0.685, 0.345),
+    ],
+    "mint_auto_rickshaw.glb": [
+        ("Wheel_F", 0, -1.035, 0.265),
+        ("Wheel_RL", -1, 0.855, 0.265),
+        ("Wheel_RR", 1, 0.855, 0.265),
+    ],
+}
+
+# The brief requires exact real-world length/width/height, which necessarily
+# non-uniformly scales Mint's normalized cube-like source meshes.  That makes
+# originally circular tires elliptical in the Y/Z wheel plane, most visibly on
+# the lorry and city bus.  Capture with a matching ellipse, then counter-scale
+# each extracted wheel back to a circular tire below.
+WHEEL_CAPTURE_Z_SCALE = {
+    "toyota_prius.glb": 1.02,
+    "suzuki_alto.glb": 0.94,
+    "toyota_hiace.glb": 1.03,
+    "lorry_truck.glb": 1.39,
+    "sltb_city_bus.glb": 1.10,
+    "motorcycle.glb": 1.12,
+    "mint_auto_rickshaw.glb": 1.06,
+}
+
+
+def _submesh_from_faces(mesh: trimesh.Trimesh, face_indices: np.ndarray) -> trimesh.Trimesh:
+    """Extract faces while preserving per-vertex UVs and the shared PBR material."""
+    faces = mesh.faces[face_indices]
+    unique, inverse = np.unique(faces.reshape(-1), return_inverse=True)
+    out = trimesh.Trimesh(
+        vertices=mesh.vertices[unique].copy(),
+        faces=inverse.reshape((-1, 3)).astype(np.int64),
+        process=False,
+    )
+    if isinstance(mesh.visual, trimesh.visual.texture.TextureVisuals):
+        out.visual = trimesh.visual.texture.TextureVisuals(
+            uv=mesh.visual.uv[unique].copy(), material=mesh.visual.material,
+        )
+    elif hasattr(mesh.visual, "vertex_colors"):
+        out.visual = trimesh.visual.ColorVisuals(
+            mesh=out, vertex_colors=mesh.visual.vertex_colors[unique].copy(),
+        )
+    return out
+
+
+def _export_vehicle_with_wheel_pivots(mesh: trimesh.Trimesh, raw_out: Path, output_name: str, width: float, length: float) -> dict[str, object]:
+    """Split disconnected Mint wheel components into exact runtime pivot nodes.
+
+    A fused textured mesh cannot simply be cut by material or node because the
+    Mint exports contain one node/one primitive.  However vertex-connected-component
+    analysis shows the detailed tires, sidewalls, rims, spokes and hubs are separate
+    floating components.  We classify only components lying wholly inside tight
+    measured wheel cylinders, concatenate those components per wheel, recentre the
+    vertices, and write the pivot translation into the GLB node transform.  The
+    painted body remains one textured mesh and all original PBR UVs/images survive.
+    """
+    captures = WHEEL_CAPTURES.get(output_name, [])
+    if not captures:
+        mesh.export(str(raw_out))
+        return {"wheel_nodes": [], "method": "single mesh (no capture layout)"}
+
+    from scipy import sparse  # build-time dependency already used by the asset pipeline
+    from scipy.sparse.csgraph import connected_components
+
+    rows: list[int] = []
+    cols: list[int] = []
+    for face in mesh.faces:
+        a, b, c = (int(v) for v in face)
+        rows.extend((a, b, b, c, c, a))
+        cols.extend((b, a, c, b, a, c))
+    graph = sparse.csr_matrix(
+        (np.ones(len(rows), dtype=np.uint8), (rows, cols)),
+        shape=(len(mesh.vertices), len(mesh.vertices)),
+    )
+    component_count, labels = connected_components(graph, directed=False)
+    face_component = labels[mesh.faces[:, 0]]
+
+    wheel_face_lists: dict[str, list[np.ndarray]] = {c[0]: [] for c in captures}
+    assigned_components: set[int] = set()
+    x_threshold = width * 0.12
+    for component in range(component_count):
+        vertex_indices = np.flatnonzero(labels == component)
+        if len(vertex_indices) < 8:
+            continue
+        verts = mesh.vertices[vertex_indices]
+        # Skip long body panels/trim before testing capture cylinders.  Even the
+        # largest bus tire is only 1.0m in diameter; anything spanning over 1.25m
+        # in Y/Z is necessarily fender/bodywork rather than rotating wheel detail.
+        span_yz = np.ptp(verts[:, 1:3], axis=0)
+        if float(np.max(span_yz)) > 1.25:
+            continue
+        for wheel_name, xsign, z_hub, radius in captures:
+            if xsign:
+                # Left/right components must remain on their own side.  This also
+                # captures inner sidewalls of dual wheels while excluding central
+                # chassis/brake dust-shield fragments crossing the axle centreline.
+                if not bool(np.all(verts[:, 0] * xsign > x_threshold)):
+                    continue
+            else:
+                if not bool(np.all(np.abs(verts[:, 0]) < width * 0.28)):
+                    continue
+            # Wheel centers sit very close to one radius above the baked ground
+            # plane.  A slight upward bias is intentional: tires compress visually
+            # at the contact patch in these scanned/rendered source meshes.
+            y_hub = radius * 0.92
+            z_radius = radius * float(WHEEL_CAPTURE_Z_SCALE.get(output_name, 1.0))
+            radial = ((verts[:, 2] - z_hub) / z_radius) ** 2 + ((verts[:, 1] - y_hub) / radius) ** 2
+            if bool(np.all(radial <= 1.0)):
+                wheel_face_lists[wheel_name].append(np.flatnonzero(face_component == component))
+                assigned_components.add(component)
+                break
+
+    scene = trimesh.Scene()
+    wheel_info: list[dict[str, object]] = []
+    used_faces = np.zeros(len(mesh.faces), dtype=bool)
+    face_ids_by_wheel: dict[str, tuple[np.ndarray, int]] = {}
+    for wheel_name, face_groups in wheel_face_lists.items():
+        if not face_groups:
+            continue
+        face_ids = np.concatenate(face_groups)
+        used_faces[face_ids] = True
+        face_ids_by_wheel[wheel_name] = (face_ids, len(face_groups))
+
+    if not face_ids_by_wheel:
+        mesh.export(str(raw_out))
+        return {"wheel_nodes": [], "method": "capture found no disconnected wheel components; single mesh fallback"}
+
+    body_mesh = _submesh_from_faces(mesh, np.flatnonzero(~used_faces))
+    wheel_entries: list[dict[str, object]] = []
+    for wheel_name, (face_ids, component_count_for_wheel) in face_ids_by_wheel.items():
+        wheel_mesh = _submesh_from_faces(mesh, face_ids)
+        center = (wheel_mesh.bounds[0] + wheel_mesh.bounds[1]) * 0.5
+        wheel_mesh.apply_translation(-center)
+        # Restore a circular Y/Z tire profile after exact-dimension vehicle
+        # normalization.  Rotation around X is physically meaningless for an
+        # elliptical wheel (the contact patch would oscillate), so Z is scaled
+        # about the hub to match the vertical diameter.  Width along the axle
+        # (X) is untouched and the original detailed tread/rim UVs are intact.
+        uncorrected_extents = wheel_mesh.bounds[1] - wheel_mesh.bounds[0]
+        if uncorrected_extents[1] > 1e-5 and uncorrected_extents[2] > 1e-5:
+            z_circle_scale = float(uncorrected_extents[1] / uncorrected_extents[2])
+            if abs(z_circle_scale - 1.0) > 0.025:
+                wheel_mesh.vertices[:, 2] *= z_circle_scale
+        wheel_entries.append({
+            "node": wheel_name,
+            "mesh": wheel_mesh,
+            "center": center.copy(),
+            "faces": int(len(face_ids)),
+            "components": int(component_count_for_wheel),
+        })
+
+    # Circularizing a wheel can shorten the visual vehicle when the original
+    # ellipse was the foremost/rearmost point (notably the motorcycle front
+    # tire).  Preserve the exact gameplay length by moving the complete axle
+    # group outward as a rigid assembly; the pivot remains at the wheel centre,
+    # so this tiny wheelbase correction does not create rotation wobble.
+    half_length = length * 0.5
+    axle_adjustments: list[dict[str, object]] = []
+
+    def world_z_limits() -> tuple[float, float]:
+        mn = float(body_mesh.bounds[0, 2])
+        mx = float(body_mesh.bounds[1, 2])
+        for entry in wheel_entries:
+            wm = entry["mesh"]  # type: ignore[assignment]
+            wc = entry["center"]  # type: ignore[assignment]
+            mn = min(mn, float(wc[2] + wm.bounds[0, 2]))
+            mx = max(mx, float(wc[2] + wm.bounds[1, 2]))
+        return mn, mx
+
+    def shift_end_axle(front: bool, deficit: float) -> None:
+        if abs(deficit) < 0.002:
+            return
+        end_z = min(float(e["center"][2]) for e in wheel_entries) if front else max(float(e["center"][2]) for e in wheel_entries)  # type: ignore[index]
+        axle = [e for e in wheel_entries if abs(float(e["center"][2]) - end_z) < 0.18]  # type: ignore[index]
+        if front:
+            current = min(float(e["center"][2] + e["mesh"].bounds[0, 2]) for e in axle)  # type: ignore[index,union-attr]
+            dz = -half_length - current
+        else:
+            current = max(float(e["center"][2] + e["mesh"].bounds[1, 2]) for e in axle)  # type: ignore[index,union-attr]
+            dz = half_length - current
+        for entry in axle:
+            entry["center"][2] += dz  # type: ignore[index]
+        axle_adjustments.append({
+            "end": "front" if front else "rear",
+            "nodes": [str(e["node"]) for e in axle],
+            "dz": round(float(dz), 5),
+            "reason": "preserve exact vehicle length after circular tire correction",
+        })
+
+    z_min, z_max = world_z_limits()
+    if z_min > -half_length + 0.001:
+        shift_end_axle(True, z_min + half_length)
+    z_min, z_max = world_z_limits()
+    if z_max < half_length - 0.001:
+        shift_end_axle(False, half_length - z_max)
+
+    for entry in wheel_entries:
+        wheel_mesh = entry["mesh"]  # type: ignore[assignment]
+        center = entry["center"]  # type: ignore[assignment]
+        wheel_name = str(entry["node"])
+        scene.add_geometry(
+            wheel_mesh,
+            node_name=wheel_name,
+            geom_name=f"{wheel_name}_mesh",
+            transform=trimesh.transformations.translation_matrix(center),
+        )
+        extents = wheel_mesh.bounds[1] - wheel_mesh.bounds[0]
+        wheel_info.append({
+            "node": wheel_name,
+            "pivot_xyz": [round(float(v), 4) for v in center],
+            "local_extents_xyz": [round(float(v), 4) for v in extents],
+            "faces": int(entry["faces"]),
+            "components": int(entry["components"]),
+        })
+
+    scene.add_geometry(body_mesh, node_name="Body", geom_name="Body_mesh")
+    scene.export(str(raw_out))
+    return {
+        "wheel_nodes": wheel_info,
+        "axle_adjustments": axle_adjustments,
+        "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+        "source_component_count": int(component_count),
+    }
+
+
+def normalize_vehicle(src: Path, raw_out: Path, length: float, width: float, height: float, output_name: str = "") -> dict[str, object]:
     scene = trimesh.load(str(src), force="scene")
     mesh = baked_mesh(scene)
     extents = mesh.bounds[1] - mesh.bounds[0]
@@ -188,7 +441,7 @@ def normalize_vehicle(src: Path, raw_out: Path, length: float, width: float, hei
     center_xz = (bounds[0] + bounds[1]) * 0.5
     mesh.apply_translation([-center_xz[0], -bounds[0, 1], -center_xz[2]])
     raw_out.parent.mkdir(parents=True, exist_ok=True)
-    mesh.export(str(raw_out))
+    wheel_split = _export_vehicle_with_wheel_pivots(mesh, raw_out, output_name, width, length)
     final_extents = mesh.bounds[1] - mesh.bounds[0]
     return {
         "source_extents_xyz": [float(v) for v in extents],
@@ -196,6 +449,7 @@ def normalize_vehicle(src: Path, raw_out: Path, length: float, width: float, hei
         "normalized_extents_xyz": [float(v) for v in final_extents],
         "min_y": float(mesh.bounds[0, 1]),
         "yaw_degrees": 180.0,
+        "wheel_split": wheel_split,
     }
 
 
@@ -217,6 +471,32 @@ def normalize_pedestrian(src: Path, raw_out: Path, height: float) -> dict[str, f
         "min_y": float(mesh.bounds[0, 1]),
         "yaw_degrees": 0.0,
     }
+
+
+def enhance_pedestrian_materials(path: Path) -> None:
+    """Add a very small warm bounce term and cloth-correct dielectric response.
+
+    The Mint pedestrians are realistic but their shirts/skin sit deep in shadow in
+    Compatibility mode, where the pick-up evidence is only a few seconds long.
+    Reusing each model's own albedo at 3% emissive strength preserves all clothing
+    texture detail while preventing a black silhouette; it is intentionally far
+    below beacon/UI emission strength.  Cloth and skin are non-metallic, with
+    moderately high roughness.
+    """
+    gltf = pygltflib.GLTF2().load(str(path))
+    for mat in gltf.materials:
+        if mat.pbrMetallicRoughness is None:
+            mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
+        pbr = mat.pbrMetallicRoughness
+        pbr.metallicFactor = 0.0
+        pbr.roughnessFactor = 0.78
+        if pbr.baseColorTexture is not None:
+            mat.emissiveTexture = pygltflib.TextureInfo(
+                index=pbr.baseColorTexture.index,
+                texCoord=pbr.baseColorTexture.texCoord or 0,
+            )
+            mat.emissiveFactor = [0.034, 0.030, 0.024]
+    gltf.save(str(path))
 
 
 def optimize_glb(raw: Path, final: Path) -> None:
@@ -259,7 +539,10 @@ def prepare_animated_walker(final: Path) -> dict[str, object]:
     if len(gltf.scenes[0].nodes) != 1:
         raise RuntimeError("casual walker does not have the expected single-root scene")
     root = gltf.nodes[int(gltf.scenes[0].nodes[0])]
-    scale = 1.75 / 2.0
+    # Evidence-facing figures are deliberately about 3% taller than the first
+    # round: still ordinary adult height, but large enough for clothing, pose and
+    # skin shading to resolve in a 1280x720 road-level pickup shot.
+    scale = 1.80 / 2.0
     root.scale = [scale, scale, scale]
     root.translation = [0.0, scale, 0.0]
     final.parent.mkdir(parents=True, exist_ok=True)
@@ -269,7 +552,7 @@ def prepare_animated_walker(final: Path) -> dict[str, object]:
         "source": "casual-walker-lod0.dequant.glb",
         "source_url": "https://tevy.dev/models/casual-walker/v1/lod0.glb",
         "license": "CC0/public domain (tevy.dev)",
-        "target_height_m": 1.75,
+        "target_height_m": 1.80,
         "animations": [a.name for a in gltf.animations],
     }
 
@@ -303,7 +586,7 @@ def main() -> None:
         for spec in VEHICLE_SPECS:
             src = STAGING / spec["source"]
             raw = temp / spec["output"]
-            norm = normalize_vehicle(src, raw, float(spec["length"]), float(spec["width"]), float(spec["height"]))
+            norm = normalize_vehicle(src, raw, float(spec["length"]), float(spec["width"]), float(spec["height"]), str(spec["output"]))
             final = spec["out_dir"] / spec["output"]  # type: ignore[operator]
             optimize_glb(raw, final)
             verification = verify_glb(final)
@@ -317,6 +600,7 @@ def main() -> None:
             norm = normalize_pedestrian(src, raw, float(spec["height"]))
             final = PASSENGER_DIR / spec["output"]
             optimize_glb(raw, final)
+            enhance_pedestrian_materials(final)
             verification = verify_glb(final)
             print(f"[mint] {spec['output']}: {verification['extents_xyz']} minY={verification['min_y']} {verification['bytes']/1024:.0f}KiB")
             manifest["outputs"][str(final.relative_to(REPO_ROOT))] = {  # type: ignore[index]
@@ -325,6 +609,7 @@ def main() -> None:
 
     animated = PASSENGER_DIR / "casual_walker_animated.glb"
     anim_info = prepare_animated_walker(animated)
+    enhance_pedestrian_materials(animated)
     anim_scene = trimesh.load(str(animated), force="scene")
     anim_verify = {
         "bytes": animated.stat().st_size,

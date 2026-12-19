@@ -12,13 +12,14 @@
       "license": "CC0/public domain (tevy.dev)",
       "normalization": {
         "method": "single-root transform patched; geometry, pivots and KTX2 textures preserved byte-for-byte",
+        "material_readability": "body baseColor reused as 15% warm bounce emissive; mild painted-metal response; translucent lifted glass; legible dark chrome",
         "yaw_degrees": 180.0,
         "ground_translation_y": -0.6060456120179509,
         "source_min_y": 0.6060456120179509,
         "scale": "unchanged real-world source scale"
       },
       "verification": {
-        "bytes": 4633100,
+        "bytes": 4632980,
         "extents_xyz": [
           3.3791,
           4.6602,
@@ -47,13 +48,14 @@
       "license": "CC0/public domain (tevy.dev)",
       "normalization": {
         "method": "single-root transform patched; geometry, pivots and KTX2 textures preserved byte-for-byte",
+        "material_readability": "body baseColor reused as 15% warm bounce emissive; mild painted-metal response; translucent lifted glass; legible dark chrome",
         "yaw_degrees": 180.0,
         "ground_translation_y": -0.6059587533073518,
         "source_min_y": 0.6059587533073518,
         "scale": "unchanged real-world source scale"
       },
       "verification": {
-        "bytes": 4594888,
+        "bytes": 4594876,
         "extents_xyz": [
           2.8387,
           3.88,

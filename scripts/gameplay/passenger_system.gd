@@ -54,12 +54,12 @@ func _build_beacon() -> void:
 	# translucent green holographic blob; passengers, the shelter and the bus
 	# doors carry the gameplay evidence instead of a volumetric beacon.
 	_beacon_mat = StandardMaterial3D.new()
-	_beacon_mat.albedo_color = Color(0.035, 0.34, 0.42)
-	_beacon_mat.emission_enabled = true
-	_beacon_mat.emission = Color(0.08, 0.48, 0.58)
-	_beacon_mat.emission_energy_multiplier = 0.85
-	_beacon_mat.roughness = 0.48
-	_beacon_mat.metallic = 0.05
+	# Worn reflective thermoplastic road paint, physically integrated with the
+	# asphalt/concrete bay rather than a cyan holographic gameplay outline.
+	_beacon_mat.albedo_color = Color(0.58, 0.53, 0.38)
+	_beacon_mat.emission_enabled = false
+	_beacon_mat.roughness = 0.88
+	_beacon_mat.metallic = 0.0
 
 	_beacon_ring = Node3D.new()
 	_beacon_ring.name = "BusBayPhysicalOutline"
@@ -81,7 +81,7 @@ func _build_beacon() -> void:
 		strip.position = Vector3(float(spec[0]), 0.035, float(spec[1]))
 		_beacon_ring.add_child(strip)
 
-	# Short steel/cyan lighted bollard at one rear corner of the stop zone.
+	# Short steel/amber lighted bollard at one rear corner of the stop zone.
 	_beacon_shaft = MeshInstance3D.new()
 	_beacon_shaft.name = "BusBayLightedBollard"
 	var cyl := CylinderMesh.new()
@@ -103,10 +103,10 @@ func _build_beacon() -> void:
 	cap_mesh.height = 0.16
 	cap.mesh = cap_mesh
 	var cap_mat := StandardMaterial3D.new()
-	cap_mat.albedo_color = Color(0.08, 0.55, 0.64)
+	cap_mat.albedo_color = Color(0.52, 0.31, 0.08)
 	cap_mat.emission_enabled = true
-	cap_mat.emission = Color(0.1, 0.75, 0.88)
-	cap_mat.emission_energy_multiplier = 1.4
+	cap_mat.emission = Color(0.9, 0.48, 0.12)
+	cap_mat.emission_energy_multiplier = 0.55
 	cap.material_override = cap_mat
 	cap.position = Vector3(0.0, 0.66, 0.0)
 	_beacon_shaft.add_child(cap)
@@ -317,7 +317,7 @@ func _refresh_stop_scene() -> void:
 	if str(stop.get("job_phase", "")) == "dropoff":
 		count = 0
 	for i: int in range(count):
-		var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) + i * 77, i == 0 or (count > 3 and i == count - 1))
+		var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) + i * 77, i == 0)
 		var spread: Vector3 = fwd * (float(i) * 0.9 - 1.0) + Vector3(0, 0, (float(i % 2) - 0.5) * 0.5)
 		fig.position = shelter + spread + Vector3(0.0, 0.0, 0.0)
 		fig.rotation.y = atan2(-fwd.x, -fwd.z) + PI + randf_range(-0.4, 0.4)
@@ -400,23 +400,9 @@ func _process(delta: float) -> void:
 func _animate_beacon(_delta: float) -> void:
 	if _beacon_ring == null or not _beacon_ring.visible:
 		return
-	# Subtle reflective pulse in the paint only; the physical outline itself
-	# does not breathe or scale like a hologram.
-	_beacon_mat.emission_energy_multiplier = 0.78 + sin(_pulse_time * 2.2) * 0.12
-
-	# Turn ring gold/green when the player is correctly positioned
-	var correctly_positioned: bool = false
-	if player != null and is_instance_valid(player) and route_manager != null:
-		var stop: Dictionary = route_manager.get_current_stop()
-		if not stop.is_empty():
-			var trigger: Vector3 = stop.get("trigger_pos", Vector3.ZERO) as Vector3
-			correctly_positioned = player.global_position.distance_to(trigger) < TRIGGER_RADIUS and player.speed_kmh < 4.5
-	if correctly_positioned:
-		_beacon_mat.emission = Color(0.16, 0.58, 0.20)
-		_beacon_mat.albedo_color = Color(0.06, 0.34, 0.16)
-	else:
-		_beacon_mat.emission = Color(0.08, 0.48, 0.58)
-		_beacon_mat.albedo_color = Color(0.035, 0.34, 0.42)
+	# The bay is intentionally static street paint: passengers, the shelter,
+	# open doors and HUD state communicate the interaction rather than a pulsing
+	# or color-changing game marker.
 
 
 func _animate_passengers(_delta: float) -> void:
@@ -460,7 +446,7 @@ func _start_boarding(stop: Dictionary, is_bus: bool) -> void:
 		var door_pos: Vector3 = player.global_position + player.global_transform.basis.x * -1.3 - player.global_transform.basis.z * 2.2
 		var shelter: Vector3 = stop.get("shelter_pos", player.global_position) as Vector3
 		for k: int in range(alight_count):
-			var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) * 3 + k * 131 + 17, k < 2)
+			var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) * 3 + k * 131 + 17, k == 0)
 			fig.position = door_pos + Vector3(0.0, 0.0, 0.0)
 			_waiting_group.add_child(fig)
 			_alighting_passengers.append(fig)

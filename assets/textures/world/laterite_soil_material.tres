@@ -1,0 +1,20 @@
+[gd_resource type="StandardMaterial3D" load_steps=5 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/world/laterite_soil_albedo.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/world/laterite_soil_normal.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/world/laterite_soil_roughness.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/world/laterite_soil_ao.png" id="4"]
+
+[resource]
+albedo_texture = ExtResource("1")
+roughness_texture = ExtResource("3")
+roughness_texture_channel = 4
+roughness = 0.940
+normal_enabled = true
+normal_texture = ExtResource("2")
+normal_scale = 0.860
+ao_enabled = true
+ao_texture = ExtResource("4")
+ao_texture_channel = 4
+texture_filter = 4
+uv1_scale = Vector3(24.000, 72.000, 1.000)
