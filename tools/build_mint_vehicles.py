@@ -153,7 +153,7 @@ PEDESTRIAN_SPECS = [
         "slug": "walking-pedestrian-man",
         "height": 1.83,
         "kind": "waiting pedestrian man",
-        "albedo": 0.88,
+        "albedo": 0.92,
         "bounce": 0.0,
     },
     {
@@ -162,7 +162,7 @@ PEDESTRIAN_SPECS = [
         "slug": "walking-pedestrian-woman",
         "height": 1.75,
         "kind": "waiting pedestrian woman",
-        "albedo": 0.88,
+        "albedo": 0.92,
         "bounce": 0.0,
     },
     # Round-5 crowd diversity pass: five additional static Mint.gg CC0 South
@@ -182,7 +182,7 @@ PEDESTRIAN_SPECS = [
         "slug": "indian-tea-seller",
         "height": 1.72,
         "kind": "tea seller/vendor standing man",
-        "albedo": 0.84,
+        "albedo": 0.90,
         "bounce": 0.0,
     },
     {
@@ -191,7 +191,7 @@ PEDESTRIAN_SPECS = [
         "slug": "realistic-young-indian-woman",
         "height": 1.68,
         "kind": "young woman in casual dress",
-        "albedo": 0.86,
+        "albedo": 0.91,
         "bounce": 0.0,
     },
     {
@@ -200,7 +200,7 @@ PEDESTRIAN_SPECS = [
         "slug": "indian-woman-in-saree",
         "height": 1.70,
         "kind": "woman in saree",
-        "albedo": 0.86,
+        "albedo": 0.91,
         "bounce": 0.0,
     },
     {
@@ -209,7 +209,7 @@ PEDESTRIAN_SPECS = [
         "slug": "indian-old-woman-in-sari",
         "height": 1.60,
         "kind": "elderly woman in sari",
-        "albedo": 0.80,
+        "albedo": 0.87,
         "bounce": 0.0,
     },
     {
@@ -218,7 +218,7 @@ PEDESTRIAN_SPECS = [
         "slug": "indian-old-man-in-dhoti",
         "height": 1.68,
         "kind": "elderly man in dhoti",
-        "albedo": 0.72,
+        "albedo": 0.84,
         "bounce": 0.0,
     },
 ]
@@ -321,6 +321,44 @@ def _submesh_from_faces(mesh: trimesh.Trimesh, face_indices: np.ndarray) -> trim
             mesh=out, vertex_colors=mesh.visual.vertex_colors[unique].copy(),
         )
     return out
+
+
+def _tire_contact_shadow_material(seed_name: str) -> trimesh.visual.material.PBRMaterial:
+    """Soft irregular tire-contact ambient occlusion texture/material.
+
+    GL Compatibility cannot produce true localized contact occlusion under the
+    scanned vehicles.  These small transparent patches are constrained to each
+    tire footprint (not broad decimal-like blobs), with an irregular broken edge
+    and stronger center contact so wheels read physically planted while the
+    asphalt texture remains visible around them.
+    """
+    size = 128
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    nx = (xx / (size - 1) - .5) * 2.0
+    ny = (yy / (size - 1) - .5) * 2.0
+    seed = int(hashlib.sha256(seed_name.encode("utf-8")).hexdigest()[:8], 16)
+    rng = np.random.default_rng(seed)
+    noise_img = Image.fromarray(rng.normal(128, 24, (24, 24)).clip(0, 255).astype(np.uint8), "L").resize((size, size), Image.Resampling.BILINEAR)
+    noise = (np.asarray(noise_img).astype(np.float32) - 128.0) / 128.0
+    radial = np.sqrt((nx * .92) ** 2 + (ny * 1.08) ** 2)
+    alpha = np.clip(1.0 - radial, 0.0, 1.0) ** 1.35
+    alpha *= .68 + .24 * np.clip(1.0 - radial * 1.8, 0.0, 1.0)
+    alpha *= .78 + .22 * noise
+    # A darker narrow trailing/contact core keeps the patch directional but subtle.
+    core = np.exp(-((nx * 1.7) ** 2 + (ny * 2.8) ** 2)) * .22
+    alpha = np.clip(alpha * .54 + core, 0.0, .68)
+    rgba = np.zeros((size, size, 4), dtype=np.uint8)
+    rgba[:, :, 3] = np.round(alpha * 255).astype(np.uint8)
+    img = Image.fromarray(rgba, "RGBA")
+    return trimesh.visual.material.PBRMaterial(
+        name="TireContactAmbientOcclusion",
+        baseColorTexture=img,
+        baseColorFactor=[0.0, 0.0, 0.0, 1.0],
+        metallicFactor=0.0,
+        roughnessFactor=1.0,
+        alphaMode="BLEND",
+        doubleSided=True,
+    )
 
 
 def _export_vehicle_with_wheel_pivots(mesh: trimesh.Trimesh, raw_out: Path, output_name: str, width: float, length: float) -> dict[str, object]:
@@ -495,6 +533,40 @@ def _export_vehicle_with_wheel_pivots(mesh: trimesh.Trimesh, raw_out: Path, outp
             "components": int(entry["components"]),
         })
 
+    # Asset-level localized tire contact occlusion.  The patches are independent
+    # static geometry (not children of rotating Wheel_* pivots) and use irregular
+    # alpha falloff confined to each tire footprint.  They are especially important
+    # for the white van/sedan whose scan wheels otherwise visually hover over the
+    # road in GL Compatibility.  The planes sit 6 mm above the asset ground plane,
+    # inside the original vehicle footprint, and do not change gameplay collision.
+    contact_mat = _tire_contact_shadow_material(output_name)
+    contact_parts: list[tuple[trimesh.Trimesh, str]] = []
+    for entry in wheel_entries:
+        wheel_mesh = entry["mesh"]  # type: ignore[assignment]
+        center = entry["center"]  # type: ignore[assignment]
+        wheel_name = str(entry["node"])
+        extents = wheel_mesh.bounds[1] - wheel_mesh.bounds[0]
+        hx = max(.105, float(extents[0]) * .62 + .035)
+        hz = max(.16, float(extents[2]) * .53)
+        cx, cz = float(center[0]), float(center[2])
+        # Keep the shadow inside the exact collision/visual footprint even for
+        # wheels whose hubs sit close to the outer bodywork.
+        hx = min(hx, max(.055, width * .5 - abs(cx) - .006))
+        hz = min(hz, max(.070, length * .5 - abs(cz) - .006))
+        y = .006
+        verts = np.array([
+            [cx - hx, y, cz - hz], [cx - hx, y, cz + hz],
+            [cx + hx, y, cz + hz], [cx + hx, y, cz - hz],
+        ], dtype=np.float64)
+        patch = trimesh.Trimesh(vertices=verts, faces=np.array([[0, 1, 2], [0, 2, 3]]), process=False)
+        patch.visual = trimesh.visual.texture.TextureVisuals(
+            uv=np.array([[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]], dtype=np.float32),
+            material=contact_mat,
+        )
+        contact_parts.append((patch, wheel_name))
+    for patch, wheel_name in contact_parts:
+        scene.add_geometry(patch, node_name=f"{wheel_name}_Contact_Shadow", geom_name=f"{wheel_name}_contact_shadow")
+
     scene.add_geometry(body_mesh, node_name="Body", geom_name="Body_mesh")
     # trimesh only serializes NORMAL when the vertex-normal cache has been
     # evaluated.  Forward+/Vulkan normal mapping and MikkTSpace generation both
@@ -552,8 +624,13 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
     # correction, not a runtime multiplier fighting the generated asset.
     luma = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
     chroma_range = arr.max(axis=2) - arr.min(axis=2)
-    clipped_neutral = (luma > 218.0) & (chroma_range < 34.0)
-    compression = np.clip((luma - 218.0) / 37.0, 0.0, 1.0) * .13
+    # Round-9 strong but still selective white-paint rolloff.  Round-8 only
+    # caught texels above 218, leaving most of the van/sedan body islands in
+    # the 190-218 range to clip as paper-white under the low sun.  Begin the
+    # highlight shoulder earlier and compress harder while preserving chromatic
+    # liveries, warm glass, rubber and all scan grime edges.
+    clipped_neutral = (luma > 188.0) & (chroma_range < 42.0)
+    compression = np.clip((luma - 188.0) / 67.0, 0.0, 1.0) * .24
     arr[clipped_neutral] *= (1.0 - compression[clipped_neutral])[:, None]
 
     # The green/yellow auto-rickshaw scan is especially uniform and toy-like.
@@ -598,6 +675,24 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
         # roughness subtly but do not invent metallic paint/rubber regions.
         ma[:, :, 0] -= np.clip(rough_noise, 0.0, None) * 0.30
         ma[:, :, 1] += rough_noise
+        # Dielectric glass/clearcoat response: midtone low-chroma scan regions
+        # (the brown/grey glazed UV islands and polished painted panels) should
+        # carry a tighter specular highlight than matte plastic.  Keep metallic
+        # low because vehicle glazing is dielectric; the highlight comes from
+        # roughness/Fresnel rather than a mirror-black hack.  Black rubber is
+        # excluded by the luminance floor and bright body paint by the ceiling.
+        mid_neutral = (luma > 58.0) & (luma < 194.0) & (chroma_range < 62.0)
+        if mid_neutral.shape != (mh, mw):
+            mid_neutral = np.asarray(Image.fromarray(mid_neutral.astype(np.uint8) * 255, "L").resize((mw, mh), Image.Resampling.NEAREST)) > 0
+        ma[:, :, 1][mid_neutral] -= 18.0
+        ma[:, :, 2][mid_neutral] = np.minimum(ma[:, :, 2][mid_neutral], 24.0)
+        ma[:, :, 0][mid_neutral] -= 3.0
+        if "pedestrian" in output_name or output_name.startswith(("waiting_", "tea_seller", "old_", "woman_", "young_")):
+            # Scanned cloth/skin must stay matte.  Force the ORM texels toward
+            # cotton/skin response instead of allowing glossy scan-plastic
+            # highlights; base-color weave/detail remains untouched.
+            ma[:, :, 1] = np.maximum(ma[:, :, 1], 204.0)
+            ma[:, :, 2] = np.minimum(ma[:, :, 2], 8.0)
         if rickshaw_panel_mask is not None:
             # The base-color panel mask shares the scan UV atlas.  Resample it
             # if necessary, then make green plastic/fibreglass panels rougher
@@ -606,8 +701,8 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
             panel_mask = rickshaw_panel_mask
             if panel_mask.shape != (mh, mw):
                 panel_mask = np.asarray(Image.fromarray(panel_mask.astype(np.uint8) * 255, "L").resize((mw, mh), Image.Resampling.NEAREST)) > 0
-            ma[:, :, 1][panel_mask] += 17.0
-            ma[:, :, 2][panel_mask] = np.minimum(ma[:, :, 2][panel_mask], 18.0)
+            ma[:, :, 1][panel_mask] += 30.0
+            ma[:, :, 2][panel_mask] = np.minimum(ma[:, :, 2][panel_mask], 10.0)
         material.metallicRoughnessTexture = Image.fromarray(np.clip(ma, 0, 255).astype(np.uint8), "RGB")
 
 
@@ -684,13 +779,21 @@ def enhance_pedestrian_materials(path: Path, albedo: float = 0.88, bounce: float
     white garments clipping under the warm dusk key.
     """
     gltf = pygltflib.GLTF2().load(str(path))
+    def srgb01_to_linear(v: float) -> float:
+        v = max(0.0, min(1.0, float(v)))
+        return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+    # The spec values are authoring-intent sRGB exposure factors.  glTF factors
+    # are linear-light, so converting them here avoids the accidental near-white
+    # response that made pale shirts/dhoti cloth clip while preserving the scan's
+    # woven detail and skin chroma.
+    lin = srgb01_to_linear(albedo)
     for mat in gltf.materials:
         if mat.pbrMetallicRoughness is None:
             mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
         pbr = mat.pbrMetallicRoughness
-        pbr.baseColorFactor = [albedo, albedo * 0.985, albedo * 0.965, 1.0]
+        pbr.baseColorFactor = [lin, lin * 0.985, lin * 0.965, 1.0]
         pbr.metallicFactor = 0.0
-        pbr.roughnessFactor = 0.92
+        pbr.roughnessFactor = 1.0
         mat.emissiveTexture = None
         mat.emissiveFactor = [float(bounce), float(bounce), float(bounce)] if bounce else [0.0, 0.0, 0.0]
     gltf.save(str(path))
@@ -710,6 +813,13 @@ def enhance_vehicle_materials(path: Path, albedo: float = 0.94) -> None:
     """
     gltf = pygltflib.GLTF2().load(str(path))
     for mat in gltf.materials:
+        if (mat.name or "") == "TireContactAmbientOcclusion":
+            # The contact material intentionally uses black RGB plus texture
+            # alpha.  Do not let the vehicle-wide exposure factor turn it into
+            # a visible grey decal or strip its soft alpha response.
+            mat.emissiveTexture = None
+            mat.emissiveFactor = [0.0, 0.0, 0.0]
+            continue
         if mat.pbrMetallicRoughness is None:
             mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
         pbr = mat.pbrMetallicRoughness

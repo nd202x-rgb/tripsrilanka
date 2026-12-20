@@ -297,7 +297,15 @@ def make_pbr_mat(
         kwargs["baseColorTexture"] = image
         kwargs["baseColorFactor"] = [1.0, 1.0, 1.0, rgba[3] / 255.0]
     else:
-        kwargs["baseColorFactor"] = [c / 255.0 for c in rgba]
+        # glTF baseColorFactor is linear-light while the authoring constants
+        # above are familiar sRGB byte colours.  Round-8 criticism correctly
+        # identified the bright solid plastics as toy-like; converting them
+        # here preserves the intended hue but restores physically plausible
+        # paint/rubber luminance instead of unintentionally hot pastel plastic.
+        def srgb_to_linear_channel(byte_value: int) -> float:
+            v = max(0.0, min(1.0, byte_value / 255.0))
+            return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+        kwargs["baseColorFactor"] = [srgb_to_linear_channel(c) for c in rgba[:3]] + [rgba[3] / 255.0]
     if emissive_image is not None:
         kwargs["emissiveTexture"] = emissive_image
         kwargs["emissiveFactor"] = emissive_factor or [1.0, 1.0, 1.0]

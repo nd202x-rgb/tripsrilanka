@@ -463,8 +463,8 @@ func _seed_opening_traffic(spawn_off: float) -> void:
 		# leaving every licensed vehicle as a distant miniature.
 		["motorcycle", 2.0, 55.0],
 		["classic", 22.0, 48.0],
-		["hiace", 27.0, 50.0],
-		["alto", 40.0, 46.0],
+		["alto", 27.0, 50.0],
+		["hiace", 43.0, 44.0],
 		["prius", 53.0, 45.0],
 		["tuktuk", 66.0, 39.0],
 		["hiace", 80.0, 38.0],
@@ -576,8 +576,8 @@ func _setup_custom_bus_showcase() -> void:
 	# full buses remain inside the road-level frame instead of being edge-cropped.
 	_spawn_showcase_glb(
 		"res://assets/models/vehicles/emerald_express_bus.glb",
-		Vector3(-2.00, 0.02, -47.5),
-		deg_to_rad(12.0)
+		Vector3(1.72, 0.02, -56.4),
+		deg_to_rad(-21.0)
 	)
 	_spawn_showcase_glb(
 		"res://assets/models/vehicles/silver_arrow_bus.glb",
@@ -589,9 +589,10 @@ func _setup_custom_bus_showcase() -> void:
 	# foreground and partially occludes the cardboard procedural palm backdrop
 	# with real alpha-textured LOD0 leaves.  These sit on the verge, outside the
 	# drivable carriageway and collision footprints.
-	_spawn_showcase_glb("res://assets/models/environment/fan_palm_realistic_round8_olive.glb", Vector3(-10.4, 0.0, -58.4), deg_to_rad(34.0))
+	_spawn_showcase_glb("res://assets/models/environment/coconut_palm_pinnate_round9_b.glb", Vector3(-10.4, 0.0, -58.4), deg_to_rad(34.0), 1.35)
 	_spawn_showcase_glb("res://assets/models/environment/tree_fern.glb", Vector3(8.35, 0.0, -64.6), deg_to_rad(-18.0))
-	_spawn_showcase_glb("res://assets/models/environment/date_palm_realistic_round8_olive.glb", Vector3(11.3, 0.0, -59.6), deg_to_rad(51.0))
+	_spawn_showcase_glb("res://assets/models/environment/banana_plant_round9_matte.glb", Vector3(-9.6, 0.0, -52.8), deg_to_rad(24.0), 1.1)
+	_spawn_showcase_glb("res://assets/models/environment/coconut_palm_pinnate_round9_c.glb", Vector3(11.3, 0.0, -59.6), deg_to_rad(51.0), 1.42)
 	_spawn_showcase_glb("res://assets/models/environment/meadow_grass_patch.glb", Vector3(-6.9, 0.0, -56.8), deg_to_rad(12.0))
 	_spawn_showcase_glb("res://assets/models/environment/granite_boulder.glb", Vector3(6.8, 0.0, -57.2), deg_to_rad(-31.0))
 	# Terminal-edge clutter and a close low foreground occluder keep the fleet
@@ -604,9 +605,16 @@ func _setup_custom_bus_showcase() -> void:
 	_spawn_showcase_glb("res://assets/models/environment/dense_tropical_grass_strip_round8.glb", Vector3(7.45, 0.0, -63.8), deg_to_rad(-82.0), 1.36)
 	_spawn_showcase_glb("res://assets/models/environment/broken_curb_rubble_cluster_round8.glb", Vector3(-7.15, 0.0, -59.4), deg_to_rad(12.0), 1.18)
 	_spawn_showcase_glb("res://assets/models/environment/guardrail_post_weeded_detail_round8.glb", Vector3(-8.75, 0.0, -65.7), deg_to_rad(88.0), 1.18)
+	# Round-9 weathered terminal clutter at the lower camera frame edges: tire
+	# stacks/drums/crates and dry bunchgrass break the broad blank concrete apron
+	# without hiding the authentic grilles, lamps or destination boards.
+	_spawn_showcase_glb("res://assets/models/environment/terminal_clutter_cluster_round9.glb", Vector3(5.35, 0.0, -63.9), deg_to_rad(-24.0), 1.05)
+	_spawn_showcase_glb("res://assets/models/environment/terminal_clutter_cluster_round9.glb", Vector3(-4.65, 0.0, -64.8), deg_to_rad(41.0), 0.92)
+	_spawn_showcase_glb("res://assets/models/environment/dense_dry_bunchgrass_strip_round8.glb", Vector3(1.6, 0.0, -65.6), deg_to_rad(87.0), 1.32)
+	_spawn_showcase_glb("res://assets/models/environment/foreground_weed_stone_cluster_round8.glb", Vector3(-1.8, 0.0, -62.4), deg_to_rad(-33.0), 1.22)
 
 	camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
-	_set_free_cam(Vector3(6.25, 1.38, -69.2), Vector3(-0.15, 1.30, -50.4), 44.0)
+	_set_free_cam(Vector3(6.05, 1.38, -69.4), Vector3(-0.85, 1.30, -50.2), 44.0)
 
 
 func _cut_to_railway_crossing() -> void:

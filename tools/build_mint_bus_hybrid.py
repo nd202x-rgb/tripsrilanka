@@ -28,7 +28,7 @@ from pathlib import Path
 
 import numpy as np
 import trimesh
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 from trimesh.visual.texture import TextureVisuals
 
 STAGING = Path("/home/ubuntu/cc0_graphics_staging/mint_buses")
@@ -271,6 +271,80 @@ def _weather_and_theme_shell_material(mesh: trimesh.Trimesh, theme_key: str) -> 
         material.metallicRoughnessTexture = Image.fromarray(np.clip(ma, 0, 255).astype(np.uint8), "RGB")
 
 
+def _retheme_upper_sidewall_scan_artifacts(mesh: trimesh.Trimesh, theme_key: str) -> int:
+    """Regrade only UV texels used by the pale upper-sidewall scan strips.
+
+    The upright donor atlas contains several low-saturation grey primer/metal
+    rectangles.  Broadly recolouring all neutral texels would destroy seats,
+    window reflections and interior metal, but final-mesh triangle centroids
+    identify exactly which UV islands are used by the narrow exterior strip
+    above the side-window band.  Rasterizing those triangles lets us remove the
+    repeating pale UV/overlay patches on the red/private buses while preserving
+    baked seams, rivets, grime and all unrelated interior/detail texels.
+    Returns the number of regraded texels for manifest diagnostics.
+    """
+    visual = getattr(mesh, "visual", None)
+    material = getattr(visual, "material", None) if visual is not None else None
+    base = getattr(material, "baseColorTexture", None) if material is not None else None
+    uv = getattr(visual, "uv", None) if visual is not None else None
+    if base is None or uv is None or len(uv) != len(mesh.vertices):
+        return 0
+    img = base.convert("RGB")
+    w, h = img.size
+    centers = mesh.triangles_center
+    selected = (
+        (centers[:, 1] > 2.42)
+        & (centers[:, 1] < 2.72)
+        & (np.abs(centers[:, 0]) > .72)
+        & (np.abs(centers[:, 0]) < 1.35)
+        & (centers[:, 2] > -4.50)
+        & (centers[:, 2] < 4.50)
+    )
+    if not np.any(selected):
+        return 0
+
+    mask_img = Image.new("L", (w, h), 0)
+    draw = ImageDraw.Draw(mask_img)
+    for face in mesh.faces[selected]:
+        pts: list[tuple[float, float]] = []
+        for vertex_index in face:
+            u, v = uv[int(vertex_index)]
+            # trimesh exposes texture V in its internal bottom-up convention;
+            # PIL image rows are top-down, hence the vertical inversion.
+            pts.append((float(u) * (w - 1), float(1.0 - v) * (h - 1)))
+        # Skip rare UV seams rather than painting a huge false quad across the atlas.
+        if max(p[0] for p in pts) - min(p[0] for p in pts) > w * .5:
+            continue
+        if max(p[1] for p in pts) - min(p[1] for p in pts) > h * .5:
+            continue
+        draw.polygon(pts, fill=255)
+    # One texel of dilation covers rasterization seams without bleeding into
+    # neighbouring window/seat islands in any visually meaningful way.
+    mask = np.asarray(mask_img.filter(ImageFilter.MaxFilter(3))) > 0
+
+    arr = np.asarray(img, dtype=np.float32)
+    luma = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
+    chroma = arr.max(axis=2) - arr.min(axis=2)
+    pale = mask & (chroma < 48.0) & (luma > 62.0)
+    count = int(np.count_nonzero(pale))
+    if count < 32:
+        return 0
+
+    if theme_key == "silver_arrow_bus":
+        target = np.array((174.0, 192.0, 205.0), dtype=np.float32)
+    elif theme_key == "crimson_royal_bus":
+        target = np.array((126.0, 18.0, 22.0), dtype=np.float32)
+    else:
+        target = np.array((20.0, 100.0, 62.0), dtype=np.float32)
+    median_luma = max(1.0, float(np.median(luma[pale])))
+    shade = np.clip(luma / median_luma, .55, 1.35)
+    # Keep 18% of the scan texel so dust/edge shading survives; the hue and
+    # broad exposure are bound to manufactured service paint rather than primer.
+    arr[pale] = arr[pale] * .18 + target[None, :] * shade[pale][:, None] * .82
+    material.baseColorTexture = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    return count
+
+
 def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, object]]:
     """Return a normalized upright regional shell with rig conflict areas opened.
 
@@ -474,6 +548,7 @@ def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, o
     remove |= side_window_openings
 
     kept = _submesh_from_faces(mesh, np.flatnonzero(~remove))
+    upper_sidewall_pale_texels_rethemed = _retheme_upper_sidewall_scan_artifacts(kept, theme_key)
     removed_faces = int(np.count_nonzero(remove))
     bounds = kept.bounds
     info: dict[str, object] = {
@@ -497,6 +572,7 @@ def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, o
             "roof_cargo_faces_removed_for_lanka_service_silhouette": roof_cargo_faces_removed,
         },
         "verification": {
+            "upper_sidewall_pale_texels_rethemed": upper_sidewall_pale_texels_rethemed,
             "extents_xyz": [round(float(v), 4) for v in (bounds[1] - bounds[0])],
             "min_y": round(float(bounds[0, 1]), 5),
             "faces": int(len(kept.faces)),

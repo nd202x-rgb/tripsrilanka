@@ -280,7 +280,7 @@ def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
             y0 = int(rng.integers(360, 590))
             length = int(rng.integers(90, 390))
             width = int(rng.integers(1, 3))
-            col = (30, 25, 20, int(rng.integers(12, 30)))
+            col = (30, 25, 20, int(rng.integers(7, 18)))
             draw.line([(x, y0), (x + int(rng.integers(-5, 6)), min(h, y0 + length))], fill=col, width=width)
             if k % 3 == 0:
                 draw.line([(x + 1, y0 + 12), (x + 1, min(h, y0 + length // 2))], fill=(160, 132, 82, 15), width=1)
@@ -523,9 +523,9 @@ def generate_livery(theme: BusTheme, out_dir: Path) -> Image.Image:
 
     # Fine original panel seams / rivet dots.
     for sx in range(256, w, 256):
-        draw.line([sx, 470, sx, 980], fill=(0, 0, 0, 72), width=2)
+        draw.line([sx, 470, sx, 980], fill=(0, 0, 0, 30), width=1)
         for yy in range(520, 960, 54):
-            draw.ellipse([sx - 2, yy - 2, sx + 2, yy + 2], fill=(245, 245, 245, 70))
+            draw.ellipse([sx - 1, yy - 1, sx + 1, yy + 1], fill=(190, 184, 172, 34))
 
     img = apply_paint_weathering(img, theme)
     path = out_dir / "livery_albedo.png"
@@ -588,10 +588,10 @@ def generate_livery_pbr_maps(theme: BusTheme, out_dir: Path) -> tuple[Image.Imag
     ny = rng.normal(0.0, 2.1, (h, w)).astype(np.float32)
     for sx in range(128, w, 128):
         dist = np.abs(xx - sx)
-        groove = np.exp(-(dist / 1.7) ** 2) * (15.0 + 2.5 * math.sin(sx))
+        groove = np.exp(-(dist / 1.7) ** 2) * (7.0 + 1.4 * math.sin(sx))
         nx -= groove
         # Slight raised lip beside each pressed seam.
-        nx += np.exp(-((dist - 5.0) / 1.8) ** 2) * 5.0
+        nx += np.exp(-((dist - 5.0) / 1.8) ** 2) * 2.8
     # Horizontal press lines around the roof cap and lower skirt.
     for sy, strength in ((86, 8.5), (97, 6.0), (451, 10.0), (457, 7.0)):
         disty = np.abs(yy - sy)
@@ -606,27 +606,30 @@ def generate_livery_pbr_maps(theme: BusTheme, out_dir: Path) -> tuple[Image.Imag
 
 
 def generate_led(theme: BusTheme, out_dir: Path) -> Image.Image:
-    w, h = 1024, 256
+    # Wide 6:1 canvas matching the physical destination-pod aspect ratio.  The
+    # former 4:1 texture was horizontally stretched onto the bus face, wasting
+    # resolution and making the route text collapse at 720p.
+    w, h = 1536, 256
     img = Image.new("RGB", (w, h), (3, 5, 9))
     draw = ImageDraw.Draw(img)
     c0, c1 = theme.led_colors
     draw.rounded_rectangle([4, 4, w - 4, h - 4], radius=12, fill=(4, 8, 12), outline=(42, 48, 56), width=8)
     number = "187" if "silver" in theme.key else ("240" if "emerald" in theme.key else "01")
-    draw.rounded_rectangle([18, 18, 218, h - 18], radius=14, fill=(5, 14, 22), outline=c0, width=6)
-    draw_centered_text(draw, 118, h // 2, number, load_font(FONT_SANS_BOLD, 82), c0, 2, tuple(max(0, v // 2) for v in c0))
-    draw_centered_text(draw, 620, 76, theme.route_text, load_font(FONT_SANS_BOLD, 49), c1, 2, tuple(max(0, v // 3) for v in c1))
+    draw.rounded_rectangle([16, 14, 262, h - 14], radius=14, fill=(5, 12, 18), outline=c0, width=7)
+    draw_centered_text(draw, 139, h // 2, number, load_font(FONT_SANS_BOLD, 102), c0, 3, tuple(max(0, v // 2) for v in c0))
+    draw_centered_text(draw, 900, 72, theme.route_text, load_font(FONT_SANS_BOLD, 58), c1, 3, tuple(max(0, v // 3) for v in c1))
     # Genuine trilingual board: Sinhala glyphs via the Indic font plus real
     # Tamil Unicode glyphs via Noto Sans Tamil — never placeholder words.
     draw_trilingual_centered(
-        draw, 620, 174,
+        draw, 900, 174,
         theme.sinhala_sub or "කොළඹ - මීගමුව",
         theme.tamil_sub or "கொழும்பு - நீர்கொழும்பு",
-        c0, 1, (12, 12, 12), 34,
+        c0, 2, (8, 8, 8), 36,
     )
     arr = np.asarray(img, dtype=np.float32)
     yy, xx = np.mgrid[0:h, 0:w]
     dot = (((xx % 6) < 4) & ((yy % 6) < 4)).astype(np.float32)[:, :, None]
-    arr *= 0.55 + 0.45 * dot
+    arr *= 0.74 + 0.26 * dot
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
     img.save(out_dir / "led_board_emissive.png", optimize=True)
     return img
@@ -664,6 +667,45 @@ def generate_curtain_texture(out_dir: Path) -> Image.Image:
     arr += np.random.default_rng(240).normal(0, 3.0, (size, size, 1))
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
     img.save(out_dir / "pleated_green_curtain.png", optimize=True)
+    return img
+
+
+def generate_side_window_reflection(theme: BusTheme, out_dir: Path) -> Image.Image:
+    """Original procedural dusk reflection texture for individual side sashes.
+
+    GL Compatibility has no useful vehicle environment reflections.  Rather
+    than making the whole window band opaque black or fake-metallic, bake a
+    restrained blue-grey glass substrate with a warm high sky sheen, a cool
+    lower road reflection, soft diagonal cloud streaks and slight edge grime.
+    The texture is procedural and theme-independent; it supplies the warm-sky
+    response while alpha blending preserves seats/passengers behind the glass.
+    """
+    w, h = 512, 256
+    yy = np.arange(h, dtype=np.float32)[:, None] / float(h - 1)
+    xx = np.arange(w, dtype=np.float32)[None, :] / float(w - 1)
+    arr = np.zeros((h, w, 3), dtype=np.float32)
+    # Deep blue-green lower glass transitioning to exposure-safe warm grey at
+    # the upper edge.  Values intentionally stay below clipping.
+    arr[:, :, 0] = 22 + 104 * (1.0 - yy) ** 1.7 + 14 * xx
+    arr[:, :, 1] = 48 + 82 * (1.0 - yy) ** 1.9 + 10 * xx
+    arr[:, :, 2] = 64 + 78 * (1.0 - yy) ** 2.1 + 8 * xx
+    # Broad diagonal sunset/cloud streaks.  Low amplitude is essential so the
+    # glass does not become a poster or opaque white sheet.
+    diag = np.sin((xx * 1.7 + (1.0 - yy) * 2.4) * math.pi * 2.0 + .45)
+    diag2 = np.sin((xx * 3.1 + (1.0 - yy) * 1.1) * math.pi * 2.0 - .8)
+    sheen = np.clip(diag, 0.0, 1.0) ** 5.0 * 34.0 + np.clip(diag2, 0.0, 1.0) ** 8.0 * 18.0
+    sheen *= np.clip((1.0 - yy - .18) / .82, 0.0, 1.0)
+    arr[:, :, 0] += sheen * 1.15
+    arr[:, :, 1] += sheen * .72
+    arr[:, :, 2] += sheen * .34
+    # Vertical edge rubber shadow and slight lower road grime.
+    edge = np.minimum(xx, 1.0 - xx)
+    arr *= (.78 + .22 * np.clip(edge / .055, 0.0, 1.0))[:, :, None]
+    arr *= (1.0 - .10 * np.clip((yy - .72) / .28, 0.0, 1.0))[:, :, None]
+    rng = np.random.default_rng(theme.seed + 7331)
+    arr += rng.normal(0.0, 1.2, (h, w, 1))
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    img.save(out_dir / "side_window_dusk_reflection.png", optimize=True)
     return img
 
 
@@ -749,6 +791,16 @@ def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, 
     m["chassis"] = make_pbr_mat("ChassisDark", rgba=(30, 34, 40, 255), metallic=0.35, roughness=0.72)
     glass_rgb = (28, 64, 84, 128) if theme.key == "silver_arrow_bus" else ((28, 82, 72, 126) if theme.key == "emerald_express_bus" else (66, 30, 34, 126))
     m["glass"] = make_pbr_mat("PrivacyTintedGlass", rgba=glass_rgb, metallic=0.16, roughness=0.045, alpha_mode="BLEND", double_sided=True)
+    if "side_window_reflection" in tex:
+        m["side_window_glass"] = make_pbr_mat(
+            "IndividualSashDuskGlass",
+            rgba=(255, 255, 255, 112),
+            image=tex["side_window_reflection"],
+            metallic=0.0,
+            roughness=0.035,
+            alpha_mode="BLEND",
+            double_sided=True,
+        )
     m["rear_glass"] = make_pbr_mat("RearSmokedGlass", rgba=(9, 22, 30, 154), metallic=0.30, roughness=0.065, alpha_mode="BLEND", double_sided=True)
     m["headlight"] = make_pbr_mat("HeadlightEmissive", rgba=(255, 250, 226, 255), metallic=0.1, roughness=0.12, emissive_factor=[0.95, 0.9, 0.72])
     m["amber"] = make_pbr_mat("AmberLamp", rgba=(255, 166, 18, 255), metallic=0.1, roughness=0.2, emissive_factor=[0.9, 0.43, 0.03])
@@ -815,13 +867,16 @@ def _generate_brushed_service_paint(
     coarse = (np.asarray(coarse_img).astype(np.float32) - 128.0) / 24.0
     fine = rng.normal(0.0, 1.0, (height, width)).astype(np.float32)
     brush = np.sin(yy * .19 + rng.normal(0.0, .018, (height, 1))) * 2.7
-    arr += coarse[:, :, None] * 4.4 + fine[:, :, None] * 1.35 + brush[:, :, None]
+    # Round-9 slightly widens the tonal shoulder.  The amplitude is still small
+    # enough for manufactured paint, but no longer collapses to a vector-flat
+    # ribbon at 720p under GL Compatibility's weak specular response.
+    arr += coarse[:, :, None] * 6.2 + fine[:, :, None] * 1.85 + brush[:, :, None] * 1.18
 
     # Warm dust is physically concentrated toward the lower edge and trailing
     # lower corners, with narrow vertical wash marks rather than a black wash.
     vfrac = yy / float(height - 1)
     dust_alpha = np.clip((vfrac - .48) / .52, 0.0, 1.0) ** 1.55 if lower_grime else np.zeros_like(vfrac)
-    dust_alpha = dust_alpha * (.24 + .08 * np.sin(xx * .031 + rng.normal(0.0, .35)))
+    dust_alpha = dust_alpha * (.30 + .10 * np.sin(xx * .031 + rng.normal(0.0, .35)))
     dust = np.array((91, 74, 52), dtype=np.float32)
     arr = arr * (1.0 - dust_alpha[:, :, None]) + dust[None, None, :] * dust_alpha[:, :, None]
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
@@ -2648,6 +2703,132 @@ def _add_lanka_ashok_front_details(scene: trimesh.Scene, theme: BusTheme, mats: 
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(angular), mats["neon2"]), node_name="Private_Original_Angular_Bumper_Decor")
 
 
+def _add_round9_window_authenticity_pass(scene: trimesh.Scene, meta: dict[str, object], theme: BusTheme, mats: dict[str, object]) -> None:
+    """Give the upright Lanka buses separate manufactured side-window sashes.
+
+    Round 8 correctly opened the scanned shell for interior parallax, but the
+    opening was one continuous rectangle and the older slim donor-side frames
+    sat several centimetres inboard.  At evidence distance the result still
+    collapsed into a black glass band.  This pass keeps that opening unchanged
+    and adds the missing outer manufactured layer at the scan surface: broad
+    body-colour structural pillars, black rubber perimeter seals, slim metal
+    sash beads, horizontal sliding-meeting rails and individual textured glass
+    panes.  The rigged door apertures remain unobstructed on the passenger/left
+    side; no Wheel_*/Door_* node hierarchy is altered.
+    """
+    del meta  # the scan-surface constant below is the authoritative exterior plane
+    scan_side_x = LANKA_SCAN_PAINT_SIDE_X
+    wy0, wy1 = 1.535, 2.455
+    spans = [(-3.62, -2.72), (-2.42, -1.52), (-1.22, -.32), (.02, .92), (1.55, 2.48), (2.82, 4.34)]
+
+    if theme.key == "silver_arrow_bus":
+        pillar_rgb = (198, 208, 214)
+        bead_mat = mats["alu"]
+    elif theme.key == "crimson_royal_bus":
+        pillar_rgb = (132, 16, 22)
+        bead_mat = mats["alu"]
+    else:
+        pillar_rgb = (18, 112, 66)
+        bead_mat = make_pbr_mat("PrivateBusBrassSashBead", rgba=(190, 132, 28, 255), metallic=.48, roughness=.34)
+    pillar_mat = _textured_service_paint_mat("Round9WindowPillarPaint", pillar_rgb, theme, metallic_scale=.58, roughness_add=.12, lower_grime=False)
+    rubber_mat = mats.get("gasket", mats["black"])
+
+    structural: list[trimesh.Trimesh] = []
+    rubber: list[trimesh.Trimesh] = []
+    beads: list[trimesh.Trimesh] = []
+    glass_verts: list[list[float]] = []
+    glass_uv: list[list[float]] = []
+    glass_faces: list[list[int]] = []
+
+    def overlap(a0: float, a1: float, b0: float, b1: float) -> bool:
+        return a0 < b1 and a1 > b0
+
+    for side in (-1.0, 1.0):
+        x_structure = side * (scan_side_x + .010)
+        x_rubber = side * (scan_side_x + .020)
+        x_bead = side * (scan_side_x + .029)
+        x_glass = side * (scan_side_x - .008)
+        for z0, z1 in spans:
+            # The left-side rear service door occupies most of the fourth span.
+            # Preserve the working door silhouette and use only its forward,
+            # non-overlapping fixed-sash portion.  Other window spans do not
+            # intersect either contract door aperture.
+            intervals = [(z0, z1)]
+            if side < 0 and overlap(z0, z1, .52, 1.44):
+                intervals = []
+                if z0 < .48:
+                    intervals.append((z0, min(z1, .48)))
+                if z1 > 1.48:
+                    intervals.append((max(z0, 1.48), z1))
+            for iz0, iz1 in intervals:
+                if iz1 - iz0 < .28:
+                    continue
+                # Broad painted structural posts at both ends.  Their imperfect
+                # textured paint, rather than clean vector black, carries the
+                # manufactured pillar rhythm at 720p.
+                post_w = .125 if min(abs(iz0), abs(iz1)) > .1 else .145
+                for zpost in (iz0, iz1):
+                    structural.append(make_box(x_structure, (wy0 + wy1) * .5, zpost, .026, wy1 - wy0 + .035, post_w))
+                # Split each scanned window opening into two real sliding sash
+                # rectangles.  Narrow apertures remain a single sash.
+                sash_boundaries = [iz0]
+                if iz1 - iz0 > .58:
+                    sash_boundaries.append((iz0 + iz1) * .5)
+                sash_boundaries.append(iz1)
+                for sa, sb in zip(sash_boundaries[:-1], sash_boundaries[1:]):
+                    za, zb = sa + .030, sb - .030
+                    ya, yb = wy0 + .032, wy1 - .032
+                    zc, yc = (za + zb) * .5, (ya + yb) * .5
+                    zw, yh = zb - za, yb - ya
+                    if zw < .16 or yh < .35:
+                        continue
+                    # Dense black rubber perimeter, intentionally geometric and
+                    # 35-55 mm wide rather than a painted-on one-pixel line.
+                    rubber.extend([
+                        make_box(x_rubber, yc, za, .020, yh + .070, .047),
+                        make_box(x_rubber, yc, zb, .020, yh + .070, .047),
+                        make_box(x_rubber, ya, zc, .020, .047, zw + .045),
+                        make_box(x_rubber, yb, zc, .020, .047, zw + .045),
+                        # Sliding sash meeting rail: a subtle but essential
+                        # horizontal division seen on Lanka Ashok/Viking buses.
+                        make_box(x_rubber, 1.995, zc, .018, .034, zw - .020),
+                    ])
+                    beads.extend([
+                        make_box(x_bead, yc, za + .020, .008, yh + .025, .012),
+                        make_box(x_bead, yc, zb - .020, .008, yh + .025, .012),
+                        make_box(x_bead, ya + .020, zc, .008, .012, zw - .020),
+                        make_box(x_bead, yb - .020, zc, .008, .012, zw - .020),
+                        make_box(x_bead, 1.995, zc, .007, .009, zw - .035),
+                    ])
+                    # Independent textured glass pane a few centimetres inside
+                    # the rubber frame.  The warm/cool procedural reflection is
+                    # transparent enough to preserve interior seats/passengers.
+                    base = len(glass_verts)
+                    gz0, gz1 = za + .043, zb - .043
+                    gy0, gy1 = ya + .043, yb - .043
+                    glass_verts.extend([
+                        [x_glass, gy0, gz0], [x_glass, gy0, gz1],
+                        [x_glass, gy1, gz1], [x_glass, gy1, gz0],
+                    ])
+                    glass_uv.extend([[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]])
+                    glass_faces.extend([[base, base + 1, base + 2], [base, base + 2, base + 3]])
+
+    if structural:
+        scene.add_geometry(_apply_planar_uv(trimesh.util.concatenate(structural), pillar_mat, 2, 1), node_name="Round9_Bodycolor_Window_Structural_Pillars")
+    if rubber:
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(rubber), rubber_mat), node_name="Round9_Individual_Window_Rubber_Seals")
+    if beads:
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(beads), bead_mat), node_name="Round9_Sliding_Sash_Metal_Beads")
+    if glass_verts and "side_window_glass" in mats:
+        glass_mesh = trimesh.Trimesh(
+            vertices=np.array(glass_verts, dtype=np.float64),
+            faces=np.array(glass_faces, dtype=np.int64),
+            process=False,
+        )
+        glass_mesh.visual = TextureVisuals(uv=np.array(glass_uv, dtype=np.float32), material=mats["side_window_glass"])
+        scene.add_geometry(glass_mesh, node_name="Round9_Individual_Sash_Dusk_Glass")
+
+
 def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: BusTheme, mats: dict[str, object]) -> None:
     # Paint/stripe ribbons belong on the upright scan's outer sheet metal.  The
     # narrower legacy donor side plane is deliberately retained for recessed
@@ -2865,6 +3046,16 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             pbr.roughnessFactor = .32
         elif name in {"reflector_body", "mirror_glass"}:
             pbr.metallicFactor = max(.75, pbr.metallicFactor or 0); pbr.roughnessFactor = min(.26, pbr.roughnessFactor or .3)
+        elif name == "IndividualSashDuskGlass":
+            # This manufactured glazing uses a colour/alpha reflection atlas but
+            # intentionally has no ORM texture.  Do not let the scan-atlas
+            # neutral-factor fallback turn it into perfectly rough metallic foil.
+            pbr.metallicFactor = 0.0
+            pbr.roughnessFactor = .035
+            mat.alphaMode = "BLEND"
+            mat.doubleSided = True
+            mat.emissiveTexture = None
+            mat.emissiveFactor = [0.0, 0.0, 0.0]
         elif pbr.baseColorTexture is not None and name not in {"LEDDestinationBoard", "DashboardGauges"}:
             # Embedded scan PBR maps (notably the curved Mint regional shell) carry
             # texel-level paint/glass/rubber response.  Keep scalar ORM factors neutral
@@ -2882,7 +3073,7 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             # warm filaments/LED dots, not large bloom-like white blobs; neon
             # cabin rails retain colour identity at only 32% emission strength.
             defaults = {
-                "LEDDestinationBoard": [.58, .58, .58], "HeadlightEmissive": [.46, .43, .32],
+                "LEDDestinationBoard": [.76, .76, .76], "HeadlightEmissive": [.46, .43, .32],
                 "AmberLamp": [.48, .22, .015], "RedTaillight": [.46, .025, .02],
                 "DashboardGauges": [.48, .48, .48],
             }
@@ -2906,6 +3097,7 @@ def build_bus(theme: BusTheme) -> Path:
         "plate_f": generate_plate(theme, out_dir, False),
         "plate_r": generate_plate(theme, out_dir, True),
         "gauges": generate_gauges(theme, out_dir),
+        "side_window_reflection": generate_side_window_reflection(theme, out_dir),
     }
     if theme.key == "emerald_express_bus":
         tex["curtain"] = generate_curtain_texture(out_dir)
@@ -2927,6 +3119,10 @@ def build_bus(theme: BusTheme) -> Path:
     # Lanka Ashok Leyland/Viking/Lynx-style bus rather than a generic regional coach.
     _add_lanka_ashok_front_details(scene, theme, mats)
     _add_theme_cc0_decor(scene, meta, theme, mats)
+    # Round-9 material/authenticity polish: bold separate sliding sashes and
+    # textured dusk-reflective glazing sit outside the upright scan surface,
+    # eliminating the continuous-black-band read without touching rig nodes.
+    _add_round9_window_authenticity_pass(scene, meta, theme, mats)
 
     model_path = VEHICLE_DIR / f"{theme.key}.glb"
     # Explicit normals are essential: trimesh otherwise writes POSITION/UV-only
@@ -3008,6 +3204,11 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
             "scan ORM textures receive mean-preserving occlusion/roughness breakup and subtle orange-peel normal variation instead of a uniformly smooth plastic clearcoat",
             "solid-color upright fascia, front bands, broad valance and side service stripes now use original procedural brushed-painted-metal textures with restrained grain, edge scuffs, wash streaks and lower road-dust accumulation",
             "front windshield opacity/metalness is reduced toward dielectric solar glass so driver, cabin depth and occupants remain visible without losing warm-sky specular response",
+        ],
+        "round9_visual_work": [
+            "individual sliding side-window sashes are rebuilt at the outer upright-scan surface with broad textured body-colour structural pillars, geometric rubber perimeter seals, slim metal sash beads, horizontal meeting rails and separate transparent dusk-reflective glass panes, eliminating the continuous-black-band read while preserving door apertures and rig nodes",
+            "destination-board artwork uses a wide aspect-correct 1536px canvas, larger high-contrast route numerals/English text, brighter trilingual lettering and a less destructive LED dot mask for 720p legibility without bloom",
+            "repeating pale vertical UV/panel artifacts in the procedural livery atlas and micro-normal grooves are substantially reduced; seams/rivets are subtler and less cadence-perfect",
         ],
         "upright_lanka_shells": HYBRID_SHELL_METADATA,
         "outputs": {

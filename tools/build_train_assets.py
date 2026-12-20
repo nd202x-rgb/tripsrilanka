@@ -108,7 +108,11 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
             # Forward+/Vulkan supplies real environment/key response, so the old
             # large Compatibility fill is reduced to a trace residue rather than
             # being the reason panel detail is visible.
-            trace = min(float(bounce), 0.04)
+            # Round-9: the round-8 trace fill was strong enough to suppress the
+            # scan's own directional shading, contributing to the critic's flat
+            # mint-green-wall locomotive read.  Keep only a whisper of fill for
+            # GL compatibility and let paint/normal/grime response carry shape.
+            trace = min(float(bounce), 0.018 if float(bounce) > .2 else 0.006)
             mat.emissiveFactor = [trace, trace * 0.935, trace * 0.825]
             # Painted/weathered metal: mostly dielectric, but not chalk-flat.
             # Round-4: the metro car body is nearly pure white in the scan and
@@ -123,9 +127,9 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
                 # metalness so diffuse livery/grime texture remains legible;
                 # this is asset-authored exposure control rather than a runtime
                 # albedo multiplier.
-                pbr.baseColorFactor = [0.64, 0.655, 0.67, 1.0]
-                pbr.metallicFactor = 0.16
-                pbr.roughnessFactor = 0.54
+                pbr.baseColorFactor = [0.55, 0.565, 0.585, 1.0]
+                pbr.metallicFactor = 0.08
+                pbr.roughnessFactor = 0.62
             else:
                 # The locomotive is intrinsically dark green/black.  High
                 # metallicness was suppressing diffuse reflected light and
@@ -133,8 +137,8 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
                 # Compatibility.  Use mostly dielectric weathered paint with a
                 # tighter clearcoat response so warm low-angle key light can
                 # separate panels, railings and roof equipment physically.
-                pbr.metallicFactor = 0.10
-                pbr.roughnessFactor = 0.42
+                pbr.metallicFactor = 0.06
+                pbr.roughnessFactor = 0.50
             if mat.normalTexture is not None:
                 mat.normalTexture.scale = 1.35
         elif name == "glass":
@@ -236,6 +240,88 @@ def _readable_body_texture(img: Image.Image, locomotive: bool) -> Image.Image:
     return out.filter(ImageFilter.UnsharpMask(radius=1.0, percent=20, threshold=4))
 
 
+def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Image.Image:
+    """Regrade/weather broad train paint islands without erasing scan shading.
+
+    The corrected round-8 textures preserved detail in the atlas, but large
+    connected side-panel UV islands still rendered as uniform mint or silver
+    slabs.  This pass identifies paint by colour rather than blindly noising the
+    whole texture.  It preserves the scan's luminance ratio (panel seams,
+    rivets, vent shading and baked occlusion), binds the hue toward weathered
+    green/light-grey paint, and adds deterministic broad wash/dust variation.
+    Dark glazing, blue-grey glass, yellow stripes, lamps, bogies and black unused
+    atlas regions are intentionally left alone.
+    """
+    arr = np.asarray(img.convert("RGB"), dtype=np.float32)
+    h, w = arr.shape[:2]
+    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    luma = r * .2126 + g * .7152 + b * .0722
+    chroma = arr.max(axis=2) - arr.min(axis=2)
+    rng = np.random.default_rng(9449 if locomotive else 9450)
+
+    def smooth_noise(cells_y: int, cells_x: int, scale: float) -> np.ndarray:
+        small = rng.normal(0.0, scale, (cells_y, cells_x)).astype(np.float32)
+        im = Image.fromarray(np.clip(small * 22.0 + 128.0, 0, 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR)
+        return (np.asarray(im).astype(np.float32) - 128.0) / 22.0
+
+    broad = smooth_noise(48, 48, 1.0)
+    vertical_wash = smooth_noise(96, 18, 1.0)
+    horizontal_wash = smooth_noise(18, 96, 1.0)
+    wash = vertical_wash * .62 + horizontal_wash * .38
+    fine = rng.normal(0.0, .35, (h, w)).astype(np.float32)
+    weather = np.clip(1.0 + broad * .078 + wash * .060 + fine * .026, .80, 1.19)
+    # Dust is sparse and tonal rather than a uniform black overlay.  Negative
+    # broad-noise areas become slightly dirtier, imitating rain/wash accumulation.
+    dust_alpha = np.clip((-broad - .16) * .095 + np.clip(wash, 0.0, None) * .046, 0.0, .30)
+
+    if locomotive:
+        # Mint/teal locomotive paint in the corrected atlas.  Exclude yellow
+        # railings/stripes and very dark mechanical regions with tight ratios.
+        mask = (g > r * 1.10) & (g > b * 1.035) & (g > 38.0) & (r < 135.0) & (b < 135.0)
+        target = np.array((49.0, 94.0, 69.0), dtype=np.float32)
+        dust = np.array((55.0, 48.0, 34.0), dtype=np.float32)
+        shade_lo, shade_hi = .46, 1.48
+    else:
+        # Bright neutral passenger-car paint only; blue-grey glazing and black
+        # window rectangles are below the luminance gate while yellow/blue trim
+        # fails the low-chroma gate.
+        mask = (luma > 92.0) & (chroma < 34.0)
+        target = np.array((136.0, 140.0, 143.0), dtype=np.float32)
+        dust = np.array((100.0, 87.0, 66.0), dtype=np.float32)
+        shade_lo, shade_hi = .55, 1.34
+
+    if np.count_nonzero(mask) > 128:
+        med = max(1.0, float(np.median(luma[mask])))
+        shade = np.clip(luma / med, shade_lo, shade_hi)
+        painted = target[None, None, :] * shade[:, :, None] * weather[:, :, None]
+        alpha_scalar = dust_alpha * (1.0 if locomotive else .55)
+        alpha_flat = alpha_scalar[mask][:, None]
+        arr[mask] = painted[mask] * (1.0 - alpha_flat) + dust[None, :] * alpha_flat
+
+    if locomotive:
+        # The locomotive atlas stores roof appliances, bogies, couplers and
+        # exposed running gear as neutral grey metal islands in the same body
+        # texture.  Round-8 left those islands comparatively clean even when the
+        # green paint was corrected.  Regrade only truly low-chroma metal (not
+        # blue-grey glazing or yellow railings) toward oily steel/oxidised dust,
+        # retaining the scan's strong luminance ratio for springs, bolts and
+        # coupler shapes.  This is deliberately weaker than the paint pass.
+        neutral = (chroma < 18.0) & (luma > 52.0) & (luma < 188.0)
+        if np.count_nonzero(neutral) > 128:
+            med_n = max(1.0, float(np.median(luma[neutral])))
+            shade_n = np.clip(luma / med_n, .48, 1.42)
+            steel_target = np.array((82.0, 80.0, 74.0), dtype=np.float32)
+            steel_dust = np.array((57.0, 47.0, 34.0), dtype=np.float32)
+            painted_n = steel_target[None, None, :] * shade_n[:, :, None] * weather[:, :, None]
+            alpha_flat_n = (dust_alpha * .48)[neutral][:, None]
+            arr[neutral] = painted_n[neutral] * (1.0 - alpha_flat_n) + steel_dust[None, :] * alpha_flat_n
+
+    # Recover fine scan/panel edges after hue binding.  This is a restrained
+    # sharpening operation, not a high-contrast vector grime overlay.
+    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    return out.filter(ImageFilter.UnsharpMask(radius=1.15, percent=32, threshold=4))
+
+
 def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool) -> None:
     """Replace embedded KTX2 train textures with readable PNG derivatives.
 
@@ -268,6 +354,11 @@ def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool) -> N
             mean_luma = float((probe[:, :, 0] * .2126 + probe[:, :, 1] * .7152 + probe[:, :, 2] * .0722).mean())
             if mean_luma < .11:
                 img = _readable_body_texture(img, locomotive)
+            # Round-9 semantic weathering is applied whether this build started
+            # from the pristine dark linear scan or the already exposure-corrected
+            # Godot extraction product.  Hue binding is shading-ratio based, so it
+            # does not erase panel/vent detail in either case.
+            img = _semantic_train_paint_weathering(img, locomotive)
         elif image_name == "rough0":
             # Tiny roughness/occlusion breakup prevents the broad side panels
             # reading as uniformly powder-coated plastic while preserving the

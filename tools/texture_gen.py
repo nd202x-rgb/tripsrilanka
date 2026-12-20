@@ -3187,6 +3187,440 @@ def generate_round8_environment_inputs(size: int = 1024) -> None:
     print("[texture_gen] Round-8 close foliage/contact/verge alpha inputs written.")
 
 
+def generate_round9_environment_inputs(size: int = 1024) -> None:
+    """Round-9 inputs: pinnate-palm surfaces, grounded vegetation, continuous microdetail.
+
+    The round-8 critic still rejected broad ribbon palms, glossy banana paddles,
+    isolated billboard grass on blank red verge, and featureless smooth asphalt in
+    close frames.  These textures are deterministic procedural drawing/noise only --
+    no fonts, scans, game captures or reference-image pixels.  They support original
+    geometry-authored pinnate coconut palms (many individual tapered leaflets rather
+    than alpha fans), soil-grounded grass clumps, continuous verge blends, asphalt
+    tar/crack/oil microdetail, facade streak grime and irregular contact decals.
+    """
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    def _bleed_transparent_colors(img: Image.Image) -> Image.Image:
+        try:
+            from scipy import ndimage  # BSD-3, build-time only
+        except Exception:
+            return img
+        arr = np.asarray(img, dtype=np.uint8).copy()
+        opaque = arr[:, :, 3] > 8
+        if not opaque.any() or opaque.all():
+            return img
+        _dist, indices = ndimage.distance_transform_edt(~opaque, return_indices=True)
+        nearest = (indices[0], indices[1])
+        for channel in range(3):
+            arr[:, :, channel] = arr[:, :, channel][nearest]
+        return Image.fromarray(arr, mode="RGBA")
+
+    def _save_rgba(rgb: np.ndarray, alpha: np.ndarray, filename: str, blur: float = 0.0) -> None:
+        rgba = np.dstack([np.clip(rgb, 0, 255), np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
+        img = Image.fromarray(rgba, mode="RGBA")
+        if blur > 0.0:
+            img = img.filter(ImageFilter.GaussianBlur(blur))
+        img.save(OUT_DIR / filename, format="PNG", optimize=True)
+
+    def _grain(w: int, h: int, seed: int) -> np.ndarray:
+        square = tileable_fbm(max(w, h), [(19, 0.42), (73, 0.34), (181, 0.24)], seed=seed)
+        return np.asarray(
+            Image.fromarray((square * 255).astype(np.uint8), mode="L").resize((w, h), Image.Resampling.BILINEAR),
+            dtype=np.float32,
+        ) / 255.0
+
+    # ---------------------------------------------------------- palm leaflet veins
+    # Opaque narrow leaflet surface: v=0 is the leaflet base, v=1 the pointed tip,
+    # u=0.5 the midrib.  Length gradient plus fine oblique vein striping; subtle
+    # yellowing at the tip reads correctly in warm low sun without emissive help.
+    w, h = 128, 256
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u = xx / w
+    v = yy / h
+    vein = 0.5 + 0.5 * np.sin((u * 34.0 + v * 9.0) * math.pi)
+    vein2 = 0.5 + 0.5 * np.sin((u * 34.0 - v * 9.0) * math.pi + 1.3)
+    vein_fine = (vein * vein2) ** 2.2
+    grain = _grain(w, h, 7101)
+    midrib = np.exp(-((u - 0.5) / 0.035) ** 2)
+    base = np.array([46.0, 72.0, 26.0])
+    tip = np.array([110.0, 116.0, 47.0])
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    for c in range(3):
+        rgb[:, :, c] = base[c] * (1.0 - v) + tip[c] * v
+    rgb *= (0.82 + vein_fine[:, :, None] * 0.20 + grain[:, :, None] * 0.14)
+    rgb += midrib[:, :, None] * np.array([10.0, 13.0, 5.0])
+    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").convert("RGBA").save(
+        OUT_DIR / "palm_leaflet_vein_round9.png", format="PNG", optimize=True)
+
+    # Dead/ dry leaflet variant for hanging skirt fronds: same structure, brown husk colors.
+    base = np.array([88.0, 58.0, 26.0])
+    tip = np.array([143.0, 104.0, 52.0])
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    for c in range(3):
+        rgb[:, :, c] = base[c] * (1.0 - v) + tip[c] * v
+    rgb *= (0.78 + vein_fine[:, :, None] * 0.26 + grain[:, :, None] * 0.16)
+    rgb += midrib[:, :, None] * np.array([12.0, 8.0, 3.0])
+    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").convert("RGBA").save(
+        OUT_DIR / "palm_leaflet_dead_round9.png", format="PNG", optimize=True)
+
+    # ---------------------------------------------------------- ringed trunk bark
+    # Tileable horizontally and vertically; v is along trunk height.  Coconut bark
+    # reads as grey-brown fibrous wood with regular leaf-scar rings, not pale beige.
+    w = h = 256
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u = xx / w
+    v = yy / h
+    grain = _grain(w, h, 7102)
+    ring_phase = (v * 7.0) % 1.0
+    ring = np.exp(-((ring_phase - 0.12) / 0.10) ** 2) * 0.55 + np.exp(-((ring_phase - 0.55) / 0.22) ** 2) * 0.18
+    fiber = 0.5 + 0.5 * np.sin((u * 46.0 + grain * 6.0) * math.pi)
+    shade = 0.62 + grain * 0.32 + fiber ** 3 * 0.14 - ring * 0.30
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 104 * shade + 12
+    rgb[:, :, 1] = 88 * shade + 10
+    rgb[:, :, 2] = 68 * shade + 8
+    # Ring shadow grooves.
+    groove = np.exp(-((ring_phase - 0.06) / 0.045) ** 2)
+    rgb *= (1.0 - groove[:, :, None] * 0.30)
+    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").convert("RGBA").save(
+        OUT_DIR / "palm_trunk_rings_round9.png", format="PNG", optimize=True)
+
+    # ---------------------------------------------------------- coconut husk
+    w = h = 128
+    grain = _grain(w, h, 7103)
+    fiber = 0.5 + 0.5 * np.sin((np.mgrid[0:h, 0:w][1].astype(np.float32) / w * 26.0 + grain * 5.0) * math.pi)
+    shade = 0.66 + grain * 0.28 + fiber ** 2 * 0.16
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 96 * shade + 16
+    rgb[:, :, 1] = 76 * shade + 12
+    rgb[:, :, 2] = 46 * shade + 8
+    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").convert("RGBA").save(
+        OUT_DIR / "coconut_husk_round9.png", format="PNG", optimize=True)
+
+    # ---------------------------------------------------------- grounded grass clump
+    # Denser than round-8 and, critically, the lowest 18% is a baked irregular
+    # soil/root mass so a single card no longer reads as a floating billboard strip.
+    tex = 512
+    rng = np.random.default_rng(7110)
+    img = Image.new("RGBA", (tex, tex), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img, "RGBA")
+    base_y = tex * 0.985
+
+    def _cubic(p0, p1, p2, p3, t):
+        uu = 1.0 - t
+        return uu*uu*uu*p0 + 3.0*uu*uu*t*p1 + 3.0*uu*t*t*p2 + t*t*t*p3
+
+    def _blade(x0, height, lean, bow, width, root, tipc, alpha):
+        p0 = np.array([x0, base_y], dtype=np.float32)
+        p1 = np.array([x0 + bow * 0.30, base_y - height * 0.36], dtype=np.float32)
+        p2 = np.array([x0 + lean * 0.62 + bow, base_y - height * 0.73], dtype=np.float32)
+        p3 = np.array([x0 + lean, base_y - height], dtype=np.float32)
+        steps = 11
+        pts = [_cubic(p0, p1, p2, p3, i / steps) for i in range(steps + 1)]
+        for i in range(steps):
+            t_mid = (i + 0.5) / steps
+            a = pts[i]
+            b = pts[i + 1]
+            tangent = b - a
+            length = float(np.linalg.norm(tangent))
+            if length < 0.05:
+                continue
+            normal = np.array([-tangent[1], tangent[0]], dtype=np.float32) / length
+            wa = width * ((1.0 - i / steps) ** 0.8) + 0.15
+            wb = width * ((1.0 - (i + 1) / steps) ** 0.8) + 0.15
+            col = tuple(int(root[c] * (1.0 - t_mid) + tipc[c] * t_mid) for c in range(3))
+            draw.polygon([
+                (float(a[0] + normal[0] * wa), float(a[1] + normal[1] * wa)),
+                (float(b[0] + normal[0] * wb), float(b[1] + normal[1] * wb)),
+                (float(b[0] - normal[0] * wb), float(b[1] - normal[1] * wb)),
+                (float(a[0] - normal[0] * wa), float(a[1] - normal[1] * wa)),
+            ], fill=(*col, alpha))
+
+    for _i in range(170):
+        x0 = tex * (0.5 + rng.uniform(-0.36, 0.36))
+        height = tex * rng.uniform(0.42, 0.90)
+        lean = tex * rng.uniform(-0.27, 0.27)
+        bow = tex * rng.uniform(-0.10, 0.10)
+        width = rng.uniform(1.3, 2.9)
+        shade = rng.uniform(0.80, 1.16)
+        root = (int(40 * shade), int(55 * shade), int(22 * shade))
+        tipc = (int(100 * shade), int(110 * shade), int(50 * shade))
+        if rng.random() < 0.22:  # dry/yellowing blades mixed in
+            root = (int(72 * shade), int(52 * shade), int(24 * shade))
+            tipc = (int(148 * shade), int(112 * shade), int(52 * shade))
+        _blade(x0, height, lean, bow, width, root, tipc, int(rng.uniform(215, 255)))
+    # Baked soil/root base: irregular dark mound along the bottom so cards ground
+    # visually even before any separate contact decal is added.
+    for _ in range(90):
+        cx = tex * (0.5 + rng.uniform(-0.38, 0.38))
+        cy = tex * rng.uniform(0.86, 0.995)
+        rx = rng.uniform(8, 30)
+        ry = rx * rng.uniform(0.30, 0.55)
+        shade = rng.uniform(0.7, 1.15)
+        col = (int(58 * shade), int(42 * shade), int(26 * shade), int(rng.uniform(170, 235)))
+        draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=col)
+    for _ in range(160):  # granular grit over the mound
+        cx = tex * (0.5 + rng.uniform(-0.40, 0.40))
+        cy = tex * rng.uniform(0.87, 1.0)
+        rr = rng.uniform(0.5, 1.8)
+        shade = rng.uniform(48, 118)
+        draw.ellipse([cx - rr, cy - rr * 0.7, cx + rr, cy + rr * 0.7],
+                     fill=(int(shade), int(shade * 0.74), int(shade * 0.47), int(rng.uniform(110, 200))))
+    img = _bleed_transparent_colors(img.filter(ImageFilter.GaussianBlur(0.15)))
+    img.save(OUT_DIR / "grass_clump_grounded_round9.png", format="PNG", optimize=True)
+
+    # ---------------------------------------------------------- verge continuous blend
+    # Horizontal 4m-strip texture: left/right tileable, laterite red soil mottling
+    # into grass/weed cover with a ragged alpha-feathered upper edge.  This is the
+    # continuous base layer that isolated billboards were missing on the red verge.
+    w, h = size, size // 4
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 7120)
+    macro = tileable_fbm(w, [(7, 0.55), (29, 0.45)], seed=7121)
+    macro_img = np.asarray(Image.fromarray((macro * 255).astype(np.uint8), mode="L").resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+    # v=0 asphalt/road side, v=1 open verge.  Soil dominates low v, grass high v,
+    # with a noise-ragged boundary rather than a straight line.
+    boundary = 0.42 + (macro_img - 0.5) * 0.35
+    grass_cover = np.clip((yn - boundary) * 6.0, 0.0, 1.0)
+    soil_shade = 0.72 + grain * 0.34
+    soil = np.zeros((h, w, 3), dtype=np.float32)
+    soil[:, :, 0] = 116 * soil_shade
+    soil[:, :, 1] = 62 * soil_shade
+    soil[:, :, 2] = 38 * soil_shade
+    grass_shade = 0.70 + grain * 0.36
+    grass = np.zeros((h, w, 3), dtype=np.float32)
+    grass[:, :, 0] = 56 * grass_shade
+    grass[:, :, 1] = 74 * grass_shade
+    grass[:, :, 2] = 30 * grass_shade
+    rgb = soil * (1.0 - grass_cover[:, :, None]) + grass * grass_cover[:, :, None]
+    # Speckle stones/organic litter across both zones.
+    rng = np.random.default_rng(7122)
+    img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").convert("RGBA")
+    draw = ImageDraw.Draw(img, "RGBA")
+    for _ in range(700):
+        cx = rng.uniform(0, w)
+        cy = rng.uniform(0, h)
+        rr = rng.uniform(0.6, 2.6)
+        if cy / h < boundary[0, int(min(max(cx, 0), w - 1))]:
+            col = (int(rng.uniform(90, 150)), int(rng.uniform(60, 92)), int(rng.uniform(36, 58)), int(rng.uniform(90, 170)))
+        else:
+            col = (int(rng.uniform(38, 80)), int(rng.uniform(58, 100)), int(rng.uniform(22, 42)), int(rng.uniform(90, 170)))
+        draw.ellipse([cx - rr, cy - rr * 0.75, cx + rr, cy + rr * 0.75], fill=col)
+    # Ragged alpha: opaque across the strip body, feathered at the far grass edge so
+    # strips blend into existing terrain instead of ending in a hard texture line.
+    alpha = np.ones((h, w), dtype=np.float32) * 0.96
+    fade = np.clip((1.0 - yn) / 0.16, 0.0, 1.0)  # small fade at road-side edge too
+    far = np.clip((yn - 0.86) / 0.14, 0.0, 1.0)
+    alpha *= (1.0 - far * 0.85) * (0.55 + 0.45 * fade)
+    alpha *= 0.90 + grain * 0.10
+    arr = np.asarray(img, dtype=np.uint8).copy()
+    arr[:, :, 3] = (np.clip(alpha, 0, 1) * 255).astype(np.uint8)
+    Image.fromarray(arr, mode="RGBA").save(OUT_DIR / "verge_laterite_grass_blend_round9.png", format="PNG", optimize=True)
+
+    # ---------------------------------------------------------- tar seam strip
+    # Horizontal tileable strip, v center is the seam; irregular width/edges, alpha
+    # feathered.  Dark but not pure black so it reads as bitumen repair, not paint.
+    w, h = size, size // 8
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 7130)
+    wander = (tileable_fbm(w, [(5, 0.7), (23, 0.3)], seed=7131) - 0.5) * 0.34
+    wander_img = np.asarray(Image.fromarray(((wander + 0.5) * 255).astype(np.uint8), mode="L").resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0 - 0.5
+    center = 0.5 + wander_img * 0.9
+    width_profile = 0.10 + grain * 0.10
+    d = np.abs(yn - center) / width_profile
+    alpha = np.clip(1.0 - d, 0.0, 1.0) ** 1.6 * 0.78
+    # Occasional wider blobs where the seam was overpoured.
+    rng = np.random.default_rng(7132)
+    for _ in range(9):
+        cx = rng.uniform(0.02, 0.98)
+        blob = np.exp(-(((xn - cx) / rng.uniform(0.015, 0.05)) ** 2 + ((yn - 0.5) / rng.uniform(0.18, 0.4)) ** 2) * 2.2)
+        alpha = np.maximum(alpha, blob * rng.uniform(0.35, 0.6))
+    alpha *= 0.82 + grain * 0.18
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 26 + grain * 14
+    rgb[:, :, 1] = 24 + grain * 12
+    rgb[:, :, 2] = 22 + grain * 10
+    _save_rgba(rgb, np.clip(alpha, 0, 0.80), "tar_seam_strip_round9.png", 0.3)
+
+    # ---------------------------------------------------------- branching cracks
+    tex = 512
+    rng = np.random.default_rng(7140)
+    img = Image.new("RGBA", (tex, tex), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img, "RGBA")
+
+    def _crack(x, y, ang, length, width, depth):
+        if depth <= 0 or length < 6:
+            return
+        steps = int(length / 9)
+        px, py = x, y
+        for _i in range(steps):
+            ang += rng.uniform(-0.45, 0.45)
+            seg = rng.uniform(6, 12)
+            nx = px + math.cos(ang) * seg
+            ny = py + math.sin(ang) * seg
+            ww = max(width * rng.uniform(0.7, 1.2), 0.6)
+            shade = rng.uniform(14, 34)
+            draw.line([(px, py), (nx, ny)], fill=(int(shade), int(shade * 0.92), int(shade * 0.85), int(rng.uniform(150, 220))), width=max(int(ww), 1))
+            if rng.random() < 0.30:
+                _crack(px, py, ang + rng.choice([-1, 1]) * rng.uniform(0.6, 1.4), length * rng.uniform(0.3, 0.55), width * 0.6, depth - 1)
+            px, py = nx, ny
+
+    for _ in range(7):
+        _crack(rng.uniform(tex * 0.2, tex * 0.8), rng.uniform(tex * 0.2, tex * 0.8), rng.uniform(0, math.tau), rng.uniform(90, 190), rng.uniform(1.4, 2.6), 3)
+    # Faint weathering halo around cracks so they sit in the asphalt rather than on it.
+    rgb_arr = np.zeros((tex, tex, 3), dtype=np.float32) + 22.0
+    alpha_arr = np.asarray(img, dtype=np.uint8)[:, :, 3].astype(np.float32) / 255.0
+    halo = np.asarray(Image.fromarray((alpha_arr * 255).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(3.0)), dtype=np.float32) / 255.0
+    alpha_out = np.clip(alpha_arr * 0.85 + halo * 0.20, 0, 1)
+    img_out = _bleed_transparent_colors(Image.fromarray(np.dstack([
+        np.clip(rgb_arr, 0, 255), alpha_out * 255]).astype(np.uint8), mode="RGBA"))
+    img_out.save(OUT_DIR / "asphalt_crack_branch_round9.png", format="PNG", optimize=True)
+
+    # ---------------------------------------------------------- oil stains
+    tex = 512
+    rng = np.random.default_rng(7150)
+    yy, xx = np.mgrid[0:tex, 0:tex].astype(np.float32)
+    xn = xx / tex
+    yn = yy / tex
+    grain = _grain(tex, tex, 7151)
+    alpha = np.zeros((tex, tex), dtype=np.float32)
+    rgb = np.zeros((tex, tex, 3), dtype=np.float32)
+    for _ in range(11):
+        cx, cy = rng.uniform(0.15, 0.85, 2)
+        sx = rng.uniform(0.04, 0.16)
+        sy = sx * rng.uniform(0.55, 1.1)
+        strength = rng.uniform(0.3, 0.75)
+        blob = np.exp(-(((xn - cx) / sx) ** 2 + ((yn - cy) / sy) ** 2) * rng.uniform(1.8, 3.2))
+        alpha = np.maximum(alpha, blob * strength)
+        drip_ang = rng.uniform(0, math.tau)
+        for k in range(4):  # small radial drips
+            dd = rng.uniform(0.5, 1.6)
+            dcx = cx + math.cos(drip_ang + k) * sx * dd * 1.8
+            dcy = cy + math.sin(drip_ang + k) * sy * dd * 1.8
+            alpha = np.maximum(alpha, np.exp(-(((xn - dcx) / (sx * 0.3)) ** 2 + ((yn - dcy) / (sy * 0.3)) ** 2) * 2.4) * strength * 0.4)
+    alpha *= 0.78 + grain * 0.22
+    rgb[:, :, 0] = 18 + grain * 10
+    rgb[:, :, 1] = 17 + grain * 9
+    rgb[:, :, 2] = 19 + grain * 11  # faint blue-brown cast of aged bitumen oil
+    _save_rgba(rgb, np.clip(alpha, 0, 0.72), "oil_stain_cluster_round9.png", 0.4)
+
+    # ---------------------------------------------------------- wall streak grime
+    # Vertical decal for facades: rain streaks running down from sills/parapets,
+    # alpha feathered, warmer dust near the bottom.  Tileable horizontally.
+    w, h = size // 2, size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 7160)
+    alpha = np.zeros((h, w), dtype=np.float32)
+    rng = np.random.default_rng(7161)
+    for _ in range(26):
+        cx = rng.uniform(0.02, 0.98)
+        start = rng.uniform(0.0, 0.35)
+        length = rng.uniform(0.2, 0.85)
+        width = rng.uniform(0.004, 0.016)
+        intensity = rng.uniform(0.10, 0.30)
+        vertical = np.clip((yn - start) / max(length, 1e-4), 0, 1)
+        envelope = np.exp(-((xn - cx) / width) ** 2) * np.clip((yn - start) * 30.0, 0, 1) * np.clip(1.0 - vertical, 0, 1) ** 0.7
+        alpha = np.maximum(alpha, envelope * intensity)
+    base_grime = np.exp(-(1.0 - yn) ** 2 * 4.0) * 0.10
+    alpha = (alpha + base_grime) * (0.75 + grain * 0.25)
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 44 + grain * 16
+    rgb[:, :, 1] = 38 + grain * 13
+    rgb[:, :, 2] = 30 + grain * 10
+    _save_rgba(rgb, np.clip(alpha, 0, 0.44), "wall_streak_grime_round9.png", 0.25)
+
+    # ---------------------------------------------------------- round-9 contact decals
+    # Irregular noise-modulated replacements for the round-8 decals the critic called
+    # "decal-like": no uniform fill, broken edges, and the broad underside component
+    # is weaker than the localized pressure points.
+    w, h = size, size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 7170)
+    grain2 = _grain(w, h, 7171)
+    ex = np.abs((xn - 0.5) / 0.44)
+    ey = np.abs((yn - 0.5) / 0.31)
+    body = np.clip(1.0 - (ex ** 4.4 + ey ** 4.4), 0.0, 1.0)
+    alpha = body * 0.09 * (0.4 + grain * 0.6)
+    for tx in (0.15, 0.85):
+        for ty in (0.24, 0.76):
+            d = ((xn - tx) / 0.052) ** 2 + ((yn - ty) / 0.09) ** 2
+            alpha += np.exp(-d * 3.0) * 0.46 * (0.72 + grain2 * 0.28)
+    # Ragged edge erosion: erase random bites so the decal never reads as a rectangle.
+    erosion = np.clip((grain - 0.42) * 2.4, 0.35, 1.0)
+    alpha *= erosion
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 15 + grain * 7
+    rgb[:, :, 1] = 13 + grain * 6
+    rgb[:, :, 2] = 11 + grain * 5
+    _save_rgba(rgb, np.clip(alpha, 0, 0.58), "vehicle_contact_shadow_round9.png", 0.22)
+
+    w = h = size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 7172)
+    alpha = np.zeros((h, w), dtype=np.float32)
+    for cx, cy, ang in ((0.42, 0.46, -0.22), (0.60, 0.55, 0.17)):
+        ca, sa = math.cos(ang), math.sin(ang)
+        lx = (xn - cx) * ca - (yn - cy) * sa
+        ly = (xn - cx) * sa + (yn - cy) * ca
+        alpha += np.exp(-((lx / 0.088) ** 2 + (ly / 0.033) ** 2) * 2.9) * 0.52
+    alpha *= (0.66 + grain * 0.34) * np.clip((grain - 0.38) * 2.6, 0.4, 1.0)
+    rgb = np.zeros((h, w, 3), dtype=np.float32) + np.array([16.0, 13.0, 10.0])
+    _save_rgba(rgb, np.clip(alpha, 0, 0.62), "pedestrian_contact_shadow_round9.png", 0.16)
+
+    w, h = size, size // 4
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 7173)
+    alpha = np.exp(-((yn - 0.52) / 0.085) ** 2) * 0.07 * grain
+    for tx, sx in ((0.07, 0.024), (0.135, 0.02), (0.33, 0.024), (0.395, 0.02), (0.61, 0.024), (0.675, 0.02), (0.87, 0.024), (0.935, 0.02)):
+        d = ((xn - tx) / sx) ** 2 + ((yn - 0.52) / 0.135) ** 2
+        alpha += np.exp(-d * 2.9) * 0.42 * (0.7 + grain * 0.3)
+    rgb = np.zeros((h, w, 3), dtype=np.float32) + np.array([14.0, 12.0, 10.0])
+    _save_rgba(rgb, np.clip(alpha, 0, 0.56), "train_bogie_contact_shadow_round9.png", 0.18)
+
+    # ---------------------------------------------------------- weathered concrete
+    w = h = 512
+    grain = _grain(w, h, 7180)
+    macro = tileable_fbm(w, [(5, 0.5), (31, 0.5)], seed=7181)
+    shade = 0.68 + grain * 0.26 + (macro - 0.5) * 0.22
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 138 * shade
+    rgb[:, :, 1] = 132 * shade
+    rgb[:, :, 2] = 120 * shade
+    img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").convert("RGBA")
+    draw = ImageDraw.Draw(img, "RGBA")
+    rng = np.random.default_rng(7182)
+    for _ in range(40):  # pits and small spalls
+        cx, cy = rng.uniform(0, w, 2)
+        rr = rng.uniform(1, 5)
+        draw.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=(70, 66, 58, int(rng.uniform(60, 130))))
+    for _ in range(8):  # thin shrinkage cracks
+        x, y = rng.uniform(0, w), rng.uniform(0, h)
+        ang = rng.uniform(0, math.tau)
+        pts = [(x, y)]
+        for _s in range(8):
+            ang += rng.uniform(-0.5, 0.5)
+            x += math.cos(ang) * rng.uniform(6, 14)
+            y += math.sin(ang) * rng.uniform(6, 14)
+            pts.append((x, y))
+        draw.line(pts, fill=(72, 68, 60, 110), width=1)
+    img.save(OUT_DIR / "concrete_weathered_round9.png", format="PNG", optimize=True)
+
+    configure_world_texture_imports()
+    print("[texture_gen] Round-9 palm/grounding/microdetail inputs written.")
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"[texture_gen] Generating PBR world textures into {OUT_DIR} ...")

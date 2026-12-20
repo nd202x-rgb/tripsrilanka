@@ -170,18 +170,18 @@
         }
       },
       "verification": {
-        "bytes": 1511108,
+        "bytes": 1567064,
         "extents_xyz": [
           1.76,
           1.48,
           4.48
         ],
         "min_y": -0.0,
-        "geometry_count": 5,
-        "normal_primitives": 5,
-        "tangent_primitives": 5,
-        "primitive_count": 5,
-        "image_count": 3
+        "geometry_count": 9,
+        "normal_primitives": 9,
+        "tangent_primitives": 9,
+        "primitive_count": 9,
+        "image_count": 4
       }
     },
     "assets/models/traffic/suzuki_alto.glb": {
@@ -274,18 +274,18 @@
         }
       },
       "verification": {
-        "bytes": 1390368,
+        "bytes": 1432876,
         "extents_xyz": [
           1.48,
           1.47,
           3.4
         ],
         "min_y": 0.0,
-        "geometry_count": 5,
-        "normal_primitives": 5,
-        "tangent_primitives": 5,
-        "primitive_count": 5,
-        "image_count": 3
+        "geometry_count": 9,
+        "normal_primitives": 9,
+        "tangent_primitives": 9,
+        "primitive_count": 9,
+        "image_count": 4
       }
     },
     "assets/models/traffic/toyota_hiace.glb": {
@@ -378,18 +378,18 @@
         }
       },
       "verification": {
-        "bytes": 1386712,
+        "bytes": 1415648,
         "extents_xyz": [
           1.7,
           1.98,
           4.7
         ],
         "min_y": -0.0,
-        "geometry_count": 5,
-        "normal_primitives": 5,
-        "tangent_primitives": 5,
-        "primitive_count": 5,
-        "image_count": 3
+        "geometry_count": 9,
+        "normal_primitives": 9,
+        "tangent_primitives": 9,
+        "primitive_count": 9,
+        "image_count": 4
       }
     },
     "assets/models/traffic/lorry_truck.glb": {
@@ -482,18 +482,18 @@
         }
       },
       "verification": {
-        "bytes": 2884604,
+        "bytes": 2926824,
         "extents_xyz": [
           2.15,
           2.95,
           6.2
         ],
         "min_y": 0.0,
-        "geometry_count": 5,
-        "normal_primitives": 5,
-        "tangent_primitives": 5,
-        "primitive_count": 5,
-        "image_count": 3
+        "geometry_count": 9,
+        "normal_primitives": 9,
+        "tangent_primitives": 9,
+        "primitive_count": 9,
+        "image_count": 4
       }
     },
     "assets/models/traffic/motorcycle.glb": {
@@ -565,18 +565,18 @@
         }
       },
       "verification": {
-        "bytes": 1956352,
+        "bytes": 2010120,
         "extents_xyz": [
           0.72,
           1.15,
           2.05
         ],
         "min_y": 0.0,
-        "geometry_count": 3,
-        "normal_primitives": 3,
-        "tangent_primitives": 3,
-        "primitive_count": 3,
-        "image_count": 3
+        "geometry_count": 5,
+        "normal_primitives": 5,
+        "tangent_primitives": 5,
+        "primitive_count": 5,
+        "image_count": 4
       }
     },
     "assets/models/traffic/sltb_city_bus.glb": {
@@ -669,18 +669,18 @@
         }
       },
       "verification": {
-        "bytes": 1415912,
+        "bytes": 1448308,
         "extents_xyz": [
           2.38,
           3.05,
           9.75
         ],
         "min_y": 0.0,
-        "geometry_count": 5,
-        "normal_primitives": 5,
-        "tangent_primitives": 5,
-        "primitive_count": 5,
-        "image_count": 3
+        "geometry_count": 9,
+        "normal_primitives": 9,
+        "tangent_primitives": 9,
+        "primitive_count": 9,
+        "image_count": 4
       }
     },
     "assets/models/traffic/classic_indian_sedan.glb": {
@@ -773,18 +773,18 @@
         }
       },
       "verification": {
-        "bytes": 1409632,
+        "bytes": 1415120,
         "extents_xyz": [
           1.7,
           1.58,
           4.35
         ],
         "min_y": 0.0,
-        "geometry_count": 5,
-        "normal_primitives": 5,
-        "tangent_primitives": 5,
-        "primitive_count": 5,
-        "image_count": 3
+        "geometry_count": 9,
+        "normal_primitives": 9,
+        "tangent_primitives": 9,
+        "primitive_count": 9,
+        "image_count": 4
       }
     },
     "assets/models/vehicles/mint_auto_rickshaw.glb": {
@@ -862,18 +862,18 @@
         }
       },
       "verification": {
-        "bytes": 1512060,
+        "bytes": 1547824,
         "extents_xyz": [
           1.38,
           1.74,
           2.54
         ],
         "min_y": 0.0,
-        "geometry_count": 4,
-        "normal_primitives": 4,
-        "tangent_primitives": 4,
-        "primitive_count": 4,
-        "image_count": 3
+        "geometry_count": 7,
+        "normal_primitives": 7,
+        "tangent_primitives": 7,
+        "primitive_count": 7,
+        "image_count": 4
       }
     },
     "assets/models/passengers/waiting_pedestrian_man.glb": {
@@ -899,7 +899,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1194672,
+        "bytes": 1143384,
         "extents_xyz": [
           0.6891,
           1.83,
@@ -936,7 +936,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1168324,
+        "bytes": 1126084,
         "extents_xyz": [
           0.7588,
           1.75,
@@ -973,7 +973,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1766532,
+        "bytes": 1653776,
         "extents_xyz": [
           0.9268,
           1.72,
@@ -1010,7 +1010,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1222348,
+        "bytes": 1126360,
         "extents_xyz": [
           0.5795,
           1.68,
@@ -1047,7 +1047,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1176148,
+        "bytes": 1026968,
         "extents_xyz": [
           0.5031,
           1.7,
@@ -1084,7 +1084,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1450748,
+        "bytes": 1304188,
         "extents_xyz": [
           0.6574,
           1.6,
@@ -1121,7 +1121,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1344844,
+        "bytes": 1181416,
         "extents_xyz": [
           0.6632,
           1.68,
@@ -1151,7 +1151,7 @@
         ]
       },
       "verification": {
-        "bytes": 3043712,
+        "bytes": 3043748,
         "extents_xyz": [
           1.3766,
           1.8,

@@ -12,6 +12,11 @@ extends RefCounted
 static func tune_vehicle_materials(root: Node, source_model_path: String = "") -> void:
 	if root == null:
 		return
+	# Headless dummy-renderer validation only parses/instantiates scripts: visual
+	# material tuning has no effect there but emits hundreds of null-mesh surface
+	# warnings.  Skip the pass in that mode only; xvfb/GL rendering is unchanged.
+	if DisplayServer.get_name() == "headless":
+		return
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
