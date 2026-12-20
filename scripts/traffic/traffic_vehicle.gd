@@ -87,7 +87,7 @@ func _load_model() -> void:
 	if packed == null:
 		return
 	_visual = packed.instantiate() as Node3D
-	VehicleMaterialTuner.tune_vehicle_materials(_visual)
+	VehicleMaterialTuner.tune_vehicle_materials(_visual, model_path)
 	_visual.name = "TrafficModel"
 	add_child(_visual)
 	VehicleMaterialTuner.add_contact_shadow_card(self, length_m, width_m)

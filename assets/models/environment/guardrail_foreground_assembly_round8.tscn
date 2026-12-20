@@ -1,0 +1,27 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/guardrail_w_beam_segment_round7.glb" id="1_guardrail_w_beam_segment"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/guardrail_post_weeded_detail_round8.glb" id="2_guardrail_post_weeded_de"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/road_shoulder_edge_grime_strip_round8.glb" id="3_road_shoulder_edge_grime"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/dense_dry_bunchgrass_strip_round8.glb" id="4_dense_dry_bunchgrass_str"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/leaf_litter_patch_round7.glb" id="5_leaf_litter_patch_round7"]
+
+[node name="guardrail_foreground_assembly_round8" type="Node3D"]
+
+[node name="GuardrailBeam" parent="." instance=ExtResource("1_guardrail_w_beam_segment")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.000, 0.000)
+
+[node name="WeededPostA" parent="." instance=ExtResource("2_guardrail_post_weeded_de")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, -1.180, 0.000, 0.100)
+
+[node name="WeededPostB" parent="." instance=ExtResource("2_guardrail_post_weeded_de")]
+transform = Transform3D(0.943168, 0, -0.113727, 0, 0.950000, 0, 0.113727, 0, 0.943168, 1.180, 0.000, 0.100)
+
+[node name="ShoulderGrime" parent="." instance=ExtResource("3_road_shoulder_edge_grime")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.006, 0.550)
+
+[node name="DryGrassSeam" parent="." instance=ExtResource("4_dense_dry_bunchgrass_str")]
+transform = Transform3D(0.520000, 0, -0.000000, 0, 0.520000, 0, 0.000000, 0, 0.520000, 0.000, 0.000, 0.920)
+
+[node name="LitterAccent" parent="." instance=ExtResource("5_leaf_litter_patch_round7")]
+transform = Transform3D(0.726600, 0, -0.612007, 0, 0.950000, 0, 0.612007, 0, 0.726600, -0.650, 0.000, 0.420)

@@ -129,7 +129,7 @@ func setup_vehicle(vid: String) -> void:
 		if packed != null:
 			var inst: Node3D = packed.instantiate() as Node3D
 			inst.name = "VehicleModel"
-			VehicleMaterialTuner.tune_vehicle_materials(inst)
+			VehicleMaterialTuner.tune_vehicle_materials(inst, model_path)
 			visual_root.add_child(inst)
 			var collision_size: Vector3 = spec.get("collision_size", Vector3(1.8, 2.0, 5.0)) as Vector3
 			VehicleMaterialTuner.add_contact_shadow_card(visual_root, collision_size.z, collision_size.x)

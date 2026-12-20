@@ -1,0 +1,36 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_palm_realistic_a_round8_olive.glb" id="1_coconut_palm_realistic_a"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/palm_base_contact_card_round7.glb" id="2_palm_base_contact_card_r"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/palm_base_litter_ring_round7.glb" id="3_palm_base_litter_ring_ro"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/dense_tropical_grass_strip_round8.glb" id="4_dense_tropical_grass_str"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/fern_undergrowth_cluster_round8.glb" id="5_fern_undergrowth_cluster"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/leaf_litter_patch_round7.glb" id="6_leaf_litter_patch_round7"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/grass_clump.glb" id="7_grass_clump"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/mossy_rocks.glb" id="8_mossy_rocks"]
+
+[node name="hero_coconut_palm_cluster_round8_a" type="Node3D"]
+
+[node name="OliveCoconutPalm" parent="." instance=ExtResource("1_coconut_palm_realistic_a")]
+transform = Transform3D(0.983844, 0, -0.179030, 0, 1.000000, 0, 0.179030, 0, 0.983844, 0.000, 0.000, 0.000)
+
+[node name="PalmContact" parent="." instance=ExtResource("2_palm_base_contact_card_r")]
+transform = Transform3D(0.955336, 0, -0.295520, 0, 1.000000, 0, 0.295520, 0, 0.955336, 0.000, 0.006, 0.000)
+
+[node name="PalmFallenFronds" parent="." instance=ExtResource("3_palm_base_litter_ring_ro")]
+transform = Transform3D(0.975897, 0, 0.218230, 0, 1.000000, 0, -0.218230, 0, 0.975897, 0.030, 0.010, -0.020)
+
+[node name="DenseGrassSouth" parent="." instance=ExtResource("4_dense_tropical_grass_str")]
+transform = Transform3D(0.438283, 0, -0.195725, 0, 0.480000, 0, 0.195725, 0, 0.438283, 0.360, 0.000, 0.650)
+
+[node name="FernAccent" parent="." instance=ExtResource("5_fern_undergrowth_cluster")]
+transform = Transform3D(0.596756, 0, 0.326009, 0, 0.680000, 0, -0.326009, 0, 0.596756, -0.720, 0.000, 0.540)
+
+[node name="FineLitter" parent="." instance=ExtResource("6_leaf_litter_patch_round7")]
+transform = Transform3D(0.714851, 0, -0.900826, 0, 1.150000, 0, 0.900826, 0, 0.714851, -0.340, 0.000, -0.550)
+
+[node name="ScanGrassA" parent="." instance=ExtResource("7_grass_clump")]
+transform = Transform3D(0.945254, 0, -0.094842, 0, 0.950000, 0, 0.094842, 0, 0.945254, 0.950, 0.030, -0.400)
+
+[node name="MossyRockAccent" parent="." instance=ExtResource("8_mossy_rocks")]
+transform = Transform3D(0.431958, 0, 0.444761, 0, 0.620000, 0, -0.444761, 0, 0.431958, -0.950, 0.030, -0.520)

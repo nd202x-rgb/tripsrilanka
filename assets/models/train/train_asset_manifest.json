@@ -2,7 +2,7 @@
   "generator": "tools/build_train_assets.py",
   "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest wheel vertex at Y=0",
   "license_summary": "Inputs are tevy.dev CC0/public-domain LOD0 train models, staged in dequantized form.",
-  "texture_note": "Original embedded KTX2/BasisU textures are intentionally preserved; lossy recompression or trimesh export would destroy them.",
+  "texture_note": "KTX2/BasisU source textures are decoded once at build time into PNG derivatives so exposure-safe albedo/roughness correction can be baked into the runtime GLB; geometry, pivots and hierarchy remain byte-identical.",
   "outputs": {
     "assets/models/train/diesel_locomotive.glb": {
       "kind": "detailed grimy diesel locomotive LOD0",
@@ -11,16 +11,17 @@
       "source_sha256": "db2106b04d8784d5b6ba636556763cf447963f9298e242dad7142a09fc41d016",
       "license": "CC0/public domain (tevy.dev)",
       "normalization": {
-        "method": "single-root transform patched; geometry, pivots and KTX2 textures preserved byte-for-byte",
-        "material_readability": "body baseColor reused as 55.0% warm bounce emissive; strengthened normal response; restrained non-clipping lamps; translucent lifted glass; legible dark chrome",
+        "method": "single-root transform patched; geometry, pivots and hierarchy preserved while textures are replaced with corrected PNG derivatives",
+        "material_readability": "trace warm fill only; strengthened normal response; exposure-safe grey passenger-car paint; mostly dielectric locomotive clearcoat; restrained non-clipping lamps; alpha-blended lifted glass without GL transmission whiteout; legible dark chrome",
         "yaw_degrees": 180.0,
         "ground_translation_y": -0.6060456120179509,
         "source_min_y": 0.6060456120179509,
         "scale": "unchanged real-world source scale",
-        "tangents": "MikkTSpace TANGENT attributes generated with gltf-transform; hierarchy/KTX2 textures preserved"
+        "tangents": "MikkTSpace TANGENT attributes generated with gltf-transform; hierarchy preserved",
+        "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
       },
       "verification": {
-        "bytes": 6099440,
+        "bytes": 7590536,
         "extents_xyz": [
           3.3791,
           4.6602,
@@ -35,7 +36,7 @@
         "material_count": 7,
         "image_count": 3,
         "image_mime_types": [
-          "image/ktx2"
+          "image/png"
         ],
         "tangent_primitives": 11,
         "wheelset_nodes": 12,
@@ -49,16 +50,17 @@
       "source_sha256": "ace04b767bb2521f1e9bf58fd2ad422cfdeb1a715712a891279dbc1717a84fec",
       "license": "CC0/public domain (tevy.dev)",
       "normalization": {
-        "method": "single-root transform patched; geometry, pivots and KTX2 textures preserved byte-for-byte",
-        "material_readability": "body baseColor reused as 11.5% warm bounce emissive; strengthened normal response; restrained non-clipping lamps; translucent lifted glass; legible dark chrome",
+        "method": "single-root transform patched; geometry, pivots and hierarchy preserved while textures are replaced with corrected PNG derivatives",
+        "material_readability": "trace warm fill only; strengthened normal response; exposure-safe grey passenger-car paint; mostly dielectric locomotive clearcoat; restrained non-clipping lamps; alpha-blended lifted glass without GL transmission whiteout; legible dark chrome",
         "yaw_degrees": 180.0,
         "ground_translation_y": -0.6059587533073518,
         "source_min_y": 0.6059587533073518,
         "scale": "unchanged real-world source scale",
-        "tangents": "MikkTSpace TANGENT attributes generated with gltf-transform; hierarchy/KTX2 textures preserved"
+        "tangents": "MikkTSpace TANGENT attributes generated with gltf-transform; hierarchy preserved",
+        "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
       },
       "verification": {
-        "bytes": 6466048,
+        "bytes": 8164720,
         "extents_xyz": [
           2.8387,
           3.88,
@@ -73,7 +75,7 @@
         "material_count": 7,
         "image_count": 3,
         "image_mime_types": [
-          "image/ktx2"
+          "image/png"
         ],
         "tangent_primitives": 23,
         "wheelset_nodes": 8,

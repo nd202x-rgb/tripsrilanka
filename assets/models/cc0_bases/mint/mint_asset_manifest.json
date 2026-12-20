@@ -170,19 +170,19 @@
         }
       },
       "verification": {
-        "bytes": 1451984,
+        "bytes": 1511108,
         "extents_xyz": [
           1.76,
           1.48,
           4.48
         ],
         "min_y": -0.0,
-        "geometry_count": 5
-      },
-      "normal_primitives": 5,
-      "tangent_primitives": 5,
-      "primitive_count": 5,
-      "image_count": 3
+        "geometry_count": 5,
+        "normal_primitives": 5,
+        "tangent_primitives": 5,
+        "primitive_count": 5,
+        "image_count": 3
+      }
     },
     "assets/models/traffic/suzuki_alto.glb": {
       "kind": "traffic hatchback",
@@ -274,19 +274,19 @@
         }
       },
       "verification": {
-        "bytes": 1322172,
+        "bytes": 1390368,
         "extents_xyz": [
           1.48,
           1.47,
           3.4
         ],
         "min_y": 0.0,
-        "geometry_count": 5
-      },
-      "normal_primitives": 5,
-      "tangent_primitives": 5,
-      "primitive_count": 5,
-      "image_count": 3
+        "geometry_count": 5,
+        "normal_primitives": 5,
+        "tangent_primitives": 5,
+        "primitive_count": 5,
+        "image_count": 3
+      }
     },
     "assets/models/traffic/toyota_hiace.glb": {
       "kind": "traffic van",
@@ -378,19 +378,19 @@
         }
       },
       "verification": {
-        "bytes": 1335464,
+        "bytes": 1386712,
         "extents_xyz": [
           1.7,
           1.98,
           4.7
         ],
         "min_y": -0.0,
-        "geometry_count": 5
-      },
-      "normal_primitives": 5,
-      "tangent_primitives": 5,
-      "primitive_count": 5,
-      "image_count": 3
+        "geometry_count": 5,
+        "normal_primitives": 5,
+        "tangent_primitives": 5,
+        "primitive_count": 5,
+        "image_count": 3
+      }
     },
     "assets/models/traffic/lorry_truck.glb": {
       "kind": "decorated South Asian lorry",
@@ -482,19 +482,19 @@
         }
       },
       "verification": {
-        "bytes": 2826184,
+        "bytes": 2884604,
         "extents_xyz": [
           2.15,
           2.95,
           6.2
         ],
         "min_y": 0.0,
-        "geometry_count": 5
-      },
-      "normal_primitives": 5,
-      "tangent_primitives": 5,
-      "primitive_count": 5,
-      "image_count": 3
+        "geometry_count": 5,
+        "normal_primitives": 5,
+        "tangent_primitives": 5,
+        "primitive_count": 5,
+        "image_count": 3
+      }
     },
     "assets/models/traffic/motorcycle.glb": {
       "kind": "commuter motorcycle",
@@ -565,19 +565,19 @@
         }
       },
       "verification": {
-        "bytes": 1905524,
+        "bytes": 1956352,
         "extents_xyz": [
           0.72,
           1.15,
           2.05
         ],
         "min_y": 0.0,
-        "geometry_count": 3
-      },
-      "normal_primitives": 3,
-      "tangent_primitives": 3,
-      "primitive_count": 3,
-      "image_count": 3
+        "geometry_count": 3,
+        "normal_primitives": 3,
+        "tangent_primitives": 3,
+        "primitive_count": 3,
+        "image_count": 3
+      }
     },
     "assets/models/traffic/sltb_city_bus.glb": {
       "kind": "city transit bus",
@@ -669,19 +669,19 @@
         }
       },
       "verification": {
-        "bytes": 1342896,
+        "bytes": 1415912,
         "extents_xyz": [
           2.38,
           3.05,
           9.75
         ],
         "min_y": 0.0,
-        "geometry_count": 5
-      },
-      "normal_primitives": 5,
-      "tangent_primitives": 5,
-      "primitive_count": 5,
-      "image_count": 3
+        "geometry_count": 5,
+        "normal_primitives": 5,
+        "tangent_primitives": 5,
+        "primitive_count": 5,
+        "image_count": 3
+      }
     },
     "assets/models/traffic/classic_indian_sedan.glb": {
       "kind": "classic South Asian sedan",
@@ -773,19 +773,19 @@
         }
       },
       "verification": {
-        "bytes": 1350200,
+        "bytes": 1409632,
         "extents_xyz": [
           1.7,
           1.58,
           4.35
         ],
         "min_y": 0.0,
-        "geometry_count": 5
-      },
-      "normal_primitives": 5,
-      "tangent_primitives": 5,
-      "primitive_count": 5,
-      "image_count": 3
+        "geometry_count": 5,
+        "normal_primitives": 5,
+        "tangent_primitives": 5,
+        "primitive_count": 5,
+        "image_count": 3
+      }
     },
     "assets/models/vehicles/mint_auto_rickshaw.glb": {
       "kind": "auto rickshaw",
@@ -862,19 +862,19 @@
         }
       },
       "verification": {
-        "bytes": 1445552,
+        "bytes": 1512060,
         "extents_xyz": [
           1.38,
           1.74,
           2.54
         ],
         "min_y": 0.0,
-        "geometry_count": 4
-      },
-      "normal_primitives": 4,
-      "tangent_primitives": 4,
-      "primitive_count": 4,
-      "image_count": 3
+        "geometry_count": 4,
+        "normal_primitives": 4,
+        "tangent_primitives": 4,
+        "primitive_count": 4,
+        "image_count": 3
+      }
     },
     "assets/models/passengers/waiting_pedestrian_man.glb": {
       "kind": "waiting pedestrian man",
@@ -899,19 +899,19 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 970032,
+        "bytes": 1194672,
         "extents_xyz": [
           0.6891,
           1.83,
           0.8234
         ],
         "min_y": 0.0,
-        "geometry_count": 1
-      },
-      "normal_primitives": 1,
-      "tangent_primitives": 1,
-      "primitive_count": 1,
-      "image_count": 3
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
     },
     "assets/models/passengers/waiting_pedestrian_woman.glb": {
       "kind": "waiting pedestrian woman",
@@ -936,19 +936,19 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 943872,
+        "bytes": 1168324,
         "extents_xyz": [
           0.7588,
           1.75,
           0.5427
         ],
         "min_y": 0.0,
-        "geometry_count": 1
-      },
-      "normal_primitives": 1,
-      "tangent_primitives": 1,
-      "primitive_count": 1,
-      "image_count": 3
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
     },
     "assets/models/passengers/waiting_tea_seller.glb": {
       "kind": "tea seller/vendor standing man",
@@ -973,19 +973,19 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1560244,
+        "bytes": 1766532,
         "extents_xyz": [
           0.9268,
           1.72,
           0.5086
         ],
         "min_y": 0.0,
-        "geometry_count": 1
-      },
-      "normal_primitives": 1,
-      "tangent_primitives": 1,
-      "primitive_count": 1,
-      "image_count": 3
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
     },
     "assets/models/passengers/waiting_young_woman.glb": {
       "kind": "young woman in casual dress",
@@ -1010,19 +1010,19 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1015028,
+        "bytes": 1222348,
         "extents_xyz": [
           0.5795,
           1.68,
           0.3378
         ],
         "min_y": 0.0,
-        "geometry_count": 1
-      },
-      "normal_primitives": 1,
-      "tangent_primitives": 1,
-      "primitive_count": 1,
-      "image_count": 3
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
     },
     "assets/models/passengers/waiting_woman_saree.glb": {
       "kind": "woman in saree",
@@ -1047,19 +1047,19 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 985588,
+        "bytes": 1176148,
         "extents_xyz": [
           0.5031,
           1.7,
           0.3123
         ],
         "min_y": 0.0,
-        "geometry_count": 1
-      },
-      "normal_primitives": 1,
-      "tangent_primitives": 1,
-      "primitive_count": 1,
-      "image_count": 3
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
     },
     "assets/models/passengers/waiting_old_woman_sari.glb": {
       "kind": "elderly woman in sari",
@@ -1084,19 +1084,19 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1264736,
+        "bytes": 1450748,
         "extents_xyz": [
           0.6574,
           1.6,
           0.4079
         ],
         "min_y": 0.0,
-        "geometry_count": 1
-      },
-      "normal_primitives": 1,
-      "tangent_primitives": 1,
-      "primitive_count": 1,
-      "image_count": 3
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
     },
     "assets/models/passengers/waiting_old_man_dhoti.glb": {
       "kind": "elderly man in dhoti",
@@ -1121,19 +1121,19 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1164084,
+        "bytes": 1344844,
         "extents_xyz": [
           0.6632,
           1.68,
           0.5636
         ],
         "min_y": 0.0,
-        "geometry_count": 1
-      },
-      "normal_primitives": 1,
-      "tangent_primitives": 1,
-      "primitive_count": 1,
-      "image_count": 3
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
     },
     "assets/models/passengers/casual_walker_animated.glb": {
       "kind": "rigged animated pedestrian",
@@ -1158,11 +1158,7 @@
           0.3826
         ],
         "min_y": 0.0
-      },
-      "normal_primitives": 1,
-      "tangent_primitives": 1,
-      "primitive_count": 1,
-      "image_count": 3
+      }
     },
     "assets/models/passengers/casual_walker_animated_warm.glb": {
       "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
@@ -1180,11 +1176,7 @@
         "walk",
         "wave"
       ],
-      "license": "CC0/public domain derivative of tevy.dev casual-walker",
-      "normal_primitives": 1,
-      "tangent_primitives": 1,
-      "primitive_count": 1,
-      "image_count": 3
+      "license": "CC0/public domain derivative of tevy.dev casual-walker"
     },
     "assets/models/passengers/casual_walker_animated_cool.glb": {
       "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
@@ -1202,11 +1194,7 @@
         "walk",
         "wave"
       ],
-      "license": "CC0/public domain derivative of tevy.dev casual-walker",
-      "normal_primitives": 1,
-      "tangent_primitives": 1,
-      "primitive_count": 1,
-      "image_count": 3
+      "license": "CC0/public domain derivative of tevy.dev casual-walker"
     },
     "assets/models/passengers/casual_walker_animated_deep.glb": {
       "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
@@ -1224,11 +1212,7 @@
         "walk",
         "wave"
       ],
-      "license": "CC0/public domain derivative of tevy.dev casual-walker",
-      "normal_primitives": 1,
-      "tangent_primitives": 1,
-      "primitive_count": 1,
-      "image_count": 3
+      "license": "CC0/public domain derivative of tevy.dev casual-walker"
     }
   }
 }

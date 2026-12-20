@@ -182,6 +182,13 @@ func _build_permanent_trackway() -> void:
 	# ordinary railway dimensions rather than world-axis guesses.
 	track_root.transform = Transform3D(Basis.looking_at(-_rail_dir, Vector3.UP), Vector3.ZERO)
 	add_child(track_root)
+	_integrate_round8_track_detail(track_root)
+	# The round-8 scan railway-node wrapper is intentionally not instanced at the
+	# live crossing: its large station/canopy reference composition is not yet
+	# registered reliably to the track/platform orientation and in validation it
+	# formed a static wall across the crossing throat.  Small ballast/weed/grime
+	# detail above remains; large scan architecture stays in the Fort frontage
+	# where its orientation is verified.
 
 	var ballast_mat: StandardMaterial3D = null
 	if ResourceLoader.exists("res://assets/textures/world/ballast_stones_material.tres"):
@@ -304,6 +311,42 @@ func _build_permanent_trackway() -> void:
 	track_root.add_child(stones)
 
 
+func _integrate_round8_track_detail(track_root: Node3D) -> void:
+	# Close ballast/weed/oil detail authored for this crossing.  The source strips
+	# are 4m long along local X, so they are yawed a quarter turn to follow the
+	# track-root longitudinal Z axis.  They remain outside the running rails in
+	# the paved throat and never alter train movement, collision or barrier logic.
+	if track_root == null:
+		return
+	var specs: Array[Array] = [
+		# file, x lateral, z along track, yaw jitter, scale
+		["rail_ballast_detail_strip_round8.glb", -1.28, -19.5, -0.025, 1.00],
+		["rail_ballast_detail_strip_round8.glb", 1.28, -15.4, 0.020, 0.96],
+		["rail_ballast_detail_strip_round8.glb", -1.28, 14.8, 0.018, 0.98],
+		["rail_ballast_detail_strip_round8.glb", 1.28, 19.2, -0.022, 1.02],
+		["rail_ballast_oil_grime_strip_round8.glb", 0.0, -12.0, 0.012, 1.00],
+		["rail_ballast_oil_grime_strip_round8.glb", 0.0, 12.2, -0.014, 0.97],
+		["rail_verge_weed_strip_round8.glb", -2.30, -17.1, 0.045, 1.04],
+		["rail_verge_weed_strip_round8.glb", 2.28, 17.4, -0.040, 0.98],
+	]
+	for spec: Array in specs:
+		var path: String = "res://assets/models/environment/" + str(spec[0])
+		if not ResourceLoader.exists(path):
+			continue
+		var packed: PackedScene = load(path) as PackedScene
+		if packed == null:
+			continue
+		var detail: Node3D = packed.instantiate() as Node3D
+		if detail == null:
+			continue
+		detail.name = "Round8" + str(spec[0]).get_basename().capitalize().replace(" ", "")
+		detail.position = Vector3(float(spec[1]), 0.035, float(spec[2]))
+		detail.rotation.y = PI * 0.5 + float(spec[3])
+		detail.scale = Vector3.ONE * float(spec[4])
+		track_root.add_child(detail)
+
+
+
 func _build_crossing_furniture() -> void:
 	# Crossbuck warning signs and roadside utility drops make the crossing read
 	# as inhabited infrastructure in the road-level evidence composition.
@@ -369,7 +412,9 @@ func _add_train_contact_strips(train_part: Node3D) -> void:
 	# painted cast shadow these narrow procedural alpha strips stay centred on
 	# the two wheel lines and move with the train, grounding bogies in the GL
 	# renderer where screen-space AO is unavailable.
-	var path := "res://assets/models/environment/train_wheel_contact_shadow_strip_round7.glb"
+	var path := "res://assets/models/environment/train_bogie_contact_shadow_strip_round8.glb"
+	if not ResourceLoader.exists(path):
+		path = "res://assets/models/environment/train_wheel_contact_shadow_strip_round7.glb"
 	if train_part == null or not ResourceLoader.exists(path):
 		return
 	var packed: PackedScene = load(path) as PackedScene
@@ -382,23 +427,23 @@ func _add_train_contact_strips(train_part: Node3D) -> void:
 		strip.name = "TrainWheelContactShadow"
 		strip.rotation.y = PI * 0.5
 		strip.position = Vector3(wheel_x, 0.395, 0.0)
-		strip.scale = Vector3(1.62, 1.0, 0.82)
+		strip.scale = Vector3(1.28, 1.0, 0.82)
 		train_part.add_child(strip)
 
 
 func _apply_detailed_train_readability(node: Node, is_locomotive: bool) -> void:
-	# Godot's GLB importer currently exposes the tevy emission texture but imports
-	# the glTF emissive factor as black in Compatibility mode.  Rebind the
-	# generated CC0 shadow-lifted albedo at runtime instead of accepting a black
-	# locomotive silhouette.  Mesh/node names, wheelsets, doors and collision-free
-	# presentation hierarchy remain exactly as supplied by the detailed asset.
-	var lifted_tex: Texture2D = null
-	if is_locomotive and ResourceLoader.exists("res://assets/textures/train/diesel_locomotive_albedo_lifted.png"):
-		lifted_tex = load("res://assets/textures/train/diesel_locomotive_albedo_lifted.png") as Texture2D
-	_apply_train_material_recursive(node, lifted_tex, is_locomotive)
+	# Round-8 train GLBs already bake exposure-safe body textures, dielectric
+	# blue-grey glazing, lamps and screens into separate glTF materials.  The
+	# former runtime lifted-albedo/emission substitution is therefore intentionally
+	# disabled for the locomotive: it could not distinguish body from glass and
+	# produced blown paper-white cab windows.  Only the metro cars retain the tiny
+	# importer-loss bounce correction below.
+	if is_locomotive:
+		return
+	_apply_metro_car_bounce_recursive(node)
 
 
-func _apply_train_material_recursive(node: Node, lifted_tex: Texture2D, is_locomotive: bool) -> void:
+func _apply_metro_car_bounce_recursive(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		var base_material: Material = mi.material_override
@@ -406,20 +451,15 @@ func _apply_train_material_recursive(node: Node, lifted_tex: Texture2D, is_locom
 			base_material = mi.mesh.surface_get_material(0)
 		if base_material is StandardMaterial3D:
 			var mat := (base_material as StandardMaterial3D).duplicate() as StandardMaterial3D
-			if is_locomotive and lifted_tex != null and mat.albedo_texture != null:
-				mat.albedo_texture = lifted_tex
-				mat.emission_enabled = true
-				mat.emission_texture = lifted_tex
-				mat.emission = Color(1.0, 0.93, 0.80)
-				mat.emission_energy_multiplier = 0.16
-			elif (not is_locomotive) and mat.emission_texture != null:
+			if mat.emission_texture != null:
 				# Restore the intended low-level metro-car bounce factor lost by the
-				# importer; pale car paint needs only a small lift.
+				# importer; pale car paint needs only a small lift.  No albedo texture
+				# is substituted and the locomotive never enters this path.
 				mat.emission = Color(1.0, 0.95, 0.86)
-				mat.emission_energy_multiplier = 0.065
+				mat.emission_energy_multiplier = 0.075
 			mi.material_override = mat
 	for child: Node in node.get_children():
-		_apply_train_material_recursive(child, lifted_tex, is_locomotive)
+		_apply_metro_car_bounce_recursive(child)
 
 
 func _add_local_box(parent: Node3D, local_pos: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:

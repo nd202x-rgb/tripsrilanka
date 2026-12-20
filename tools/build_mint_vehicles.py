@@ -541,8 +541,36 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
     # Add centered noise, then restore exact channel means so liveries do not
     # become globally darker or more saturated.  Broad variation is strongest;
     # fine pixel noise mostly affects close road-level evidence.
-    arr += broad[:, :, None] * 4.2 + medium[:, :, None] * 2.0 + fine[:, :, None] * 1.15
+    arr += broad[:, :, None] * 5.4 + medium[:, :, None] * 2.8 + fine[:, :, None] * 1.55
     arr -= arr.mean(axis=(0, 1), keepdims=True) - np.asarray(base).astype(np.float32).mean(axis=(0, 1), keepdims=True)
+
+    # Round-8 exposure/material correction at the source texture level.  White
+    # vans/cars in the scan contain large near-paper-white neutral regions that
+    # clip into featureless plastic under the golden-hour key.  Compress only
+    # those extreme low-saturation highlights while preserving colored liveries,
+    # glass, rubber and midtone grime.  This is an authored albedo/texture
+    # correction, not a runtime multiplier fighting the generated asset.
+    luma = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
+    chroma_range = arr.max(axis=2) - arr.min(axis=2)
+    clipped_neutral = (luma > 218.0) & (chroma_range < 34.0)
+    compression = np.clip((luma - 218.0) / 37.0, 0.0, 1.0) * .13
+    arr[clipped_neutral] *= (1.0 - compression[clipped_neutral])[:, None]
+
+    # The green/yellow auto-rickshaw scan is especially uniform and toy-like.
+    # Mildly bind saturated green plastic panels toward their own luminance and
+    # add warm road-dust chroma variation; the original CC0 shapes, yellow trim,
+    # seat fabric, rubber and printed detail remain intact.
+    rickshaw_panel_mask = None
+    if "rickshaw" in output_name.lower():
+        r = arr[:, :, 0]; g = arr[:, :, 1]; b = arr[:, :, 2]
+        green_panel = (g > r * 1.16) & (g > b * 1.22) & (g > 72.0) & ((arr.max(axis=2) - arr.min(axis=2)) > 34.0)
+        rickshaw_panel_mask = green_panel
+        panel_luma = luma[:, :, None]
+        arr[green_panel] = arr[green_panel] * .88 + panel_luma[green_panel] * .12
+        # Avoid perfectly saturated toy green while retaining the recognisable
+        # Sri Lankan/South Asian green-yellow rickshaw identity.
+        arr[green_panel, 0] += 3.2
+        arr[green_panel, 2] += 2.2
     base_out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
     # Mild unsharp masking recovers edge/grime definition after WebP compression;
     # it does not invent large vector-like detail.
@@ -554,8 +582,8 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
         nimg = nrm.convert("RGB")
         nw, nh = nimg.size
         na = np.asarray(nimg).astype(np.float32)
-        nx = upscale_noise(nw, nh, 256, 256, 1.0) * 2.4 + rng.normal(0.0, 0.65, (nh, nw))
-        ny = upscale_noise(nw, nh, 256, 256, 1.0) * 2.1 + rng.normal(0.0, 0.60, (nh, nw))
+        nx = upscale_noise(nw, nh, 256, 256, 1.0) * 3.4 + rng.normal(0.0, 0.90, (nh, nw))
+        ny = upscale_noise(nw, nh, 256, 256, 1.0) * 3.0 + rng.normal(0.0, 0.82, (nh, nw))
         na[:, :, 0] += nx
         na[:, :, 1] += ny
         material.normalTexture = Image.fromarray(np.clip(na, 0, 255).astype(np.uint8), "RGB")
@@ -565,11 +593,21 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
         mimg = mr.convert("RGB")
         mw, mh = mimg.size
         ma = np.asarray(mimg).astype(np.float32)
-        rough_noise = upscale_noise(mw, mh, 192, 192, 1.0) * 12.0 + rng.normal(0.0, 2.5, (mh, mw))
+        rough_noise = upscale_noise(mw, mh, 192, 192, 1.0) * 15.5 + rng.normal(0.0, 3.4, (mh, mw))
         # glTF ORM: R occlusion, G roughness, B metallic.  Vary occlusion and
         # roughness subtly but do not invent metallic paint/rubber regions.
-        ma[:, :, 0] -= np.clip(rough_noise, 0.0, None) * 0.24
+        ma[:, :, 0] -= np.clip(rough_noise, 0.0, None) * 0.30
         ma[:, :, 1] += rough_noise
+        if rickshaw_panel_mask is not None:
+            # The base-color panel mask shares the scan UV atlas.  Resample it
+            # if necessary, then make green plastic/fibreglass panels rougher
+            # and unmistakably dielectric while leaving metal fasteners/chrome
+            # response untouched.
+            panel_mask = rickshaw_panel_mask
+            if panel_mask.shape != (mh, mw):
+                panel_mask = np.asarray(Image.fromarray(panel_mask.astype(np.uint8) * 255, "L").resize((mw, mh), Image.Resampling.NEAREST)) > 0
+            ma[:, :, 1][panel_mask] += 17.0
+            ma[:, :, 2][panel_mask] = np.minimum(ma[:, :, 2][panel_mask], 18.0)
         material.metallicRoughnessTexture = Image.fromarray(np.clip(ma, 0, 255).astype(np.uint8), "RGB")
 
 
@@ -611,6 +649,11 @@ def normalize_vehicle(src: Path, raw_out: Path, length: float, width: float, hei
 def normalize_pedestrian(src: Path, raw_out: Path, height: float) -> dict[str, float | list[float]]:
     scene = trimesh.load(str(src), force="scene")
     mesh = baked_mesh(scene)
+    # Static scanned people receive the same source-level micro texture treatment
+    # as vehicles, plus the rough dielectric cloth/skin material pass below.
+    # This breaks up featureless white garments at the asset level without
+    # applying any runtime albedo multiplier or replacing the CC0 scan detail.
+    weather_mint_pbr_textures(mesh, f"pedestrian_{raw_out.name}")
     extents = mesh.bounds[1] - mesh.bounds[0]
     scale = height / float(extents[1])
     mesh.apply_transform(trimesh.transformations.scale_matrix(scale))

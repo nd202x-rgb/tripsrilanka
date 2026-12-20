@@ -1,0 +1,32 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_palm_realistic_b_round8_olive.glb" id="1_coconut_palm_realistic_b"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/palm_base_contact_card_round7.glb" id="2_palm_base_contact_card_r"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/dense_dry_bunchgrass_strip_round8.glb" id="3_dense_dry_bunchgrass_str"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/fern_undergrowth_cluster_round8.glb" id="4_fern_undergrowth_cluster"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/broken_curb_rubble_cluster_round8.glb" id="5_broken_curb_rubble_clust"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/meadow_grass_patch.glb" id="6_meadow_grass_patch"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/banana_plant.glb" id="7_banana_plant"]
+
+[node name="hero_coconut_palm_cluster_round8_b" type="Node3D"]
+
+[node name="OliveCoconutPalmB" parent="." instance=ExtResource("1_coconut_palm_realistic_b")]
+transform = Transform3D(0.949235, 0, 0.314567, 0, 1.000000, 0, -0.314567, 0, 0.949235, 0.000, 0.000, 0.000)
+
+[node name="PalmContact" parent="." instance=ExtResource("2_palm_base_contact_card_r")]
+transform = Transform3D(0.995004, 0, 0.099833, 0, 1.000000, 0, -0.099833, 0, 0.995004, 0.000, 0.006, 0.000)
+
+[node name="DenseDryGrass" parent="." instance=ExtResource("3_dense_dry_bunchgrass_str")]
+transform = Transform3D(0.414477, 0, 0.175238, 0, 0.450000, 0, -0.175238, 0, 0.414477, -0.280, 0.000, 0.600)
+
+[node name="FernAccent" parent="." instance=ExtResource("4_fern_undergrowth_cluster")]
+transform = Transform3D(0.404090, 0, -0.416067, 0, 0.580000, 0, 0.416067, 0, 0.404090, 0.740, 0.000, 0.470)
+
+[node name="BrokenCurbAccent" parent="." instance=ExtResource("5_broken_curb_rubble_clust")]
+transform = Transform3D(0.504796, 0, -0.425184, 0, 0.660000, 0, 0.425184, 0, 0.504796, -0.800, 0.000, -0.420)
+
+[node name="ScanMeadowGrass" parent="." instance=ExtResource("6_meadow_grass_patch")]
+transform = Transform3D(0.565983, 0, 0.476721, 0, 0.740000, 0, -0.476721, 0, 0.565983, 0.880, 0.025, -0.480)
+
+[node name="ScanBananaLayer" parent="." instance=ExtResource("7_banana_plant")]
+transform = Transform3D(-0.266334, 0, -0.581950, 0, 0.640000, 0, 0.581950, 0, -0.266334, -1.420, 0.000, 0.820)

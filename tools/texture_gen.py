@@ -255,6 +255,11 @@ def configure_world_texture_imports() -> None:
         "architecture_base_contact_shadow_round7", "palm_base_contact_shadow_round7",
         "grass_tuft_card_round7", "dry_grass_tuft_card_round7",
         "leaf_litter_scatter_round7", "palm_frond_litter_decal_round7",
+        "tropical_grass_blades_round8", "dry_bunchgrass_blades_round8",
+        "fern_understorey_card_round8", "leaf_litter_fine_scatter_round8",
+        "vehicle_contact_shadow_round8", "pedestrian_contact_shadow_round8",
+        "train_bogie_contact_shadow_round8", "architecture_base_grime_round8",
+        "rail_ballast_oil_grime_round8", "road_shoulder_edge_grime_round8",
     ]
     for path in OUT_DIR.glob("*.png.import"):
         if not any(path.name.startswith(prefix) for prefix in patterns):
@@ -2844,6 +2849,344 @@ def generate_bus_stop_sign(width: int = 512, height: int = 1024) -> None:
     img.save(OUT_DIR / "bus_stop_sign.png", format="PNG", optimize=True)
 
 
+def generate_round8_environment_inputs(size: int = 1024) -> None:
+    """Round-8 close-environment alpha/detail inputs.
+
+    Round 7 proved that small contact cards and clutter help, but the critic still
+    saw sparse verges and broad/cardboard foliage.  These replacements keep the same
+    GL-Compatibility-safe decal/card approach while making the alpha shapes finer,
+    more olive/natural, and more continuous when tiled in short modular strips.  All
+    imagery here is deterministic procedural drawing/noise; no fonts, scans, game
+    captures, or reference-image pixels are used.
+    """
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    def _bleed_transparent_colors(img: Image.Image) -> Image.Image:
+        """Copy nearest opaque RGB into transparent texels to prevent black mip fringes."""
+        try:
+            from scipy import ndimage  # BSD-3, build-time only
+        except Exception:
+            return img
+        arr = np.asarray(img, dtype=np.uint8).copy()
+        opaque = arr[:, :, 3] > 8
+        if not opaque.any() or opaque.all():
+            return img
+        _dist, indices = ndimage.distance_transform_edt(~opaque, return_indices=True)
+        nearest = (indices[0], indices[1])
+        for channel in range(3):
+            arr[:, :, channel] = arr[:, :, channel][nearest]
+        return Image.fromarray(arr, mode="RGBA")
+
+    def _save_rgba(rgb: np.ndarray, alpha: np.ndarray, filename: str, blur: float = 0.0) -> None:
+        rgba = np.dstack([np.clip(rgb, 0, 255), np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
+        img = Image.fromarray(rgba, mode="RGBA")
+        if blur > 0.0:
+            img = img.filter(ImageFilter.GaussianBlur(blur))
+        img.save(OUT_DIR / filename, format="PNG", optimize=True)
+
+    def _grain(w: int, h: int, seed: int) -> np.ndarray:
+        square = tileable_fbm(max(w, h), [(19, 0.42), (73, 0.34), (181, 0.24)], seed=seed)
+        return np.asarray(
+            Image.fromarray((square * 255).astype(np.uint8), mode="L").resize((w, h), Image.Resampling.BILINEAR),
+            dtype=np.float32,
+        ) / 255.0
+
+    def _cubic(p0: np.ndarray, p1: np.ndarray, p2: np.ndarray, p3: np.ndarray, t: float) -> np.ndarray:
+        u = 1.0 - t
+        return u*u*u*p0 + 3.0*u*u*t*p1 + 3.0*u*t*t*p2 + t*t*t*p3
+
+    def _draw_tapered_curve(draw: ImageDraw.ImageDraw, p0: np.ndarray, p1: np.ndarray, p2: np.ndarray, p3: np.ndarray,
+                            base_width: float, tip_width: float, base_col: tuple[int, int, int], tip_col: tuple[int, int, int],
+                            alpha: int = 255, steps: int = 13) -> None:
+        pts = [_cubic(p0, p1, p2, p3, i / steps) for i in range(steps + 1)]
+        for i in range(steps):
+            t_mid = (i + 0.5) / steps
+            a = pts[i]
+            b = pts[i + 1]
+            tangent = b - a
+            length = float(np.linalg.norm(tangent))
+            if length < 0.05:
+                continue
+            normal = np.array([-tangent[1], tangent[0]], dtype=np.float32) / length
+            wa = base_width * ((1.0 - i / steps) ** 0.82) + tip_width
+            wb = base_width * ((1.0 - (i + 1) / steps) ** 0.82) + tip_width
+            mix = t_mid
+            col = tuple(int(base_col[c] * (1.0 - mix) + tip_col[c] * mix) for c in range(3))
+            draw.polygon([
+                (float(a[0] + normal[0] * wa), float(a[1] + normal[1] * wa)),
+                (float(b[0] + normal[0] * wb), float(b[1] + normal[1] * wb)),
+                (float(b[0] - normal[0] * wb), float(b[1] - normal[1] * wb)),
+                (float(a[0] - normal[0] * wa), float(a[1] - normal[1] * wa)),
+            ], fill=(*col, alpha))
+
+    def _grass_blade_card(filename: str, seed: int, dry: bool) -> None:
+        tex = 512
+        rng = np.random.default_rng(seed)
+        img = Image.new("RGBA", (tex, tex), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img, "RGBA")
+        base_y = tex * 0.985
+        # Many narrow, independently curved blades.  Unlike the round-7 texture there
+        # are no broad triangular fans: even the widest blade is only a few pixels at
+        # the base, so clusters read as grass rather than cardboard at road level.
+        for _i in range(118):
+            x0 = tex * (0.5 + rng.uniform(-0.34, 0.34))
+            height = tex * rng.uniform(0.48, 0.91)
+            lean = tex * rng.uniform(-0.25, 0.25)
+            bow = tex * rng.uniform(-0.10, 0.10)
+            p0 = np.array([x0, base_y], dtype=np.float32)
+            p1 = np.array([x0 + bow * 0.30, base_y - height * 0.36], dtype=np.float32)
+            p2 = np.array([x0 + lean * 0.62 + bow, base_y - height * 0.73], dtype=np.float32)
+            p3 = np.array([x0 + lean, base_y - height], dtype=np.float32)
+            width = rng.uniform(1.25, 2.65) * (0.82 if dry else 1.0)
+            shade = rng.uniform(0.82, 1.15)
+            if dry:
+                root = (int(76 * shade), int(55 * shade), int(25 * shade))
+                tip = (int(155 * shade), int(118 * shade), int(55 * shade))
+            else:
+                # Olive/sage rather than saturated game green; slight yellowing tips
+                # respond plausibly to a warm low sun without becoming neon.
+                root = (int(42 * shade), int(57 * shade), int(23 * shade))
+                tip = (int(102 * shade), int(113 * shade), int(52 * shade))
+            _draw_tapered_curve(draw, p0, p1, p2, p3, width, 0.18, root, tip, alpha=int(rng.uniform(218, 255)))
+            if rng.random() < 0.55:
+                # A one-pixel central vein adds close-up fiber detail without widening
+                # the silhouette.
+                vein_col = (max(root[0] - 9, 0), max(root[1] - 8, 0), max(root[2] - 4, 0), 105)
+                draw.line([(float(p0[0]), float(p0[1])), (float(p2[0]), float(p2[1])), (float(p3[0]), float(p3[1]))], fill=vein_col, width=1)
+        # Sparse seed/panicle dots on the dry species only; they break the perfect
+        # parallel-line look but remain small enough not to read as flowers/litter.
+        if dry:
+            for _ in range(44):
+                x = tex * (0.5 + rng.uniform(-0.31, 0.31))
+                y = tex * rng.uniform(0.12, 0.58)
+                rr = rng.uniform(0.7, 1.5)
+                draw.ellipse([x-rr, y-rr*1.7, x+rr, y+rr*1.7], fill=(132, 97, 47, int(rng.uniform(120, 190))))
+        img = _bleed_transparent_colors(img.filter(ImageFilter.GaussianBlur(0.16)))
+        img.save(OUT_DIR / filename, format="PNG", optimize=True)
+
+    _grass_blade_card("tropical_grass_blades_round8.png", 5101, dry=False)
+    _grass_blade_card("dry_bunchgrass_blades_round8.png", 5102, dry=True)
+
+    # ------------------------------------------------------------- fern/understorey
+    tex = 512
+    rng = np.random.default_rng(5110)
+    img = Image.new("RGBA", (tex, tex), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img, "RGBA")
+    for frond in range(9):
+        base_x = tex * (0.50 + rng.uniform(-0.10, 0.10))
+        base_y = tex * 0.97
+        height = tex * rng.uniform(0.48, 0.82)
+        lean = tex * rng.uniform(-0.31, 0.31)
+        curl = tex * rng.uniform(-0.09, 0.09)
+        p0 = np.array([base_x, base_y], dtype=np.float32)
+        p1 = np.array([base_x + curl, base_y - height * 0.38], dtype=np.float32)
+        p2 = np.array([base_x + lean * 0.68, base_y - height * 0.72], dtype=np.float32)
+        p3 = np.array([base_x + lean, base_y - height], dtype=np.float32)
+        rib_root = (42, 66, 25)
+        rib_tip = (91, 112, 43)
+        _draw_tapered_curve(draw, p0, p1, p2, p3, 1.8, 0.45, rib_root, rib_tip, alpha=238, steps=16)
+        # Opposing small leaflets along the curved rib.  Each leaflet is a separate
+        # tapered ellipse-like sliver, preserving transparent gaps between leaflets.
+        for j in range(10, 88, 5):
+            t = j / 100.0
+            center = _cubic(p0, p1, p2, p3, t)
+            ahead = _cubic(p0, p1, p2, p3, min(t + 0.015, 1.0)) - center
+            if float(np.linalg.norm(ahead)) < 1e-4:
+                continue
+            tangent = ahead / np.linalg.norm(ahead)
+            normal = np.array([-tangent[1], tangent[0]], dtype=np.float32)
+            leaf_len = tex * (0.040 + 0.055 * math.sin(math.pi * t)) * rng.uniform(0.80, 1.15)
+            leaf_w = tex * rng.uniform(0.0045, 0.0085) * (1.0 - t * 0.28)
+            for side in (-1.0, 1.0):
+                if rng.random() < 0.07:
+                    continue
+                direction = normal * side + tangent * 0.34
+                direction /= max(float(np.linalg.norm(direction)), 1e-4)
+                tip = center + direction * leaf_len + tangent * leaf_len * 0.18
+                shade = rng.uniform(0.84, 1.10)
+                root = (int(38 * shade), int(69 * shade), int(25 * shade))
+                tipc = (int(82 * shade), int(111 * shade), int(42 * shade))
+                mid = center + direction * leaf_len * 0.47
+                perp = np.array([-direction[1], direction[0]], dtype=np.float32)
+                col = tuple(int(root[c] * 0.55 + tipc[c] * 0.45) for c in range(3))
+                draw.polygon([
+                    (float(center[0] + perp[0]*leaf_w), float(center[1] + perp[1]*leaf_w)),
+                    (float(mid[0] + perp[0]*leaf_w*1.45), float(mid[1] + perp[1]*leaf_w*1.45)),
+                    (float(tip[0]), float(tip[1])),
+                    (float(mid[0] - perp[0]*leaf_w*1.45), float(mid[1] - perp[1]*leaf_w*1.45)),
+                    (float(center[0] - perp[0]*leaf_w), float(center[1] - perp[1]*leaf_w)),
+                ], fill=(*col, int(rng.uniform(205, 245))))
+    img = _bleed_transparent_colors(img.filter(ImageFilter.GaussianBlur(0.14)))
+    img.save(OUT_DIR / "fern_understorey_card_round8.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------- fine leaf litter
+    tex = 512
+    rng = np.random.default_rng(5120)
+    img = Image.new("RGBA", (tex, tex), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img, "RGBA")
+    # Smaller, thinner and more numerous fragments than the round-7 polygon scatter.
+    for _ in range(245):
+        cx = rng.uniform(10, tex - 10)
+        cy = rng.uniform(10, tex - 10)
+        length = rng.uniform(4.8, 17.5)
+        width = length * rng.uniform(0.16, 0.38)
+        ang = rng.uniform(0, 2 * math.pi)
+        ca, sa = math.cos(ang), math.sin(ang)
+        pts = []
+        for k in range(10):
+            a = 2 * math.pi * k / 10
+            jitter = rng.uniform(0.78, 1.12)
+            lx = math.cos(a) * length * 0.5 * jitter
+            ly = math.sin(a) * width * 0.5 * jitter
+            pts.append((cx + lx * ca - ly * sa, cy + lx * sa + ly * ca))
+        if rng.random() < 0.24:
+            col = (int(rng.uniform(63, 96)), int(rng.uniform(77, 103)), int(rng.uniform(26, 43)), int(rng.uniform(150, 220)))
+        else:
+            col = (int(rng.uniform(78, 128)), int(rng.uniform(48, 78)), int(rng.uniform(22, 39)), int(rng.uniform(145, 218)))
+        draw.polygon(pts, fill=col)
+        if length > 8.0:
+            draw.line([pts[0], pts[5]], fill=(38, 24, 13, 80), width=1)
+    # A few curled dry coconut leaflets/twigs, still small and ground-colored.
+    for _ in range(24):
+        x = rng.uniform(20, tex - 20)
+        y = rng.uniform(20, tex - 20)
+        length = rng.uniform(18, 48)
+        ang = rng.uniform(0, 2 * math.pi)
+        bend = rng.uniform(-11, 11)
+        p0 = np.array([x, y], dtype=np.float32)
+        p1 = np.array([x + math.cos(ang) * length * 0.38, y + math.sin(ang) * length * 0.38], dtype=np.float32)
+        p2 = np.array([x + math.cos(ang) * length * 0.72 - math.sin(ang) * bend, y + math.sin(ang) * length * 0.72 + math.cos(ang) * bend], dtype=np.float32)
+        p3 = np.array([x + math.cos(ang) * length, y + math.sin(ang) * length], dtype=np.float32)
+        _draw_tapered_curve(draw, p0, p1, p2, p3, rng.uniform(1.0, 2.3), 0.25, (72, 45, 22), (123, 83, 38), alpha=int(rng.uniform(135, 205)), steps=7)
+    for _ in range(120):
+        cx = rng.uniform(4, tex - 4)
+        cy = rng.uniform(4, tex - 4)
+        rr = rng.uniform(0.45, 1.55)
+        shade = rng.uniform(58, 118)
+        draw.ellipse([cx-rr, cy-rr*0.72, cx+rr, cy+rr*0.72], fill=(int(shade), int(shade*0.77), int(shade*0.49), int(rng.uniform(90, 165))))
+    img = _bleed_transparent_colors(img.filter(ImageFilter.GaussianBlur(0.13)))
+    img.save(OUT_DIR / "leaf_litter_fine_scatter_round8.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------- vehicle contact
+    w, h = size, size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 5130)
+    ex = np.abs((xn - 0.5) / 0.42)
+    ey = np.abs((yn - 0.5) / 0.30)
+    body = np.clip(1.0 - (ex ** 5.2 + ey ** 5.2), 0.0, 1.0)
+    alpha = body * 0.16
+    # Sharper compact tire-contact patches are the important readable cue; the broad
+    # underside remains faint so it does not become a fake rectangular shadow.
+    for tx in (0.16, 0.84):
+        for ty in (0.25, 0.75):
+            d = ((xn - tx) / 0.055) ** 2 + ((yn - ty) / 0.095) ** 2
+            alpha += np.exp(-d * 2.8) * 0.50
+    alpha *= 0.82 + grain * 0.18
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 16 + grain * 7
+    rgb[:, :, 1] = 14 + grain * 6
+    rgb[:, :, 2] = 12 + grain * 5
+    _save_rgba(rgb, np.clip(alpha, 0, 0.62), "vehicle_contact_shadow_round8.png", 0.24)
+
+    # ------------------------------------------------------------- pedestrian feet
+    w = h = size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 5131)
+    alpha = np.zeros((h, w), dtype=np.float32)
+    for cx, cy, ang in ((0.42, 0.47, -0.20), (0.59, 0.55, 0.15)):
+        ca, sa = math.cos(ang), math.sin(ang)
+        lx = (xn - cx) * ca - (yn - cy) * sa
+        ly = (xn - cx) * sa + (yn - cy) * ca
+        sole = np.exp(-((lx / 0.090) ** 2 + (ly / 0.034) ** 2) * 2.7) * 0.57
+        toe = np.exp(-(((lx - 0.055) / 0.040) ** 2 + (ly / 0.030) ** 2) * 2.3) * 0.22
+        alpha += sole + toe
+    halo = np.exp(-(((xn - 0.505) / 0.17) ** 2 + ((yn - 0.51) / 0.13) ** 2) * 2.3) * 0.10
+    alpha = (alpha + halo) * (0.84 + grain * 0.16)
+    rgb = np.zeros((h, w, 3), dtype=np.float32) + np.array([17.0, 14.0, 11.0])
+    _save_rgba(rgb, np.clip(alpha, 0, 0.66), "pedestrian_contact_shadow_round8.png", 0.18)
+
+    # ------------------------------------------------------------- train bogies/rail
+    w, h = size, size // 4
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 5132)
+    alpha = np.exp(-((yn - 0.52) / 0.09) ** 2) * 0.11
+    # Eight compact wheelset/bogie pressure marks over a 12m strip.  Their alternating
+    # width reads as grouped bogies rather than a featureless black line.
+    for tx, sx in ((0.07, 0.026), (0.14, 0.022), (0.33, 0.026), (0.40, 0.022), (0.61, 0.026), (0.68, 0.022), (0.87, 0.026), (0.94, 0.022)):
+        d = ((xn - tx) / sx) ** 2 + ((yn - 0.52) / 0.145) ** 2
+        alpha += np.exp(-d * 2.7) * 0.46
+    alpha *= 0.78 + grain * 0.22
+    rgb = np.zeros((h, w, 3), dtype=np.float32) + np.array([15.0, 13.0, 11.0])
+    _save_rgba(rgb, np.clip(alpha, 0, 0.60), "train_bogie_contact_shadow_round8.png", 0.20)
+
+    # ------------------------------------------------------------- architecture base
+    w, h = size, size // 4
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 5133)
+    seam = np.exp(-yn * 10.5) * 0.34
+    outward = np.exp(-yn * 3.8) * 0.13
+    # Irregular vertical damp/dust drips just above the seam.
+    streak = np.clip((tileable_fbm(w, [(9, 0.58), (37, 0.42)], seed=5134) - 0.56) * 1.7, 0.0, 0.28)
+    streak_img = np.asarray(Image.fromarray((streak * 255).astype(np.uint8), mode="L").resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+    alpha = (seam + outward + streak_img * np.exp(-yn * 2.1)) * (0.72 + grain * 0.28)
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 32 + grain * 12
+    rgb[:, :, 1] = 28 + grain * 10
+    rgb[:, :, 2] = 23 + grain * 8
+    _save_rgba(rgb, np.clip(alpha, 0, 0.58), "architecture_base_grime_round8.png", 0.22)
+
+    # ------------------------------------------------------------- ballast oil/grime
+    w, h = size, size // 4
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 5135)
+    center = np.exp(-((yn - 0.50) / 0.32) ** 2) * 0.16
+    oil = np.zeros((h, w), dtype=np.float32)
+    rng = np.random.default_rng(5136)
+    for _ in range(18):
+        cx = rng.uniform(0.03, 0.97)
+        cy = rng.uniform(0.34, 0.67)
+        sx = rng.uniform(0.018, 0.075)
+        sy = rng.uniform(0.035, 0.12)
+        oil += np.exp(-(((xn-cx)/sx)**2 + ((yn-cy)/sy)**2) * rng.uniform(1.6, 2.8)) * rng.uniform(0.08, 0.25)
+    alpha = (center + oil) * (0.70 + grain * 0.30)
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 24 + grain * 12
+    rgb[:, :, 1] = 21 + grain * 9
+    rgb[:, :, 2] = 18 + grain * 7
+    _save_rgba(rgb, np.clip(alpha, 0, 0.48), "rail_ballast_oil_grime_round8.png", 0.32)
+
+    # ------------------------------------------------------------- shoulder edge
+    w, h = size, size // 4
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 5137)
+    # v=0 is asphalt-side dust accumulation, feathering toward soil.  Periodic noise
+    # keeps short modular strips from forming a clean straight line.
+    ragged = 0.18 + (grain - 0.5) * 0.12
+    edge = np.exp(-np.abs(yn - ragged) * 9.0) * 0.20
+    dust = np.exp(-yn * 2.8) * 0.12 + np.clip((grain - 0.58) * 0.5, 0, 0.16) * np.exp(-yn * 1.6)
+    alpha = (edge + dust) * (0.72 + grain * 0.28)
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 78 + grain * 32
+    rgb[:, :, 1] = 62 + grain * 25
+    rgb[:, :, 2] = 43 + grain * 18
+    _save_rgba(rgb, np.clip(alpha, 0, 0.44), "road_shoulder_edge_grime_round8.png", 0.35)
+
+    configure_world_texture_imports()
+    print("[texture_gen] Round-8 close foliage/contact/verge alpha inputs written.")
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"[texture_gen] Generating PBR world textures into {OUT_DIR} ...")
@@ -2870,6 +3213,7 @@ def main() -> None:
     generate_round4_transition_inputs(1024)
     generate_round6_surface_detail_inputs(1024)
     generate_round7_contact_and_foliage_inputs(1024)
+    generate_round8_environment_inputs(1024)
     generate_road_sign_a3(1024, 512)
     generate_bus_stop_sign(512, 1024)
     configure_world_texture_imports()

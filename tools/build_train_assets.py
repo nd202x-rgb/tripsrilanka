@@ -4,8 +4,10 @@
 License/provenance: tevy.dev distributes these model packs as CC0/public-domain
 assets. Inputs are the orchestrator-staged dequantized LOD0 GLBs because the
 original downloads also use mesh quantization. Their embedded KTX2/BasisU PBR
-textures are preserved byte-for-byte; trimesh round-tripping would strip those
-textures, so normalization is applied to the single root node instead.
+textures are decoded once into exposure-corrected PNG derivatives; trimesh
+round-tripping is still avoided because it would destroy pivots and merge
+independent wheel/door nodes, so normalization is applied to the single root
+node instead.
 
 Runtime contract: forward -Z, up +Y, X/Z centered, lowest wheel vertex at Y=0.
 The detailed multi-node hierarchy is retained (body, bogies, wheelsets, doors),
@@ -19,8 +21,12 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import io
+
+import numpy as np
 import pygltflib
 import trimesh
+from PIL import Image, ImageFilter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STAGING = Path("/home/ubuntu/cc0_graphics_staging/dequantized")
@@ -111,12 +117,24 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
             # livery/grime texture while retaining highlight rolloff.  The dark
             # locomotive keeps a factor of 1.0 so the lift does not wash out.
             if "metro" in name:
-                pbr.baseColorFactor = [0.74, 0.75, 0.76, 1.0]
-                pbr.metallicFactor = 0.34
-                pbr.roughnessFactor = 0.46
+                # Round-8: the pale passenger-car scan still clipped toward a
+                # clean extruded box in dusk evidence.  Move the whole paint
+                # response toward exposure-safe warm light grey and reduce
+                # metalness so diffuse livery/grime texture remains legible;
+                # this is asset-authored exposure control rather than a runtime
+                # albedo multiplier.
+                pbr.baseColorFactor = [0.64, 0.655, 0.67, 1.0]
+                pbr.metallicFactor = 0.16
+                pbr.roughnessFactor = 0.54
             else:
-                pbr.metallicFactor = 0.26
-                pbr.roughnessFactor = 0.48
+                # The locomotive is intrinsically dark green/black.  High
+                # metallicness was suppressing diffuse reflected light and
+                # making bogies/panel seams collapse into a silhouette in GL
+                # Compatibility.  Use mostly dielectric weathered paint with a
+                # tighter clearcoat response so warm low-angle key light can
+                # separate panels, railings and roof equipment physically.
+                pbr.metallicFactor = 0.10
+                pbr.roughnessFactor = 0.42
             if mat.normalTexture is not None:
                 mat.normalTexture.scale = 1.35
         elif name == "glass":
@@ -130,6 +148,12 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
             pbr.roughnessFactor = 0.055
             mat.alphaMode = "BLEND"
             mat.doubleSided = True
+            # GL Compatibility screen-space transmission can resolve to a
+            # featureless white plate in exactly the dusk/head-on views used
+            # for evidence.  The alpha-blended blue-grey glass above preserves
+            # cab depth and warm specular response without that failure mode.
+            if isinstance(mat.extensions, dict):
+                mat.extensions.pop("KHR_materials_transmission", None)
         elif name in ("mirror", "chrome"):
             # Compatibility has no mirror reflections; a dark neutral metal
             # factor keeps bright trim legible without mirror-black crushing.
@@ -152,13 +176,146 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
     final.parent.mkdir(parents=True, exist_ok=True)
     gltf.save(str(final))
     return {
-        "method": "single-root transform patched; geometry, pivots and KTX2 textures preserved byte-for-byte",
-        "material_readability": f"body baseColor reused as {bounce:.1%} warm bounce emissive; strengthened normal response; restrained non-clipping lamps; translucent lifted glass; legible dark chrome",
+        "method": "single-root transform patched; geometry, pivots and hierarchy preserved while textures are replaced with corrected PNG derivatives",
+        "material_readability": "trace warm fill only; strengthened normal response; exposure-safe grey passenger-car paint; mostly dielectric locomotive clearcoat; restrained non-clipping lamps; alpha-blended lifted glass without GL transmission whiteout; legible dark chrome",
         "yaw_degrees": 180.0,
         "ground_translation_y": -min_y,
         "source_min_y": min_y,
         "scale": "unchanged real-world source scale",
     }
+
+
+def _png_bytes(img: Image.Image, quality: int = 92) -> bytes:
+    buf = io.BytesIO()
+    # PNG is the lowest-common-denominator glTF image format and avoids a
+    # Godot 4.3 embedded-WebP compatibility failure observed during headless
+    # import.  Alpha is irrelevant in the train albedo/normal/ORM maps.
+    img.convert("RGB").save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
+
+
+def _linear01_to_srgb01(arr: np.ndarray) -> np.ndarray:
+    arr = np.clip(arr, 0.0, 1.0)
+    return np.where(arr <= .0031308, arr * 12.92, 1.055 * np.power(arr, 1.0 / 2.4) - .055)
+
+
+def _readable_body_texture(img: Image.Image, locomotive: bool) -> Image.Image:
+    """Exposure-safe source texture correction preserving CC0 scan detail.
+
+    Godot's KTX extraction products are linear-light reflectance values stored
+    in ordinary PNG files.  Interpreting those byte values directly as sRGB
+    makes the train almost black in the renderer.  Corrections below therefore
+    happen in linear reflectance space and are converted back to proper sRGB
+    bytes before being embedded as a glTF baseColorTexture.
+    """
+    arr = np.asarray(img.convert("RGB"), dtype=np.float32) / 255.0
+    if locomotive:
+        # Shadow-biased lift: near-black green paint becomes readable weathered
+        # dark green metal while orange rails, yellow stripes and lamp detail
+        # stay below clipping.  Unlike albedo-as-emissive runtime hacks, this is
+        # diffuse texture detail that still responds correctly to light/shadow.
+        arr = np.power(np.clip(arr, 0.0, 1.0), 0.68) * 0.88 + 0.012
+        arr = np.clip(arr, 0.0, 0.86)
+    else:
+        # Passenger-car whites clip into clean extruded boxes before their own
+        # panel/grime texels become visible.  Compress only bright low-chroma
+        # regions and add a very small amount of mean-preserving tonal breakup.
+        luma = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
+        chroma = arr.max(axis=2) - arr.min(axis=2)
+        bright_neutral = (luma > .64) & (chroma < .11)
+        compress = np.clip((luma - .64) / .30, 0.0, 1.0) * .16
+        arr[bright_neutral] *= (1.0 - compress[bright_neutral])[:, None]
+        rng = np.random.default_rng(8301)
+        small = rng.normal(0.0, 1.0, (96, 96)).astype(np.float32)
+        noise_img = Image.fromarray(np.clip(small * 5.0 + 128.0, 0, 255).astype(np.uint8), "L").resize(img.size, Image.Resampling.BILINEAR)
+        noise = (np.asarray(noise_img).astype(np.float32) - 128.0) / 128.0 * .010
+        noise -= float(noise.mean())
+        arr += noise[:, :, None]
+    arr = _linear01_to_srgb01(arr)
+    out = Image.fromarray((np.clip(arr, 0.0, 1.0) * 255.0 + .5).astype(np.uint8), "RGB")
+    return out.filter(ImageFilter.UnsharpMask(radius=1.0, percent=20, threshold=4))
+
+
+def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool) -> None:
+    """Replace embedded KTX2 train textures with readable PNG derivatives.
+
+    The source GLB embeds BasisU/KTX2 textures.  Godot has already decoded those
+    exact images beside the runtime GLB as ordinary PNG files inside
+    ``assets/models/train`` (tracked extraction products, not copied reference
+    art).  Using them here lets the build perform real color/roughness texture
+    correction rather than relying on runtime multipliers.  The glTF node,
+    accessor, skin, wheelset and door hierarchies are untouched: only image
+    buffer-view payloads are replaced and every other buffer view is copied in
+    original order with correct four-byte alignment.
+    """
+    gltf = pygltflib.GLTF2().load(str(path))
+    replacements: dict[int, bytes] = {}
+    for image_index, image in enumerate(gltf.images):
+        image_name = image.name or ""
+        extracted = OUT_DIR / f"{stem}_{image_name}.png"
+        if not extracted.exists() or image.bufferView is None:
+            continue
+        img = Image.open(extracted).convert("RGB")
+        if image_name == "body_color":
+            # Godot's importer extracts embedded textures back beside the GLB.
+            # Those extraction products are also the most convenient decoded
+            # source for the next build, so correction must be idempotent.  The
+            # pristine linear scans are extremely dark (diesel mean luma about
+            # .018, metro about .065); once corrected they are already well
+            # above .11.  In that case reuse them unchanged rather than applying
+            # gamma/sRGB conversion repeatedly on every import/build cycle.
+            probe = np.asarray(img, dtype=np.float32) / 255.0
+            mean_luma = float((probe[:, :, 0] * .2126 + probe[:, :, 1] * .7152 + probe[:, :, 2] * .0722).mean())
+            if mean_luma < .11:
+                img = _readable_body_texture(img, locomotive)
+        elif image_name == "rough0":
+            # Tiny roughness/occlusion breakup prevents the broad side panels
+            # reading as uniformly powder-coated plastic while preserving the
+            # scan's authored metal/paint/glass separation.
+            arr = np.asarray(img, dtype=np.float32)
+            rng = np.random.default_rng(9317 if locomotive else 9318)
+            noise = rng.normal(0.0, 2.8, arr.shape[:2]).astype(np.float32)
+            arr[:, :, 0] -= np.clip(noise, 0.0, None) * .25
+            arr[:, :, 1] += noise
+            img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+        replacements[image_index] = _png_bytes(img, quality=94 if image_name == "body_color" else 90)
+    if not replacements:
+        raise RuntimeError(f"no decoded train texture PNGs found beside {path}")
+
+    old_blob = gltf.binary_blob()
+    image_by_buffer_view = {int(gltf.images[i].bufferView): i for i in replacements}
+    new_blob = bytearray()
+    for view_index, view in enumerate(gltf.bufferViews):
+        start = int(view.byteOffset or 0)
+        length = int(view.byteLength)
+        payload = old_blob[start:start + length]
+        image_index = image_by_buffer_view.get(view_index)
+        if image_index is not None:
+            payload = replacements[image_index]
+            gltf.images[image_index].mimeType = "image/png"
+        while len(new_blob) % 4:
+            new_blob.append(0)
+        view.byteOffset = len(new_blob)
+        view.byteLength = len(payload)
+        new_blob.extend(payload)
+    while len(new_blob) % 4:
+        new_blob.append(0)
+    if gltf.buffers:
+        gltf.buffers[0].byteLength = len(new_blob)
+    gltf.set_binary_blob(bytes(new_blob))
+
+    # Textures are now ordinary PNG images rather than BasisU plugin textures.
+    for texture in gltf.textures:
+        ext = texture.extensions or {}
+        basisu = ext.get("KHR_texture_basisu") if isinstance(ext, dict) else None
+        if basisu and "source" in basisu:
+            texture.source = basisu["source"]
+            texture.extensions = {}
+    if gltf.extensionsUsed:
+        gltf.extensionsUsed = [x for x in gltf.extensionsUsed if x != "KHR_texture_basisu"]
+    if gltf.extensionsRequired:
+        gltf.extensionsRequired = [x for x in gltf.extensionsRequired if x != "KHR_texture_basisu"]
+    gltf.save(str(path))
 
 
 def bake_tangents(source: Path, final: Path) -> None:
@@ -202,7 +359,7 @@ def main() -> None:
         "generator": "tools/build_train_assets.py",
         "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest wheel vertex at Y=0",
         "license_summary": "Inputs are tevy.dev CC0/public-domain LOD0 train models, staged in dequantized form.",
-        "texture_note": "Original embedded KTX2/BasisU textures are intentionally preserved; lossy recompression or trimesh export would destroy them.",
+        "texture_note": "KTX2/BasisU source textures are decoded once at build time into PNG derivatives so exposure-safe albedo/roughness correction can be baked into the runtime GLB; geometry, pivots and hierarchy remain byte-identical.",
         "outputs": {},
     }
     for spec in TRAIN_SPECS:
@@ -211,8 +368,10 @@ def main() -> None:
         with tempfile.TemporaryDirectory(prefix="train_tangent_") as td:
             untangented = Path(td) / spec["output"]
             normalization = normalize_train_copy(src, untangented, float(spec.get("bounce", 0.16)))
+            replace_ktx2_with_readable_png(untangented, final.stem, locomotive=spec["output"].startswith("diesel"))
             bake_tangents(untangented, final)
-        normalization["tangents"] = "MikkTSpace TANGENT attributes generated with gltf-transform; hierarchy/KTX2 textures preserved"
+        normalization["tangents"] = "MikkTSpace TANGENT attributes generated with gltf-transform; hierarchy preserved"
+        normalization["texture_derivative"] = "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
         verification = inspect_gltf(final)
         print(
             f"[train] {spec['output']}: {verification['extents_xyz']} "

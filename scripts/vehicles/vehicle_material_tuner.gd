@@ -9,7 +9,7 @@ extends RefCounted
 ## rubber is diffuse, and glass/chrome keep distinct reflectance.
 
 
-static func tune_vehicle_materials(root: Node) -> void:
+static func tune_vehicle_materials(root: Node, source_model_path: String = "") -> void:
 	if root == null:
 		return
 	var stack: Array[Node] = [root]
@@ -19,11 +19,11 @@ static func tune_vehicle_materials(root: Node) -> void:
 			var mesh_inst: MeshInstance3D = node as MeshInstance3D
 			_repair_custom_bus_livery_uvs(mesh_inst)
 			if mesh_inst.mesh != null:
-				var white_photogrammetry_vehicle: bool = str(root.name) in ["toyota_prius", "toyota_hiace"]
+				var white_photogrammetry_vehicle: bool = str(root.name) in ["toyota_prius", "toyota_hiace"] or source_model_path.contains("toyota_prius") or source_model_path.contains("toyota_hiace")
 				for surface_idx: int in range(mesh_inst.mesh.get_surface_count()):
 					var mat: Material = mesh_inst.get_active_material(surface_idx)
 					if mat is StandardMaterial3D:
-						_tune_standard_material(mat as StandardMaterial3D, white_photogrammetry_vehicle)
+						_tune_standard_material(mat as StandardMaterial3D, white_photogrammetry_vehicle, source_model_path)
 		for child: Node in node.get_children():
 			stack.append(child)
 
@@ -37,7 +37,9 @@ static func add_contact_shadow_card(parent: Node3D, length_m: float, width_m: fl
 	if parent == null or parent.get_node_or_null("VehicleContactShadow") != null:
 		return
 	var bus_like: bool = length_m > 7.0
-	var path: String = "res://assets/models/environment/%s_round7.glb" % ("bus_contact_shadow_card" if bus_like else "vehicle_contact_shadow_card")
+	var path: String = "res://assets/models/environment/%s_round8.glb" % ("bus_contact_shadow_card" if bus_like else "vehicle_contact_shadow_card")
+	if not ResourceLoader.exists(path):
+		path = "res://assets/models/environment/%s_round7.glb" % ("bus_contact_shadow_card" if bus_like else "vehicle_contact_shadow_card")
 	if not ResourceLoader.exists(path):
 		return
 	var packed: PackedScene = load(path) as PackedScene
@@ -114,11 +116,11 @@ static func _repair_custom_bus_livery_uvs(mesh_inst: MeshInstance3D) -> void:
 		mesh_inst.mesh = repaired_mesh
 
 
-static func _tune_standard_material(mat: StandardMaterial3D, white_photogrammetry_vehicle: bool = false) -> void:
+static func _tune_standard_material(mat: StandardMaterial3D, white_photogrammetry_vehicle: bool = false, source_model_path: String = "") -> void:
 	var n: String = mat.resource_name.to_lower()
 	var painted: bool = n.contains("livery") or n.contains("vinyl") or n.contains("paint") or n.contains("trim_gloss")
 	var rubber: bool = n.contains("rubber") or n.contains("tire") or n.contains("tyre")
-	var glass: bool = n.contains("glass") or n.begins_with("screen")
+	var glass: bool = n.contains("glass") or n.begins_with("screen") or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 	var bright_metal: bool = n.contains("chrome") or n.contains("mirror") or n.contains("polished") or n.contains("reflector")
 
 	# The Mint photogrammetry conversions carry a tiny baked emissive bounce map.
@@ -144,6 +146,19 @@ static func _tune_standard_material(mat: StandardMaterial3D, white_photogrammetr
 		mat.clearcoat = 0.30
 		mat.clearcoat_roughness = 0.26
 
+	var unified_scan_traffic: bool = source_model_path.contains("/traffic/") and n.is_empty()
+	if unified_scan_traffic and not rubber:
+		# Mint/tevy traffic scans often import as one unnamed material because the
+		# photogrammetry mesh fuses painted panels, lamps and trim.  Keep the baked
+		# corrected albedo untouched, but give the unified surface a restrained
+		# dielectric coating so low-sky highlights read coherently instead of flat
+		# matte plastic.  This is deliberately weaker than the custom-bus clearcoat.
+		mat.metallic = minf(mat.metallic, 0.055)
+		mat.roughness = clampf(mat.roughness, 0.30, 0.44)
+		mat.clearcoat_enabled = true
+		mat.clearcoat = 0.18
+		mat.clearcoat_roughness = 0.32
+
 	if painted:
 		# Bus paint/vinyl is a dielectric coating over metal; metalness must remain
 		# low or ambient-lit sides turn black/flat.  A modest clearcoat supplies the
@@ -158,8 +173,11 @@ static func _tune_standard_material(mat: StandardMaterial3D, white_photogrammetr
 		mat.roughness = maxf(mat.roughness, 0.84)
 		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	elif glass:
-		mat.metallic = minf(mat.metallic, 0.08)
-		mat.roughness = clampf(mat.roughness, 0.045, 0.11)
+		mat.metallic = minf(mat.metallic, 0.06)
+		mat.roughness = clampf(mat.roughness, 0.035, 0.095)
+		mat.clearcoat_enabled = true
+		mat.clearcoat = 0.22
+		mat.clearcoat_roughness = 0.12
 	elif bright_metal:
 		mat.metallic = maxf(mat.metallic, 0.72)
 		mat.roughness = clampf(mat.roughness, 0.14, 0.30)

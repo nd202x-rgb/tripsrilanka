@@ -37,7 +37,7 @@
     "all additions are static visual geometry; Wheel_FL/FR/RL/RR, Door_Front, Door_Rear and SteeringWheel rig nodes are untouched"
   ],
   "round5_visual_work": [
-    "crowned parabolic roof cap with rolled side edges replaces the slab roofline silhouette, with rounded front/rear brow tubes",
+    "crowned parabolic roof cap with rolled side edges replaces the slab roofline silhouette; separate brow tubes are omitted because they read as floating roof-rack rails",
     "blackened window pillar covers and continuous sill band break the uniform glass cage into separate deeply tinted sashes",
     "dark top shadow reveals seat the glazing visually deeper into the body shell",
     "modern donor roof AC pods and luggage rails are removed; only two low non-AC ventilation/emergency hatches break the clean Lanka service-bus roof plane",
@@ -45,8 +45,8 @@
     "livery micro-normal panel grooves/press lines and weathering chips/grime/streaks strengthened against the flat vector-decal read"
   ],
   "round6_visual_work": [
-    "curved regional Mint CC0 scan shells replace the visual read of the slab-sided donor body while the proven rigged interior/doors/wheels remain underneath",
-    "shell meshes receive exact independent X/Y/Z normalization, forward -Z orientation, axle aperture warping, donor-wheel removal, sliding-door openings and windscreen openings for cockpit visibility",
+    "historical hybrid-scan normalization, exact forward -Z orientation, axle aperture warping, donor-wheel removal, sliding-door openings and windscreen openings are retained only as enabling techniques",
+    "the round-6 curved tourist/intercity coach shells themselves are explicitly retired from the playable fleet following the user's Lanka Ashok correction",
     "all playable bus meshes carry baked MikkTSpace TANGENT attributes and 2048px WebP textures for reliable Forward+/Vulkan normal-map response",
     "glass is dielectric transparent material rather than metalness/emission-based Compatibility workaround; scan ORM/baseColor/normal texture response is preserved"
   ],
@@ -56,6 +56,14 @@
     "donor roof cargo pile, white metal luggage rack and fused scan roof deck removed; a clean lifted procedural crowned roof and original high destination pods/trilingual route boards are added",
     "original procedural split-windshield rubber framing, centre pillar, rectangular black horizontal-slat grille, quad round headlamps, orange indicators, circular emblem, broad lower valance and Lanka Ashok wordmark define the front silhouette",
     "silver lightning and crimson royal flame/tiger decoration retired in favor of authentic straight white/blue service stripes, restrained red SLTB-style bands, and original colorful private-bus ornament"
+  ],
+  "round8_visual_work": [
+    "all crumpled scan triangles inside every repeated rectangular side-window sash are opened so the existing transparent glazing, seats, passengers, rubber gaskets and center mullions create genuine recessed interior parallax without jagged white scan shards",
+    "the scan's fused upper luggage-rack/cant-rail zone, the donor's ribbed curved-coach roof sheet, separate brow tubes and ceiling-height light tubes are omitted on service buses, leaving a clean non-AC Lanka service-bus crown rather than floating white longitudinal tubes",
+    "outer livery and straight service-stripe ribbons are registered to the wider upright scan sheet metal rather than the narrower legacy donor glass plane, eliminating triangular clipping holes along the sides",
+    "scan ORM textures receive mean-preserving occlusion/roughness breakup and subtle orange-peel normal variation instead of a uniformly smooth plastic clearcoat",
+    "solid-color upright fascia, front bands, broad valance and side service stripes now use original procedural brushed-painted-metal textures with restrained grain, edge scuffs, wash streaks and lower road-dust accumulation",
+    "front windshield opacity/metalness is reduced toward dielectric solar glass so driver, cabin depth and occupants remain visible without losing warm-sky specular response"
   ],
   "upright_lanka_shells": {
     "silver_arrow_bus": {
@@ -96,18 +104,45 @@
           ]
         ],
         "windscreen_opening_for_cockpit": true,
-        "removed_face_count": 7844,
+        "side_window_openings_for_interior_parallax": [
+          [
+            -3.62,
+            -2.72
+          ],
+          [
+            -2.42,
+            -1.52
+          ],
+          [
+            -1.22,
+            -0.32
+          ],
+          [
+            0.02,
+            0.92
+          ],
+          [
+            1.55,
+            2.48
+          ],
+          [
+            2.82,
+            4.34
+          ]
+        ],
+        "side_window_faces_removed": 2189,
+        "removed_face_count": 11078,
         "wheel_component_face_removals": 1875,
-        "roof_cargo_faces_removed_for_lanka_service_silhouette": 7483
+        "roof_cargo_faces_removed_for_lanka_service_silhouette": 8528
       },
       "verification": {
         "extents_xyz": [
           2.4222,
-          3.0407,
+          2.6356,
           10.3
         ],
         "min_y": 0.0644,
-        "faces": 7624
+        "faces": 4390
       }
     },
     "emerald_express_bus": {
@@ -148,18 +183,45 @@
           ]
         ],
         "windscreen_opening_for_cockpit": true,
-        "removed_face_count": 7844,
+        "side_window_openings_for_interior_parallax": [
+          [
+            -3.62,
+            -2.72
+          ],
+          [
+            -2.42,
+            -1.52
+          ],
+          [
+            -1.22,
+            -0.32
+          ],
+          [
+            0.02,
+            0.92
+          ],
+          [
+            1.55,
+            2.48
+          ],
+          [
+            2.82,
+            4.34
+          ]
+        ],
+        "side_window_faces_removed": 2189,
+        "removed_face_count": 11078,
         "wheel_component_face_removals": 1875,
-        "roof_cargo_faces_removed_for_lanka_service_silhouette": 7483
+        "roof_cargo_faces_removed_for_lanka_service_silhouette": 8528
       },
       "verification": {
         "extents_xyz": [
           2.4222,
-          3.0407,
+          2.6356,
           10.3
         ],
         "min_y": 0.0644,
-        "faces": 7624
+        "faces": 4390
       }
     },
     "crimson_royal_bus": {
@@ -200,62 +262,89 @@
           ]
         ],
         "windscreen_opening_for_cockpit": true,
-        "removed_face_count": 7844,
+        "side_window_openings_for_interior_parallax": [
+          [
+            -3.62,
+            -2.72
+          ],
+          [
+            -2.42,
+            -1.52
+          ],
+          [
+            -1.22,
+            -0.32
+          ],
+          [
+            0.02,
+            0.92
+          ],
+          [
+            1.55,
+            2.48
+          ],
+          [
+            2.82,
+            4.34
+          ]
+        ],
+        "side_window_faces_removed": 2189,
+        "removed_face_count": 11078,
         "wheel_component_face_removals": 1875,
-        "roof_cargo_faces_removed_for_lanka_service_silhouette": 7483
+        "roof_cargo_faces_removed_for_lanka_service_silhouette": 8528
       },
       "verification": {
         "extents_xyz": [
           2.4222,
-          3.0407,
+          2.6356,
           10.3
         ],
         "min_y": 0.0644,
-        "faces": 7624
+        "faces": 4390
       }
     }
   },
   "outputs": {
     "assets/models/vehicles/silver_arrow_bus.glb": {
-      "sha256": "15991567541930eb2e2835c9ffcdf743ed837adc232e0d21ad6e65a0e49f516c",
-      "bytes": 5432284,
+      "sha256": "6164fe7d9c4ed422cfccdd13044710debbe8224793e61a5c8348406d04288170",
+      "bytes": 5169384,
       "theme": "silver_arrow_bus",
       "forward_plus_validation": {
-        "normal_primitives": 139,
-        "tangent_primitives": 139,
-        "primitive_count": 139,
+        "normal_primitives": 135,
+        "tangent_primitives": 135,
+        "primitive_count": 135,
         "required_nodes_present": true,
         "upright_lanka_shell_present": true,
         "rejected_curved_coach_shell_present": false,
-        "image_count": 14
+        "image_count": 26
       }
     },
     "assets/models/vehicles/emerald_express_bus.glb": {
-      "sha256": "b57ed9cfacc8172807b8ebff6b44042f291c8b3a7e65669096fcea098c233d02",
-      "bytes": 5521284,
+      "sha256": "7f1ed0efd320fad1ff0efb9849d95da168d0848662f6d74569316ed371db2c5a",
+      "bytes": 5289948,
       "theme": "emerald_express_bus",
       "forward_plus_validation": {
-        "normal_primitives": 151,
-        "tangent_primitives": 151,
-        "primitive_count": 151,
+        "normal_primitives": 149,
+        "tangent_primitives": 149,
+        "primitive_count": 149,
         "required_nodes_present": true,
         "upright_lanka_shell_present": true,
         "rejected_curved_coach_shell_present": false,
-        "image_count": 15
+        "image_count": 31
       }
     },
     "assets/models/vehicles/crimson_royal_bus.glb": {
-      "sha256": "9d6fd0a26d0e0c4f3c810367751a54b43be49c3dc9108409189bba22faa12dd1",
-      "bytes": 5335828,
+      "sha256": "6fa3b71e49a50e9578a34768a2b1de2cbdc625c2cb5ceea30e9fdf36e30d7de3",
+      "bytes": 5071288,
       "theme": "crimson_royal_bus",
       "forward_plus_validation": {
-        "normal_primitives": 139,
-        "tangent_primitives": 139,
-        "primitive_count": 139,
+        "normal_primitives": 135,
+        "tangent_primitives": 135,
+        "primitive_count": 135,
         "required_nodes_present": true,
         "upright_lanka_shell_present": true,
         "rejected_curved_coach_shell_present": false,
-        "image_count": 14
+        "image_count": 26
       }
     }
   }

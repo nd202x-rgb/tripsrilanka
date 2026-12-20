@@ -1,0 +1,28 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/date_palm_realistic_round8_olive.glb" id="1_date_palm_realistic_roun"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_palm_realistic_b_round8_olive.glb" id="2_coconut_palm_realistic_b"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/palm_base_contact_card_round7.glb" id="3_palm_base_contact_card_r"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/mixed_verge_undergrowth_strip_round8.glb" id="4_mixed_verge_undergrowth_"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/bracken_fern.glb" id="5_bracken_fern"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/granite_boulder.glb" id="6_granite_boulder"]
+
+[node name="hero_mixed_palm_cluster_round8_date" type="Node3D"]
+
+[node name="DatePalm" parent="." instance=ExtResource("1_date_palm_realistic_roun")]
+transform = Transform3D(0.930156, 0, -0.237508, 0, 0.960000, 0, 0.237508, 0, 0.930156, -0.300, 0.000, 0.000)
+
+[node name="CoconutBehind" parent="." instance=ExtResource("2_coconut_palm_realistic_b")]
+transform = Transform3D(-0.668373, 0, -0.402091, 0, 0.780000, 0, 0.402091, 0, -0.668373, 1.350, 0.000, -1.250)
+
+[node name="DateContact" parent="." instance=ExtResource("3_palm_base_contact_card_r")]
+transform = Transform3D(0.895504, 0, -0.089850, 0, 0.900000, 0, 0.089850, 0, 0.895504, -0.300, 0.006, 0.000)
+
+[node name="MixedUndergrowth" parent="." instance=ExtResource("4_mixed_verge_undergrowth_")]
+transform = Transform3D(0.539037, 0, -0.109268, 0, 0.550000, 0, 0.109268, 0, 0.539037, 0.000, 0.000, 0.620)
+
+[node name="ScanBracken" parent="." instance=ExtResource("5_bracken_fern")]
+transform = Transform3D(0.594242, 0, 0.406543, 0, 0.720000, 0, -0.406543, 0, 0.594242, -1.000, 0.020, 0.450)
+
+[node name="ScanRock" parent="." instance=ExtResource("6_granite_boulder")]
+transform = Transform3D(0.279724, 0, -0.352497, 0, 0.450000, 0, 0.352497, 0, 0.279724, 1.000, 0.020, 0.500)

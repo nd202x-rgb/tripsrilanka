@@ -269,11 +269,11 @@ func _process(delta: float) -> void:
 		var bus_right: Vector3 = vehicle.global_transform.basis.x
 		bus_right.y = 0.0
 		bus_right = bus_right.normalized()
-		var cam_p: Vector3 = bus_pos - bus_fwd * 10.35 + Vector3(0.0, 1.64, 0.0) + bus_right * 3.62
-		var look_p: Vector3 = bus_pos + bus_fwd * 18.8 + bus_right * 0.18 + Vector3(0.0, 0.96, 0.0)
+		var cam_p: Vector3 = bus_pos - bus_fwd * 8.65 + Vector3(0.0, 1.34, 0.0) + bus_right * 4.85
+		var look_p: Vector3 = bus_pos + bus_fwd * 17.2 - bus_right * 0.52 + Vector3(0.0, 0.82, 0.0)
 		if camera_rig.current_mode != CameraRig.CamMode.FREE_CAM:
 			camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
-		_set_free_cam(cam_p, look_p, 50.0)
+		_set_free_cam(cam_p, look_p, 47.5)
 	if _frame_idx == 58 and not _saved_traffic:
 		_saved_traffic = true
 		_save_screenshot("phase3_traffic_drive.png")
@@ -321,10 +321,10 @@ func _process(delta: float) -> void:
 		# This stays on the narrow asphalt/paint gap between bus and pedestrian
 		# stream; the forward diagonal still sees open doors, stepping passengers,
 		# the shelter and physical stop sign without foreground-body occlusion.
-		var pickup_cam: Vector3 = bus_pos2 - bus_right2 * 2.34 + bus_fwd2 * 13.45 + Vector3(0.0, 2.08, 0.0)
-		_set_free_cam(pickup_cam, door_focus, 52.0)
+		var pickup_cam: Vector3 = bus_pos2 - bus_right2 * 1.92 + bus_fwd2 * 16.15 + Vector3(0.0, 1.72, 0.0)
+		_set_free_cam(pickup_cam, door_focus, 47.5)
 
-	if _frame_idx == 186 and not _saved_pickup:
+	if _frame_idx == 196 and not _saved_pickup:
 		_saved_pickup = true
 		_save_screenshot("phase3_bus_stop_pickup.png")
 
@@ -355,12 +355,12 @@ func _process(delta: float) -> void:
 		_queue_ai_at_railway()
 	if _frame_idx > 255 and _frame_idx <= 295:
 		var t: float = clampf(float(_frame_idx - 255) / 39.0, 0.0, 1.0)
-		var cam_start := Vector3(7.45, 1.62, -63.55)
-		var cam_end := Vector3(-6.95, 1.74, -63.05)
+		var cam_start := Vector3(6.25, 1.38, -69.2)
+		var cam_end := Vector3(-7.80, 1.48, -67.0)
 		var cam_pos: Vector3 = cam_start.lerp(cam_end, t)
-		var look_target := Vector3(0.0, 1.30, -50.35)
-		_set_free_cam(cam_pos, look_target, 46.0)
-		if _frame_idx == 276 and not _saved_buses:
+		var look_target := Vector3(-0.15, 1.30, -50.4)
+		_set_free_cam(cam_pos, look_target, 44.0)
+		if _frame_idx == 282 and not _saved_buses:
 			_saved_buses = true
 			_save_screenshot("phase3_custom_buses.png")
 	if _frame_idx == 296:
@@ -373,13 +373,13 @@ func _process(delta: float) -> void:
 			# behind the compact queue keeps four mixed vehicles, both striped booms
 			# and the crossing locomotive in one frame; the slight lateral offset
 			# prevents the queued vehicles from perfectly occluding one another.
-			var cam_pos2: Vector3 = xc_pos + Vector3(-3.35 + t2 * 0.48, 1.72, 25.3 - t2 * 1.15)
-			_set_free_cam(cam_pos2, xc_pos + Vector3(-0.82, 1.26, -0.85), 43.0)
+			var cam_pos2: Vector3 = xc_pos + Vector3(-7.00 + t2 * 0.34, 1.55, 23.0 - t2 * 0.72)
+			_set_free_cam(cam_pos2, xc_pos + Vector3(0.85, 1.28, -1.25), 42.0)
 		# Capture once the locomotive is actually entering the crossing rather than
 		# during the approach: warning starts at frame 264, the short closing
 		# sequence finishes around frame 297, and at frame 320 the detailed LOD0
 		# locomotive nose/body occupies the crossing in side view.
-		if _frame_idx == 320 and not _saved_railway:
+		if _frame_idx == 322 and not _saved_railway:
 			_saved_railway = true
 			_save_screenshot("phase3_railway_crossing.png")
 
@@ -462,7 +462,7 @@ func _seed_opening_traffic(spawn_off: float) -> void:
 		# style near-vehicle/midground/background traffic layering rather than
 		# leaving every licensed vehicle as a distant miniature.
 		["motorcycle", 2.0, 55.0],
-		["classic", 14.0, 48.0],
+		["classic", 22.0, 48.0],
 		["hiace", 27.0, 50.0],
 		["alto", 40.0, 46.0],
 		["prius", 53.0, 45.0],
@@ -549,7 +549,7 @@ func _setup_custom_bus_showcase() -> void:
 	# exposing enough Silver Arrow flank that the physical weathered livery —
 	# not only a flat white nose — is visible in the 720p evidence frame.
 	var bus_basis := Basis(Vector3.UP, deg_to_rad(-13.0))
-	vehicle.global_transform = Transform3D(bus_basis, Vector3(0.4, 0.14, -52.0))
+	vehicle.global_transform = Transform3D(bus_basis, Vector3(0.10, 0.14, -54.2))
 	vehicle.set_headlights(true)
 
 	if showcase_group != null and is_instance_valid(showcase_group):
@@ -576,27 +576,37 @@ func _setup_custom_bus_showcase() -> void:
 	# full buses remain inside the road-level frame instead of being edge-cropped.
 	_spawn_showcase_glb(
 		"res://assets/models/vehicles/emerald_express_bus.glb",
-		Vector3(-4.55, 0.02, -47.9),
-		deg_to_rad(22.0)
+		Vector3(-2.00, 0.02, -47.5),
+		deg_to_rad(12.0)
 	)
 	_spawn_showcase_glb(
 		"res://assets/models/vehicles/silver_arrow_bus.glb",
-		Vector3(4.75, 0.02, -47.75),
-		deg_to_rad(-20.0)
+		Vector3(-5.70, 0.02, -48.1),
+		deg_to_rad(-16.0)
 	)
 
 	# Close roadside tropical planting breaks up the otherwise empty asphalt
 	# foreground and partially occludes the cardboard procedural palm backdrop
 	# with real alpha-textured LOD0 leaves.  These sit on the verge, outside the
 	# drivable carriageway and collision footprints.
-	_spawn_showcase_glb("res://assets/models/environment/fan_palm_realistic.glb", Vector3(-10.4, 0.0, -58.4), deg_to_rad(34.0))
-	_spawn_showcase_glb("res://assets/models/environment/tree_fern.glb", Vector3(7.25, 0.0, -56.4), deg_to_rad(-18.0))
-	_spawn_showcase_glb("res://assets/models/environment/date_palm_realistic.glb", Vector3(11.3, 0.0, -59.6), deg_to_rad(51.0))
+	_spawn_showcase_glb("res://assets/models/environment/fan_palm_realistic_round8_olive.glb", Vector3(-10.4, 0.0, -58.4), deg_to_rad(34.0))
+	_spawn_showcase_glb("res://assets/models/environment/tree_fern.glb", Vector3(8.35, 0.0, -64.6), deg_to_rad(-18.0))
+	_spawn_showcase_glb("res://assets/models/environment/date_palm_realistic_round8_olive.glb", Vector3(11.3, 0.0, -59.6), deg_to_rad(51.0))
 	_spawn_showcase_glb("res://assets/models/environment/meadow_grass_patch.glb", Vector3(-6.9, 0.0, -56.8), deg_to_rad(12.0))
 	_spawn_showcase_glb("res://assets/models/environment/granite_boulder.glb", Vector3(6.8, 0.0, -57.2), deg_to_rad(-31.0))
+	# Terminal-edge clutter and a close low foreground occluder keep the fleet
+	# composition tied to a real operating road rather than an isolated parking
+	# apron.  They remain below the authentic bus grilles/destination boards.
+	_spawn_showcase_glb("res://assets/models/environment/street_vendor_crate_cluster_round8.glb", Vector3(-8.15, 0.0, -54.3), deg_to_rad(28.0))
+	_spawn_showcase_glb("res://assets/models/environment/street_tea_stall.glb", Vector3(9.4, 0.0, -51.2), deg_to_rad(-58.0))
+	_spawn_showcase_glb("res://assets/models/environment/foreground_weed_stone_cluster_round8.glb", Vector3(6.65, 0.0, -66.2), deg_to_rad(19.0), 1.35)
+	_spawn_showcase_glb("res://assets/models/environment/dense_dry_bunchgrass_strip_round8.glb", Vector3(-7.7, 0.0, -63.0), deg_to_rad(84.0), 1.48)
+	_spawn_showcase_glb("res://assets/models/environment/dense_tropical_grass_strip_round8.glb", Vector3(7.45, 0.0, -63.8), deg_to_rad(-82.0), 1.36)
+	_spawn_showcase_glb("res://assets/models/environment/broken_curb_rubble_cluster_round8.glb", Vector3(-7.15, 0.0, -59.4), deg_to_rad(12.0), 1.18)
+	_spawn_showcase_glb("res://assets/models/environment/guardrail_post_weeded_detail_round8.glb", Vector3(-8.75, 0.0, -65.7), deg_to_rad(88.0), 1.18)
 
 	camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
-	_set_free_cam(Vector3(7.45, 1.62, -63.55), Vector3(0.0, 1.30, -50.35), 46.0)
+	_set_free_cam(Vector3(6.25, 1.38, -69.2), Vector3(-0.15, 1.30, -50.4), 44.0)
 
 
 func _cut_to_railway_crossing() -> void:
@@ -610,44 +620,17 @@ func _cut_to_railway_crossing() -> void:
 		var rail_fill := OmniLight3D.new()
 		rail_fill.name = "RailwaySoftFill"
 		rail_fill.position = xc_pos + Vector3(-4.5, 4.4, 8.0)
-		rail_fill.light_color = Color(0.88, 0.92, 1.0)
-		rail_fill.light_energy = 1.65
-		rail_fill.omni_range = 46.0
+		rail_fill.light_color = Color(0.96, 0.89, 0.76)
+		rail_fill.light_energy = 0.92
+		rail_fill.omni_range = 29.0
 		rail_fill.omni_attenuation = 1.25
 		rail_fill.shadow_enabled = false
 		add_child(rail_fill)
-	var rail_cam_pos: Vector3 = xc_pos + Vector3(-3.35, 1.72, 25.3)
-	_hide_close_railway_occluders(rail_cam_pos)
-	_set_free_cam(rail_cam_pos, xc_pos + Vector3(-0.82, 1.26, -0.85), 43.0)
+	var rail_cam_pos: Vector3 = xc_pos + Vector3(-7.00, 1.55, 23.0)
+	_set_free_cam(rail_cam_pos, xc_pos + Vector3(0.85, 1.28, -1.25), 42.0)
 
 
-func _hide_close_railway_occluders(cam_pos: Vector3) -> void:
-	# Evidence-only clearance of the camera-side utility drop.  Even after the
-	# lateral reframing its nearest pole is only a few metres from the lens and
-	# reads as a huge clipped tan column while its wires carve across the train/
-	# queue skyline.  Normal gameplay keeps the full crossing furniture; the
-	# opposite utility line, crossbucks, lamps and striped booms remain visible.
-	if traffic_manager == null or traffic_manager.railway == null:
-		return
-	for child: Node in traffic_manager.railway.get_children():
-		var child_name: String = str(child.name)
-		if child_name.begins_with("UtilityPole_West") or child_name.begins_with("UtilityCrossarm_West") or child_name.begins_with("UtilityWire_West"):
-			(child as Node3D).visible = false
-
-	# Likewise remove only broadleaf plants whose leaves physically intersect the
-	# low lens.  Smaller grass/fern/rock detail remains, so the verge is still
-	# layered rather than bare; normal gameplay outside this recording is untouched.
-	if world != null:
-		for env_child: Node in world.get_children():
-			if not (env_child is Node3D):
-				continue
-			var env_name: String = str(env_child.name)
-			var broadleaf: bool = env_name.contains("elephant_ear") or env_name.contains("banana") or env_name.contains("tree_fern")
-			if broadleaf and (env_child as Node3D).global_position.distance_to(cam_pos) < 9.0:
-				(env_child as Node3D).visible = false
-
-
-func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float) -> void:
+func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float, uniform_scale: float = 1.0) -> void:
 	if not ResourceLoader.exists(model_path):
 		return
 	var packed: PackedScene = load(model_path) as PackedScene
@@ -657,6 +640,7 @@ func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float) -> vo
 	VehicleMaterialTuner.tune_vehicle_materials(inst)
 	inst.position = pos
 	inst.rotation = Vector3(0.0, yaw_rad, 0.0)
+	inst.scale = Vector3.ONE * uniform_scale
 	showcase_group.add_child(inst)
 	if model_path.ends_with("_bus.glb"):
 		VehicleMaterialTuner.add_contact_shadow_card(inst, 10.4, 2.44)

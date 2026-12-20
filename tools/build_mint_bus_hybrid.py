@@ -244,15 +244,41 @@ def _weather_and_theme_shell_material(mesh: trimesh.Trimesh, theme_key: str) -> 
         na[:, :, 1] += noise * .9
         material.normalTexture = Image.fromarray(np.clip(na, 0, 255).astype(np.uint8), "RGB")
 
+    # Round-8 material integration: break the scan's broad uniformly smooth
+    # clearcoat into physically plausible texel-level occlusion/roughness
+    # variation.  The Mint ORM atlas already separates rubber/glass/paint at a
+    # coarse level; this pass adds only mean-preserving micro weathering and
+    # does not flatten or multiply the corrected albedo.  Occlusion is gently
+    # deepened in the same crevice/noise pattern so panel seams and rubber
+    # reads remain grounded in GL Compatibility's weak contact-shadow model.
+    mr_tex = getattr(material, "metallicRoughnessTexture", None)
+    if mr_tex is not None:
+        mi = mr_tex.convert("RGB")
+        mw, mh = mi.size
+        ma = np.asarray(mi).astype(np.float32)
+        small = rng.normal(0.0, 1.0, (96, 96)).astype(np.float32)
+        broad_img = Image.fromarray(np.clip(small * 10.0 + 128.0, 0, 255).astype(np.uint8), "L").resize((mw, mh), Image.Resampling.BILINEAR)
+        broad = (np.asarray(broad_img).astype(np.float32) - 128.0) / 10.0
+        fine = rng.normal(0.0, 1.0, (mh, mw)).astype(np.float32)
+        rough_delta = broad * 9.5 + fine * 2.8
+        ma[:, :, 1] += rough_delta
+        positive_wear = np.clip(rough_delta, 0.0, None)
+        ma[:, :, 0] -= positive_wear * .18
+        # Keep metallic response essentially unchanged but avoid a perfectly
+        # uniform scan-metal sheet; variation is tiny because this channel also
+        # includes rubber/glass regions.
+        ma[:, :, 2] += np.clip(broad, -1.0, 1.0) * 1.4
+        material.metallicRoughnessTexture = Image.fromarray(np.clip(ma, 0, 255).astype(np.uint8), "RGB")
+
 
 def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, object]]:
     """Return a normalized upright regional shell with rig conflict areas opened.
 
-    The shell retains painted body, upright glazing surrounds, mirrors, roof rails,
-    panel seams, lights and texture-derived PBR detail.  Faces are removed only
-    where the existing rigged implementation must remain functional or visible:
-    donor wheels (replaced by detailed rigged wheels), the two left sliding-door
-    apertures, and the windscreen (kept transparent for driver-cockpit visibility).
+    The shell retains painted body, upright glazing surrounds, mirrors, panel
+    seams, lights and texture-derived PBR detail.  Faces are removed where the
+    existing rigged implementation must remain functional or visible, and the
+    scan's fused luggage/rack roof zone is replaced by the clean procedural
+    Lanka service-bus crown.
     """
     spec = THEME_SHELLS[theme_key]
     src = STAGING / str(spec["file"])
@@ -307,7 +333,7 @@ def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, o
     # space cargo floor.  After body-height normalization the true roof sheet is
     # at the 3.15 m contract height; central geometry significantly above that
     # cannot be roof sheet and is residual Indian-state luggage, not a Lanka
-    # Ashok service-bus feature.  Outer roof rails beyond +/-0.9 m are retained.
+    # Ashok service-bus feature.
     face_max_y = mesh.vertices[:, 1][mesh.faces].max(axis=1)
     residual_roof_cargo = (
         (face_max_y > 3.18)
@@ -318,19 +344,20 @@ def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, o
     remove |= residual_roof_cargo
     roof_cargo_faces_removed += int(np.count_nonzero(residual_roof_cargo))
 
-    # Remove the scan's full roof deck as well.  Its fused suitcase bottoms,
-    # ropes and white metal rack tubes cannot be separated cleanly because the
-    # scan is one photogrammetric mesh; leaving their lower halves produced
-    # distracting scaffolding on the first round-7 preview.  The rigged
-    # procedural bus already has a continuous manufactured roof skin and crowned
-    # cap underneath, so this aperture never exposes a hollow interior.
-    # Retaining the scan on sidewalls/front/rear preserves the useful upright
-    # window/panel texture while giving all three Lanka service buses the clean
-    # simple roof seen on non-AC Ashok/Viking vehicles.
+    # Remove the scan's roof/upper cant-rail zone as well.  Its fused suitcase
+    # bottoms, ropes and white metal rack tubes cannot be separated cleanly
+    # because the scan is one photogrammetric mesh.  The first conservative
+    # 2.92 m cut still left disconnected white longitudinal tubes floating over
+    # the procedural crown in the round-8 preview; Lanka Ashok/Viking service
+    # buses have clean non-AC roofs, not luggage scaffolding.  Cutting just
+    # above the rectangular window band preserves the upright sidewall texture
+    # while the manufactured crowned cap and rolled edge close the small upper
+    # gap.  Retaining the scan on sidewalls/front/rear preserves the useful
+    # upright panel detail without reintroducing the rejected roof rails.
     central_roof_deck = (
-        (centers[:, 1] > 2.92)
-        & (centers[:, 2] > -4.30)
-        & (centers[:, 2] < 4.08)
+        (face_max_y > 2.70)
+        & (centers[:, 2] > -5.02)
+        & (centers[:, 2] < 5.02)
     )
     remove |= central_roof_deck
     roof_cargo_faces_removed += int(np.count_nonzero(central_roof_deck))
@@ -409,6 +436,43 @@ def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, o
     )
     remove |= windscreen
 
+    # Round-8 glazing-depth correction: open the repeated rectangular side
+    # windows as well.  Round 7 retained the donor's attractive upright outer
+    # skin, but its window glass was only baked into the opaque photogrammetry
+    # surface, so seats/passengers could never produce the interior parallax the
+    # critic correctly called out.  The underlying rigged city bus already has
+    # transparent glazing, seats, poles, passengers, rubber gaskets and center
+    # mullions sitting a few centimetres inboard.  The first round-8 cut used a
+    # face-normal test to avoid disturbing the painted skin, but crumpled scan
+    # glass fragments are rotated enough that their normals fail that test;
+    # they appeared as jagged white lightning-like shards across several sashes.
+    # Inside the tightly bounded sash rectangles those fragments have no useful
+    # exterior-panel role, so remove every scan triangle whose centre lies in
+    # the opening volume regardless of normal direction.  Endpoint/height
+    # margins retain the donor's strong vertical pillar rhythm, top rail and
+    # lower sill rather than turning the side into one continuous glass cage.
+    side_window_spans = [
+        (-3.62, -2.72), (-2.42, -1.52), (-1.22, -0.32),
+        (0.02, 0.92), (1.55, 2.48), (2.82, 4.34),
+    ]
+    # The scan also contains pleated curtain/cracked-plastic fragments attached
+    # at sash edges and pillar boundaries.  Their centres often fall in the
+    # deliberate endpoint margins, where they render as repeating white
+    # lightning/zigzag teeth.  Those fragments have no structural role: the
+    # procedural bus already supplies black pillar covers, rubber gaskets,
+    # centre mullions, transparent glazing, seats and occupants.  Open the full
+    # continuous rectangular window band on both sides; the added manufactured
+    # pillar geometry preserves the correct rhythm without torn-scan artifacts.
+    side_window_openings = (
+        (np.abs(centers[:, 0]) > .58)
+        & (centers[:, 1] > 1.48)
+        & (centers[:, 1] < 2.44)
+        & (centers[:, 2] > -4.42)
+        & (centers[:, 2] < 4.48)
+    )
+    side_window_faces_removed = int(np.count_nonzero(side_window_openings & ~remove))
+    remove |= side_window_openings
+
     kept = _submesh_from_faces(mesh, np.flatnonzero(~remove))
     removed_faces = int(np.count_nonzero(remove))
     bounds = kept.bounds
@@ -426,6 +490,8 @@ def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, o
             "wheel_faces_removed_at_contract_axles": True,
             "left_door_apertures": [[-4.60, -3.70], [0.52, 1.45]],
             "windscreen_opening_for_cockpit": True,
+            "side_window_openings_for_interior_parallax": side_window_spans,
+            "side_window_faces_removed": side_window_faces_removed,
             "removed_face_count": removed_faces,
             "wheel_component_face_removals": component_faces_removed,
             "roof_cargo_faces_removed_for_lanka_service_silhouette": roof_cargo_faces_removed,

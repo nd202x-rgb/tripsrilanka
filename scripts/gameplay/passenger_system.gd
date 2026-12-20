@@ -204,7 +204,7 @@ func _tune_scanned_pedestrian_materials(instance: Node3D) -> void:
 			stack.append(child)
 
 
-func _make_passenger_figure(seed_val: int, prefer_animated: bool = false) -> Node3D:
+func _make_passenger_figure(seed_val: int, prefer_animated: bool = false, queue_index: int = -1) -> Node3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val
 	var root := Node3D.new()
@@ -236,6 +236,15 @@ func _make_passenger_figure(seed_val: int, prefer_animated: bool = false) -> Nod
 					walker.name = "AnimatedPassengerModel"
 					# tevy/Mint people face +Z; passenger roots use project forward -Z.
 					walker.rotation.y = PI
+					# The converted GLB retains a 0.9m intermediate `skeleton` node offset
+					# even though its skinned mesh bind pose already occupies the 0..1.8m
+					# body volume.  Godot applies that node transform to the animated skin,
+					# so unmodified walkers levitate nearly a metre above every pavement.
+					# Re-register the conversion at runtime: skeleton/bone pose verification
+					# puts toe bones back at ground level while all walk/idle clips remain intact.
+					var rig_offset_node: Node3D = walker.get_node_or_null("skeleton") as Node3D
+					if rig_offset_node != null:
+						rig_offset_node.position.y = 0.0
 					root.add_child(walker)
 					root.set_meta("animated_passenger", true)
 					# The rigged walker variants share one base silhouette.  Add restrained
@@ -269,6 +278,18 @@ func _make_passenger_figure(seed_val: int, prefer_animated: bool = false) -> Nod
 		"res://assets/models/passengers/waiting_pedestrian_man.glb",
 	]
 	var ped_path: String = static_paths[absi(seed_val + int(rng.randi())) % static_paths.size()]
+	if queue_index >= 0:
+		# Foreground queue slots deliberately favour the darker/coloured scanned
+		# garments.  Pale white dhoti/sari variants remain in the wider random pool,
+		# but no longer dominate the closest pickup evidence as featureless cloth.
+		var foreground_paths: Array[String] = [
+			"res://assets/models/passengers/waiting_pedestrian_woman.glb",
+			"res://assets/models/passengers/waiting_pedestrian_man.glb",
+			"res://assets/models/passengers/waiting_woman_saree.glb",
+			"res://assets/models/passengers/waiting_young_woman.glb",
+			"res://assets/models/passengers/waiting_pedestrian_woman.glb",
+		]
+		ped_path = foreground_paths[queue_index % foreground_paths.size()]
 	if ResourceLoader.exists(ped_path):
 		var packed: PackedScene = load(ped_path) as PackedScene
 		if packed != null:
@@ -361,7 +382,9 @@ func _add_passenger_contact_card(root: Node3D) -> void:
 	# scanned pedestrians grounded on the bright concrete/asphalt in GL mode.
 	if root == null or root.get_node_or_null("PassengerContactShadow") != null:
 		return
-	var path := "res://assets/models/environment/pedestrian_contact_shadow_card_round7.glb"
+	var path := "res://assets/models/environment/pedestrian_contact_shadow_card_round8.glb"
+	if not ResourceLoader.exists(path):
+		path = "res://assets/models/environment/pedestrian_contact_shadow_card_round7.glb"
 	if not ResourceLoader.exists(path):
 		return
 	var packed: PackedScene = load(path) as PackedScene
@@ -559,7 +582,7 @@ func _refresh_stop_scene() -> void:
 		# Mint male/female pedestrian bodies.  This avoids a line of same-cut
 		# hoodie mannequins while preserving correct walk clips for the visible
 		# boarding lead and all alighting passengers.
-		var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) + i * 77, i == 0)
+		var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) + i * 77, i == 0, i)
 		var spread: Vector3 = fwd * (float(i) * 0.9 - 1.0) + Vector3(0, 0, (float(i % 2) - 0.5) * 0.5)
 		fig.position = shelter + spread + Vector3(0.0, 0.0, 0.0)
 		fig.rotation.y = atan2(-fwd.x, -fwd.z) + PI + randf_range(-0.4, 0.4)
@@ -710,9 +733,28 @@ func _start_boarding(stop: Dictionary, is_bus: bool) -> void:
 	if alight_count > 0 and player != null and is_instance_valid(player):
 		var door_pos: Vector3 = player.global_position + player.global_transform.basis.x * -1.3 - player.global_transform.basis.z * 2.2
 		var shelter: Vector3 = stop.get("shelter_pos", player.global_position) as Vector3
+		# VehicleBody3D origins sit at suspension/chassis height rather than at the
+		# road surface.  Alighting passengers therefore use only the horizontal door
+		# position and the stop/shelter ground height; copying door_pos.y wholesale
+		# made walkers glide waist-high through the air toward the pavement.
+		var grounded_door_pos: Vector3 = door_pos
+		grounded_door_pos.y = shelter.y
+		var door_outward: Vector3 = -player.global_transform.basis.x
+		door_outward.y = 0.0
+		if door_outward.length_squared() < 0.001:
+			door_outward = Vector3.RIGHT
+		door_outward = door_outward.normalized()
+		var bus_backward: Vector3 = player.global_transform.basis.z
+		bus_backward.y = 0.0
+		if bus_backward.length_squared() < 0.001:
+			bus_backward = Vector3.BACK
+		bus_backward = bus_backward.normalized()
 		for k: int in range(alight_count):
 			var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) * 3 + k * 131 + 17, true)
-			fig.position = door_pos + Vector3(0.0, 0.0, 0.0)
+			# Stagger simultaneous walkers into a short outward/rearward stream so
+			# they read as successive passengers leaving the stepwell instead of a
+			# cluster of overlapping bodies spawned at one point.
+			fig.position = grounded_door_pos + door_outward * (0.16 * float(k)) + bus_backward * (0.42 * float(k))
 			_waiting_group.add_child(fig)
 			_alighting_passengers.append(fig)
 			var spread: Vector3 = Vector3(randf_range(-1.2, 1.2), 0.0, randf_range(-1.2, 1.2))

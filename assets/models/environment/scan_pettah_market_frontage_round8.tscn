@@ -1,0 +1,43 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_asian_shophouse_row.glb" id="1_streetscape_asian_shopho"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_indian_market_row.glb" id="2_streetscape_indian_marke"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_open_air_market.glb" id="3_streetscape_open_air_mar"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/street_tea_stall.glb" id="4_street_tea_stall"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/street_fruit_vendor_cart.glb" id="5_street_fruit_vendor_cart"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/street_vendor_crate_cluster_round8.glb" id="6_street_vendor_crate_clus"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/architecture_base_grime_strip_round8.glb" id="7_architecture_base_grime_"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/broken_curb_rubble_cluster_round8.glb" id="8_broken_curb_rubble_clust"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/mixed_verge_undergrowth_strip_round8.glb" id="9_mixed_verge_undergrowth_"]
+
+[node name="scan_pettah_market_frontage_round8" type="Node3D"]
+
+[node name="AsianShophouse" parent="." instance=ExtResource("1_streetscape_asian_shopho")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, -3.800, 0.000, 0.000)
+
+[node name="IndianMarketRow" parent="." instance=ExtResource("2_streetscape_indian_marke")]
+transform = Transform3D(0.976866, 0, -0.078316, 0, 0.980000, 0, 0.078316, 0, 0.976866, 4.000, 0.000, 0.350)
+
+[node name="OpenMarketCanopy" parent="." instance=ExtResource("3_streetscape_open_air_mar")]
+transform = Transform3D(0.809526, 0, 0.130641, 0, 0.820000, 0, -0.130641, 0, 0.809526, 0.400, 0.000, 4.100)
+
+[node name="TeaStall" parent="." instance=ExtResource("4_street_tea_stall")]
+transform = Transform3D(0.824368, 0, -0.408432, 0, 0.920000, 0, 0.408432, 0, 0.824368, -5.800, 0.000, 3.000)
+
+[node name="FruitCart" parent="." instance=ExtResource("5_street_fruit_vendor_cart")]
+transform = Transform3D(0.875008, 0, 0.369947, 0, 0.950000, 0, -0.369947, 0, 0.875008, 5.700, 0.000, 3.150)
+
+[node name="VendorCrates" parent="." instance=ExtResource("6_street_vendor_crate_clus")]
+transform = Transform3D(0.859803, 0, -0.265968, 0, 0.900000, 0, 0.265968, 0, 0.859803, -1.100, 0.000, 2.850)
+
+[node name="FacadeContactA" parent="." instance=ExtResource("7_architecture_base_grime_")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, -3.700, 0.008, -2.700)
+
+[node name="FacadeContactB" parent="." instance=ExtResource("7_architecture_base_grime_")]
+transform = Transform3D(0.998201, 0, -0.059964, 0, 1.000000, 0, 0.059964, 0, 0.998201, 4.000, 0.008, -2.500)
+
+[node name="BrokenCurb" parent="." instance=ExtResource("8_broken_curb_rubble_clust")]
+transform = Transform3D(0.803655, 0, 0.162909, 0, 0.820000, 0, -0.162909, 0, 0.803655, 2.600, 0.000, -2.700)
+
+[node name="GrassSeam" parent="." instance=ExtResource("9_mixed_verge_undergrowth_")]
+transform = Transform3D(0.568439, 0, -0.115228, 0, 0.580000, 0, 0.115228, 0, 0.568439, -6.100, 0.000, -2.450)

@@ -49,6 +49,13 @@ from build_mint_bus_hybrid import prepare_regional_shell  # noqa: E402
 
 HYBRID_SHELL_METADATA: dict[str, dict[str, object]] = {}
 
+# The upright Mint scan is normalized to a 2.42 m service-body width.  The
+# legacy curved-city-bus donor underneath is narrower (its glass plane is only
+# about 2.24 m wide), which is useful for recessed glazing but wrong for paint
+# films lying on the outer scan sheet metal.  Exterior livery/stripe ribbons use
+# this plane so they do not clip in and out of the photogrammetric upright shell.
+LANKA_SCAN_PAINT_SIDE_X = 1.224
+
 # glTF baseColorFactor values are linear-light multipliers, while the color
 # tuples used to author these procedural materials are familiar sRGB values.
 # The imported helper historically copied sRGB/255 directly, which made black
@@ -778,6 +785,127 @@ def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, 
     return m
 
 
+def _generate_brushed_service_paint(
+    base_rgb: tuple[int, int, int],
+    seed: int,
+    lower_grime: bool = True,
+    width: int = 768,
+    height: int = 256,
+) -> Image.Image:
+    """Generate a small original painted-metal texture for solid bus panels.
+
+    Round-7 correctly replaced the fantasy curved-coach artwork, but several
+    replacement fascia/band materials were still single-colour glTF factors.
+    At road-level those broad areas inevitably read as vector posters regardless
+    of good silhouettes.  This deterministic texture stays within the requested
+    white/blue, red SLTB-style and decorated-private categories while adding
+    restrained orange-peel grain, horizontal clearcoat brushing, broad tonal
+    movement, edge scuffs, fastener shadows and lower road-dust accumulation.
+    It contains no copied reference pixels or artwork.
+    """
+    rng = np.random.default_rng(seed)
+    yy = np.arange(height, dtype=np.float32)[:, None]
+    xx = np.arange(width, dtype=np.float32)[None, :]
+    arr = np.zeros((height, width, 3), dtype=np.float32)
+    arr[:, :, :] = np.asarray(base_rgb, dtype=np.float32)[None, None, :]
+
+    # Multi-scale paint film variation, mean-corrected so exposure is unchanged.
+    coarse_src = rng.normal(0.0, 1.0, (32, 96)).astype(np.float32)
+    coarse_img = Image.fromarray(np.clip(coarse_src * 24 + 128, 0, 255).astype(np.uint8), "L").resize((width, height), Image.Resampling.BILINEAR)
+    coarse = (np.asarray(coarse_img).astype(np.float32) - 128.0) / 24.0
+    fine = rng.normal(0.0, 1.0, (height, width)).astype(np.float32)
+    brush = np.sin(yy * .19 + rng.normal(0.0, .018, (height, 1))) * 2.7
+    arr += coarse[:, :, None] * 4.4 + fine[:, :, None] * 1.35 + brush[:, :, None]
+
+    # Warm dust is physically concentrated toward the lower edge and trailing
+    # lower corners, with narrow vertical wash marks rather than a black wash.
+    vfrac = yy / float(height - 1)
+    dust_alpha = np.clip((vfrac - .48) / .52, 0.0, 1.0) ** 1.55 if lower_grime else np.zeros_like(vfrac)
+    dust_alpha = dust_alpha * (.24 + .08 * np.sin(xx * .031 + rng.normal(0.0, .35)))
+    dust = np.array((91, 74, 52), dtype=np.float32)
+    arr = arr * (1.0 - dust_alpha[:, :, None]) + dust[None, None, :] * dust_alpha[:, :, None]
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+
+    draw = ImageDraw.Draw(img, "RGBA")
+    # Restrained vertical wash streaks and tiny edge chips/fastener shadows.
+    for _ in range(34 if lower_grime else 16):
+        x = int(rng.integers(10, width - 10))
+        y0 = int(rng.integers(24, height // 2))
+        ln = int(rng.integers(30, 132))
+        col = (28, 24, 19, int(rng.integers(10, 24)))
+        draw.line([(x, y0), (x + int(rng.integers(-3, 4)), min(height - 1, y0 + ln))], fill=col, width=1)
+    chip_count = 100 if lower_grime else 42
+    for _ in range(chip_count):
+        x = int(rng.integers(2, width - 2))
+        y = int(rng.integers(int(height * .58), height - 2)) if lower_grime else int(rng.integers(0, height - 1))
+        rw = float(rng.uniform(.5, 1.8))
+        rh = float(rng.uniform(.35, 1.1))
+        draw.ellipse([x - rw, y - rh, x + rw, y + rh], fill=(24, 22, 20, int(rng.integers(24, 64))))
+        if rng.random() < .28:
+            draw.point((min(width - 1, x + 1), y), fill=(218, 222, 220, 72))
+    return img.filter(ImageFilter.UnsharpMask(radius=.8, percent=18, threshold=4))
+
+
+def _textured_service_paint_mat(
+    name: str,
+    base_rgb: tuple[int, int, int],
+    theme: BusTheme,
+    metallic_scale: float = .65,
+    roughness_add: float = .08,
+    lower_grime: bool = True,
+) -> object:
+    seed = theme.seed + sum(ord(c) for c in name)
+    tex = _generate_brushed_service_paint(base_rgb, seed, lower_grime=lower_grime)
+    metallic = max(0.0, theme.metallic * metallic_scale)
+    roughness = min(.92, theme.roughness + roughness_add)
+    mat = make_pbr_mat(
+        f"{name}_{theme.key}",
+        image=tex,
+        metallic=metallic,
+        roughness=roughness,
+    )
+    # Encode the same physically plausible paint response in an ORM texture.
+    # The glTF optimization/patching pipeline intentionally neutralizes scalar
+    # factors for textured materials so scan-authored texel response survives;
+    # without this companion map our procedural painted panels would inherit a
+    # fully metallic/fully rough fallback and lose the intended clearcoat.
+    rng = np.random.default_rng(seed + 77)
+    ow, oh = 384, 128
+    yy = np.arange(oh, dtype=np.float32)[:, None]
+    xx = np.arange(ow, dtype=np.float32)[None, :]
+    coarse = rng.normal(0.0, 1.0, (24, 72)).astype(np.float32)
+    coarse_img = Image.fromarray(np.clip(coarse * 18 + 128, 0, 255).astype(np.uint8), "L").resize((ow, oh), Image.Resampling.BILINEAR)
+    broad = (np.asarray(coarse_img).astype(np.float32) - 128.0) / 18.0
+    fine = rng.normal(0.0, 1.0, (oh, ow)).astype(np.float32)
+    rough01 = np.full((oh, ow), roughness, dtype=np.float32) + broad * .055 + fine * .018
+    vfrac = yy / float(oh - 1)
+    if lower_grime:
+        rough01 += np.clip((vfrac - .50) / .50, 0.0, 1.0) * .11
+    rough01 = np.clip(rough01, .12, .94)
+    metal01 = np.clip(np.full((oh, ow), metallic, dtype=np.float32) * (1.0 - np.clip((vfrac - .55) / .45, 0.0, 1.0) * .45) + broad * .018, 0.0, .85)
+    occlusion = np.clip(236.0 - np.clip(rough01 - roughness, 0.0, None) * 150.0 - (vfrac * 10.0 if lower_grime else 0.0), 178.0, 255.0)
+    orm = np.zeros((oh, ow, 3), dtype=np.uint8)
+    orm[:, :, 0] = occlusion.astype(np.uint8)
+    orm[:, :, 1] = np.round(rough01 * 255).astype(np.uint8)
+    orm[:, :, 2] = np.round(metal01 * 255).astype(np.uint8)
+    mat.metallicRoughnessTexture = Image.fromarray(orm, "RGB")
+    mat.metallicFactor = 1.0
+    mat.roughnessFactor = 1.0
+    return mat
+
+
+def _apply_planar_uv(mesh: trimesh.Trimesh, mat: object, u_axis: int, v_axis: int) -> trimesh.Trimesh:
+    """Apply normalized planar UVs over the mesh's own two dominant axes."""
+    verts = mesh.vertices
+    uv_cols = []
+    for axis in (u_axis, v_axis):
+        mn = float(np.min(verts[:, axis]))
+        mx = float(np.max(verts[:, axis]))
+        uv_cols.append((verts[:, axis] - mn) / max(1e-6, mx - mn))
+    mesh.visual = TextureVisuals(uv=np.stack(uv_cols, axis=1).astype(np.float32), material=mat)
+    return mesh
+
+
 def add_panel(side: float, z0: float, z1: float, y0: float, y1: float, BW: float) -> trimesh.Trimesh:
     x_in = side * (BW - 0.07)
     x_out = side * BW
@@ -1311,10 +1439,14 @@ def _normalized_cc0_city_bus() -> tuple[trimesh.Scene, dict[str, object]]:
                 break
         if wheel_key:
             wheel_groups[wheel_key].append((node, mesh))
-        elif "roof_equipment" in nlow:
+        elif "roof_equipment" in nlow or nlow == "body_4":
             # Equipment participates in the historical dimensional normalization
             # above but is deliberately not instantiated in the visible Lanka
-            # service-bus derivative.
+            # service-bus derivative.  The donor's generic curved-coach roof
+            # sheet is misleadingly named body_4: its raised longitudinal ribs
+            # read as floating white luggage-rack tubes above the replacement
+            # crown.  The procedural crowned roof fully closes this volume, so
+            # omit the donor sheet rather than trying to preserve it.
             continue
         else:
             if nlow.startswith("body"):
@@ -1668,7 +1800,8 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
     wheel_centers: dict[str, np.ndarray] = meta["wheel_centers"]  # type: ignore[assignment]
     arch_zs = sorted({float(c[2]) for c in wheel_centers.values()})
     for side, flip in ((-1.0, False), (1.0, True)):
-        skin = _livery_skin_with_arch_cutouts(side, side_x + .010, -4.81, 4.79, 1.68, arch_zs, mats["livery"], flip)
+        vinyl_x = max(side_x + .010, LANKA_SCAN_PAINT_SIDE_X - .002)
+        skin = _livery_skin_with_arch_cutouts(side, vinyl_x, -4.81, 4.79, 1.68, arch_zs, mats["livery"], flip)
         scene.add_geometry(skin, node_name=f"Original_Livery_Vinyl_{'L' if side < 0 else 'R'}")
 
     # Manufactured sheet-metal break lines and lower-sill rivet heads.  These
@@ -1880,17 +2013,22 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
     sw_xf = trimesh.transformations.translation_matrix([.72, 1.57, front_z + .80]) @ trimesh.transformations.rotation_matrix(math.radians(-32), [1, 0, 0])
     scene.add_geometry(apply_solid_mat(sw, mats["black"]), node_name="SteeringWheel", transform=sw_xf)
 
-    # Neon cabin light rails visible through the detailed CC0 glazing.
-    neon_a = trimesh.util.concatenate([
-        make_cylinder_between(np.array([-.86, 2.67, -4.35]), np.array([-.86, 2.67, 4.45]), .018, 8),
-        make_cylinder_between(np.array([.86, 2.67, -4.35]), np.array([.86, 2.67, 4.45]), .018, 8),
-    ])
-    neon_b = trimesh.util.concatenate([
-        make_cylinder_between(np.array([-.42, 2.70, -4.25]), np.array([-.42, 2.70, 4.35]), .015, 8),
-        make_cylinder_between(np.array([.42, 2.70, -4.25]), np.array([.42, 2.70, 4.35]), .015, 8),
-    ])
-    scene.add_geometry(apply_solid_mat(neon_a, mats["neon"]), node_name="Neon_Strip_Primary")
-    scene.add_geometry(apply_solid_mat(neon_b, mats["neon2"]), node_name="Neon_Strip_Secondary")
+    # Cabin light tubes are deliberately omitted on the white/blue and red
+    # service buses: once the rejected scan luggage rack is removed, tubes at
+    # ceiling height read from outside as floating roof-rack rails.  The
+    # decorated private bus may keep slim interior LED tubes, but they sit just
+    # above the window heads so they read through glass rather than on the roof.
+    if theme.key == "emerald_express_bus":
+        neon_a = trimesh.util.concatenate([
+            make_cylinder_between(np.array([-.72, 2.43, -4.35]), np.array([-.72, 2.43, 4.45]), .012, 8),
+            make_cylinder_between(np.array([.72, 2.43, -4.35]), np.array([.72, 2.43, 4.45]), .012, 8),
+        ])
+        neon_b = trimesh.util.concatenate([
+            make_cylinder_between(np.array([-.34, 2.45, -4.25]), np.array([-.34, 2.45, 4.35]), .010, 8),
+            make_cylinder_between(np.array([.34, 2.45, -4.25]), np.array([.34, 2.45, 4.35]), .010, 8),
+        ])
+        scene.add_geometry(apply_solid_mat(neon_a, mats["neon"]), node_name="Neon_Strip_Primary")
+        scene.add_geometry(apply_solid_mat(neon_b, mats["neon2"]), node_name="Neon_Strip_Secondary")
 
     # No roof luggage rack: the user-requested Lanka Ashok/Viking service buses
     # have a clean non-AC roof with small vents and rain gutters, not the tourist/
@@ -2211,29 +2349,22 @@ def _add_round5_realism_pass(scene: trimesh.Scene, meta: dict[str, object], them
     # returns to the intended 3.15 m service-bus envelope while the rolled edges
     # still meet the upright sidewalls.
     cap_roof_y = roof_y + .09
-    cap = _crowned_roof_shell(side_x + .055, front_z + .34, rear_z - .30, cap_roof_y)
+    cap_x_half = max(side_x + .055, LANKA_SCAN_PAINT_SIDE_X + .001)
+    cap = _crowned_roof_shell(cap_x_half, front_z + .34, rear_z - .30, cap_roof_y)
     add(cap, mats["roof"], "Round5_Crowned_Roof_Cap")
 
-    # Rounded brow/hairline tubes where the roof cap meets the front and rear
-    # faces: a soft rolled edge instead of the donor's hard sheet-metal corner.
-    brows = []
-    for zc, zsign in ((front_z + .36, -1.0), (rear_z - .32, 1.0)):
-        pts = []
-        for xi in np.linspace(-side_x - .02, side_x + .02, 15):
-            t = xi / (side_x + .055)
-            y = cap_roof_y + .015 + .115 * (1.0 - t * t)
-            edge = max(0.0, (abs(t) - .86) / .14)
-            y -= .115 * edge * edge
-            pts.append(np.array([xi, y - .012, zc + zsign * .012]))
-        brows.append(tube_polyline(pts, .030, 10))
-    add(trimesh.util.concatenate(brows), mats["roof"], "Round5_Roof_Edge_Brows")
+    # No separate brow/hairline tubes.  They were intended as rolled front/rear
+    # edges, but at road level they projected beyond the crown and read exactly
+    # like the floating white roof-rack rails the user rejected.  The crowned
+    # shell above already has rolled side edges, so the clean Lanka service-bus
+    # silhouette is better served by omitting these tubes entirely.
 
     # --- Roof equipment: only small non-AC service hatches -------------------
     # Large modern twin air-conditioning pods were appropriate for the rejected
     # curved coaches but are wrong for the user-requested Lanka Ashok/Viking/
     # Lynx service buses.  Keep the roof intentionally clean, with only two low
     # factory-style ventilation/emergency hatches breaking the crown.
-    crown_at = lambda x: cap_roof_y + .018 + .115 * (1.0 - (x / (side_x + .055)) ** 2)  # noqa: E731
+    crown_at = lambda x: cap_roof_y + .018 + .115 * (1.0 - (x / cap_x_half) ** 2)  # noqa: E731
     pods = []
     vents = []
     for zc in (-.15, 3.05):
@@ -2341,7 +2472,7 @@ def _add_lanka_ashok_front_details(scene: trimesh.Scene, theme: BusTheme, mats: 
         fascia_color = (132, 16, 22)
     else:
         fascia_color = (18, 122, 70)
-    fascia_mat = make_pbr_mat(f"LankaUprightFrontPaint_{theme.key}", rgba=fascia_color + (255,), metallic=theme.metallic * .65, roughness=theme.roughness + .08)
+    fascia_mat = _textured_service_paint_mat("LankaUprightFrontPaint", fascia_color, theme, metallic_scale=.65, roughness_add=.08, lower_grime=True)
     fascia_parts = [
         make_chamfered_box(0.0, .985, front_z + .055, 2.24, 1.07, .072, .035),
         make_chamfered_box(-1.075, 1.965, front_z + .055, .19, 1.02, .072, .025),
@@ -2357,14 +2488,15 @@ def _add_lanka_ashok_front_details(scene: trimesh.Scene, theme: BusTheme, mats: 
             rivet = trimesh.creation.icosphere(radius=.012, subdivisions=1)
             rivet.apply_translation([sx, sy, front_z - .020])
             fascia_parts.append(rivet)
-    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(fascia_parts), fascia_mat), node_name="Lanka_Upright_Flat_Front_Fascia")
+    fascia_mesh = trimesh.util.concatenate(fascia_parts)
+    scene.add_geometry(_apply_planar_uv(fascia_mesh, fascia_mat, 0, 1), node_name="Lanka_Upright_Flat_Front_Fascia")
 
     # Theme-correct horizontal service stripes across the upright front.  These
     # are simple original manufactured livery bands: white/blue service colors,
     # SLTB red/cream/gold, and restrained multicolor private-bus ornament.
     stripe_parts: list[tuple[trimesh.Trimesh, object, str]] = []
     def front_band(y: float, h: float, color: tuple[int, int, int], name: str, width: float = 2.02) -> None:
-        mat = make_pbr_mat(f"{name}_{theme.key}", rgba=color + (255,), metallic=theme.metallic * .45, roughness=theme.roughness + .10)
+        mat = _textured_service_paint_mat(name, color, theme, metallic_scale=.45, roughness_add=.10, lower_grime=False)
         stripe_parts.append((make_box(0.0, y, front_z - .023, width, h, .014), mat, name))
     if theme.key == "silver_arrow_bus":
         front_band(.590, .175, (22, 94, 190), "Lanka_Blue_Lower_Front_Band")
@@ -2377,12 +2509,13 @@ def _add_lanka_ashok_front_details(scene: trimesh.Scene, theme: BusTheme, mats: 
         front_band(.672, .030, (198, 32, 104), "Private_Magenta_Front_Pinstripe")
         front_band(.505, .030, (0, 174, 196), "Private_Cyan_Front_Pinstripe")
     for stripe_mesh, stripe_mat, stripe_name in stripe_parts:
-        scene.add_geometry(apply_solid_mat(stripe_mesh, stripe_mat), node_name=stripe_name)
+        stripe_mesh_uv = _apply_planar_uv(stripe_mesh, stripe_mat, 0, 1)
+        scene.add_geometry(stripe_mesh_uv, node_name=stripe_name)
 
     # Two separate nearly vertical smoked-glass panes.  They occlude the curved
     # donor windshield enough to flatten the exterior read while remaining
     # transparent for interior/driver visibility and the cockpit camera.
-    front_glass_mat = make_pbr_mat("LankaFrontSmokedGlass", rgba=(16, 48, 64, 154), metallic=.04, roughness=.038, alpha_mode="BLEND", double_sided=True)
+    front_glass_mat = make_pbr_mat("LankaFrontSmokedGlass", rgba=(16, 48, 64, 126), metallic=.0, roughness=.035, alpha_mode="BLEND", double_sided=True)
     glass_parts = [
         make_quad([-.935, 1.535, front_z - .006], [-.060, 1.535, front_z - .006], [-.060, 2.425, front_z + .034], [-.935, 2.425, front_z + .034]),
         make_quad([.060, 1.535, front_z - .006], [.935, 1.535, front_z - .006], [.935, 2.425, front_z + .034], [.060, 2.425, front_z + .034]),
@@ -2483,12 +2616,12 @@ def _add_lanka_ashok_front_details(scene: trimesh.Scene, theme: BusTheme, mats: 
         valance_color = (96, 10, 15)
     else:
         valance_color = (238, 166, 26)
-    valance_mat = make_pbr_mat(f"LankaValancePaint_{theme.key}", rgba=valance_color + (255,), metallic=.20, roughness=.38)
+    valance_mat = _textured_service_paint_mat("LankaValancePaint", valance_color, theme, metallic_scale=.55, roughness_add=.08, lower_grime=True)
     valance = trimesh.util.concatenate([
         make_chamfered_box(0.0, .485, front_z + .006, 2.20, .245, .105, .025),
         make_box(0.0, .355, front_z - .020, 2.26, .075, .095),
     ])
-    scene.add_geometry(apply_solid_mat(valance, valance_mat), node_name="Lanka_Broad_Lower_Bumper_Valance")
+    scene.add_geometry(_apply_planar_uv(valance, valance_mat, 0, 1), node_name="Lanka_Broad_Lower_Bumper_Valance")
     plate = make_box(0.0, .500, front_z - .080, .54, .13, .010)
     scene.add_geometry(apply_front_back_uv(plate, mats["plate_f"], -.27, .27, .435, .565, True), node_name="Lanka_Front_Number_Plate")
 
@@ -2516,7 +2649,11 @@ def _add_lanka_ashok_front_details(scene: trimesh.Scene, theme: BusTheme, mats: 
 
 
 def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: BusTheme, mats: dict[str, object]) -> None:
-    side_x = float(meta["side_x"]) + .018
+    # Paint/stripe ribbons belong on the upright scan's outer sheet metal.  The
+    # narrower legacy donor side plane is deliberately retained for recessed
+    # glazing elsewhere, but using it here caused the stripes to clip in and
+    # out of the wider photogrammetric shell as jagged triangular holes.
+    side_x = max(float(meta["side_x"]) + .018, LANKA_SCAN_PAINT_SIDE_X)
     front_z = float(meta["front_z"]) - .045
     roof_y = float(meta["roof_y"])
 
@@ -2532,11 +2669,11 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
             lower_band.append(_side_band(side, side_x, straight, .25))
             thin_stripe.append(_side_band(side, side_x + .006, waist, .052))
             second_stripe.append(_side_band(side, side_x + .008, upper, .026))
-        blue_paint = make_pbr_mat("LankaServiceBluePaint", rgba=(22, 94, 190, 255), metallic=.22, roughness=.32)
-        sky_paint = make_pbr_mat("LankaServiceBluePinstripe", rgba=(0, 142, 210, 255), metallic=.18, roughness=.36)
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(lower_band), blue_paint), node_name="Lanka_Blue_Lower_Service_Band")
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(thin_stripe), blue_paint), node_name="Lanka_Blue_Waist_Stripe")
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(second_stripe), sky_paint), node_name="Lanka_Thin_Blue_Pinstripe")
+        blue_paint = _textured_service_paint_mat("LankaServiceBluePaint", (22, 94, 190), theme, metallic_scale=.70, roughness_add=.03, lower_grime=True)
+        sky_paint = _textured_service_paint_mat("LankaServiceBluePinstripe", (0, 142, 210), theme, metallic_scale=.65, roughness_add=.05, lower_grime=False)
+        scene.add_geometry(_apply_planar_uv(trimesh.util.concatenate(lower_band), blue_paint, 2, 1), node_name="Lanka_Blue_Lower_Service_Band")
+        scene.add_geometry(_apply_planar_uv(trimesh.util.concatenate(thin_stripe), blue_paint, 2, 1), node_name="Lanka_Blue_Waist_Stripe")
+        scene.add_geometry(_apply_planar_uv(trimesh.util.concatenate(second_stripe), sky_paint, 2, 1), node_name="Lanka_Thin_Blue_Pinstripe")
         # Straight stainless rub rails above and below the window line; real bus
         # brightwork follows the body sill lines rather than decorative squiggles.
         scrolls = []
@@ -2555,9 +2692,14 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
             bands1.append(_sin_side_band(side, side_x, -4.62, 4.62, 1.12, .13, .15, .17))
             bands2.append(_sin_side_band(side, side_x + .005, -4.58, 4.58, 1.14, .11, 1.25, .085))
             bands3.append(_sin_side_band(side, side_x + .010, -4.54, 4.54, 1.18, .085, 2.40, .030))
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands1), make_pbr_mat("EmeraldMagentaAirbrush", rgba=(176, 116, 26, 255), metallic=.24, roughness=.27, emissive_factor=[.010, .002, .003])), node_name="Purple_Airbrush_Swooshes")
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands2), make_pbr_mat("EmeraldPinkAirbrush", rgba=(178, 58, 36, 255), metallic=.22, roughness=.27, emissive_factor=[.012, .002, .001])), node_name="Magenta_Airbrush_Swooshes")
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bands3), make_pbr_mat("EmeraldTealPaint", rgba=(0, 154, 174, 255), metallic=.32, roughness=.26)), node_name="Cyan_Airbrush_Pinstripes")
+        magenta_paint = _textured_service_paint_mat("EmeraldMagentaAirbrush", (176, 116, 26), theme, metallic_scale=.72, roughness_add=.03, lower_grime=False)
+        pink_paint = _textured_service_paint_mat("EmeraldPinkAirbrush", (178, 58, 36), theme, metallic_scale=.68, roughness_add=.03, lower_grime=False)
+        teal_paint = _textured_service_paint_mat("EmeraldTealPaint", (0, 154, 174), theme, metallic_scale=.82, roughness_add=.02, lower_grime=False)
+        magenta_paint.emissiveFactor = [.010, .002, .003]
+        pink_paint.emissiveFactor = [.012, .002, .001]
+        scene.add_geometry(_apply_planar_uv(trimesh.util.concatenate(bands1), magenta_paint, 2, 1), node_name="Purple_Airbrush_Swooshes")
+        scene.add_geometry(_apply_planar_uv(trimesh.util.concatenate(bands2), pink_paint, 2, 1), node_name="Magenta_Airbrush_Swooshes")
+        scene.add_geometry(_apply_planar_uv(trimesh.util.concatenate(bands3), teal_paint, 2, 1), node_name="Cyan_Airbrush_Pinstripes")
 
         # Geometric pleated curtains behind the side glass; sinusoidal sheets
         # make the pleats visible even before texture lighting.
@@ -2609,10 +2751,10 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
             cream_band.append(_side_band(side, side_x, waist, .13))
             gold_line.append(_side_band(side, side_x + .006, pin, .038))
             lower_rub.append(_side_band(side, side_x + .008, low, .065))
-        cream_mat = make_pbr_mat("SLTBServiceCreamStripe", rgba=(238, 216, 150, 255), metallic=.12, roughness=.40)
-        gold_mat = make_pbr_mat("SLTBServiceGoldPinstripe", rgba=(232, 170, 35, 255), metallic=.28, roughness=.34)
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(cream_band), cream_mat), node_name="SLTB_Cream_Waistband")
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(gold_line), gold_mat), node_name="SLTB_Gold_Pinstripe")
+        cream_mat = _textured_service_paint_mat("SLTBServiceCreamStripe", (238, 216, 150), theme, metallic_scale=.50, roughness_add=.09, lower_grime=True)
+        gold_mat = _textured_service_paint_mat("SLTBServiceGoldPinstripe", (232, 170, 35), theme, metallic_scale=.82, roughness_add=.03, lower_grime=False)
+        scene.add_geometry(_apply_planar_uv(trimesh.util.concatenate(cream_band), cream_mat, 2, 1), node_name="SLTB_Cream_Waistband")
+        scene.add_geometry(_apply_planar_uv(trimesh.util.concatenate(gold_line), gold_mat, 2, 1), node_name="SLTB_Gold_Pinstripe")
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(lower_rub), mats["black"]), node_name="SLTB_Black_Rub_Rails")
         # Simple red service brow rail, visually subordinate to the destination pod.
         brow = trimesh.util.concatenate([
@@ -2839,7 +2981,7 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
             "all additions are static visual geometry; Wheel_FL/FR/RL/RR, Door_Front, Door_Rear and SteeringWheel rig nodes are untouched",
         ],
         "round5_visual_work": [
-            "crowned parabolic roof cap with rolled side edges replaces the slab roofline silhouette, with rounded front/rear brow tubes",
+            "crowned parabolic roof cap with rolled side edges replaces the slab roofline silhouette; separate brow tubes are omitted because they read as floating roof-rack rails",
             "blackened window pillar covers and continuous sill band break the uniform glass cage into separate deeply tinted sashes",
             "dark top shadow reveals seat the glazing visually deeper into the body shell",
             "modern donor roof AC pods and luggage rails are removed; only two low non-AC ventilation/emergency hatches break the clean Lanka service-bus roof plane",
@@ -2847,8 +2989,8 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
             "livery micro-normal panel grooves/press lines and weathering chips/grime/streaks strengthened against the flat vector-decal read",
         ],
         "round6_visual_work": [
-            "curved regional Mint CC0 scan shells replace the visual read of the slab-sided donor body while the proven rigged interior/doors/wheels remain underneath",
-            "shell meshes receive exact independent X/Y/Z normalization, forward -Z orientation, axle aperture warping, donor-wheel removal, sliding-door openings and windscreen openings for cockpit visibility",
+            "historical hybrid-scan normalization, exact forward -Z orientation, axle aperture warping, donor-wheel removal, sliding-door openings and windscreen openings are retained only as enabling techniques",
+            "the round-6 curved tourist/intercity coach shells themselves are explicitly retired from the playable fleet following the user's Lanka Ashok correction",
             "all playable bus meshes carry baked MikkTSpace TANGENT attributes and 2048px WebP textures for reliable Forward+/Vulkan normal-map response",
             "glass is dielectric transparent material rather than metalness/emission-based Compatibility workaround; scan ORM/baseColor/normal texture response is preserved",
         ],
@@ -2858,6 +3000,14 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
             "donor roof cargo pile, white metal luggage rack and fused scan roof deck removed; a clean lifted procedural crowned roof and original high destination pods/trilingual route boards are added",
             "original procedural split-windshield rubber framing, centre pillar, rectangular black horizontal-slat grille, quad round headlamps, orange indicators, circular emblem, broad lower valance and Lanka Ashok wordmark define the front silhouette",
             "silver lightning and crimson royal flame/tiger decoration retired in favor of authentic straight white/blue service stripes, restrained red SLTB-style bands, and original colorful private-bus ornament",
+        ],
+        "round8_visual_work": [
+            "all crumpled scan triangles inside every repeated rectangular side-window sash are opened so the existing transparent glazing, seats, passengers, rubber gaskets and center mullions create genuine recessed interior parallax without jagged white scan shards",
+            "the scan's fused upper luggage-rack/cant-rail zone, the donor's ribbed curved-coach roof sheet, separate brow tubes and ceiling-height light tubes are omitted on service buses, leaving a clean non-AC Lanka service-bus crown rather than floating white longitudinal tubes",
+            "outer livery and straight service-stripe ribbons are registered to the wider upright scan sheet metal rather than the narrower legacy donor glass plane, eliminating triangular clipping holes along the sides",
+            "scan ORM textures receive mean-preserving occlusion/roughness breakup and subtle orange-peel normal variation instead of a uniformly smooth plastic clearcoat",
+            "solid-color upright fascia, front bands, broad valance and side service stripes now use original procedural brushed-painted-metal textures with restrained grain, edge scuffs, wash streaks and lower road-dust accumulation",
+            "front windshield opacity/metalness is reduced toward dielectric solar glass so driver, cabin depth and occupants remain visible without losing warm-sky specular response",
         ],
         "upright_lanka_shells": HYBRID_SHELL_METADATA,
         "outputs": {

@@ -1,0 +1,26 @@
+{
+  "generated_by": "tools/build_environment_round8_assets.py",
+  "output": "assets/models/environment/coconut_palm_realistic_a_round8_olive.glb",
+  "source_asset": "assets/models/environment/coconut_palm_realistic_a.glb",
+  "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+  "use": "primary close/mid 11m coconut palm replacement; olive material correction for hero corridors",
+  "dimensions_m": [
+    5.709,
+    11.0,
+    5.679
+  ],
+  "embedded_images": 3,
+  "materials": 1,
+  "material_changes": {
+    "diffuse": "baked selective olive/desaturation of high-saturation foliage plus exposure-safe grey-brown trunk value correction",
+    "orm": "subtle scan-derived cavity, roughness floor, metalness clamp",
+    "doubleSided": true,
+    "runtime_albedo_multiplier": "none required or recommended",
+    "alpha": "scan geometry already carries leaf silhouettes; transparent procedural foliage remains on separate alpha-mask cards"
+  },
+  "validation": {
+    "tangent_attributes_preserved": true,
+    "ground_min_y_m": 0.0,
+    "payload_images_reencoded": "embedded JPEG diffuse/ORM only; normal texture bytes and geometry accessors preserved"
+  }
+}
