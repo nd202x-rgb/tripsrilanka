@@ -1,6 +1,6 @@
 {
   "generator": "tools/build_custom_buses.py",
-  "license_summary": "CC0 tevy.dev city-bus mesh derivative plus original procedurally generated liveries, textures, mechanical detail and occupant geometry. No copyrighted/reference-game assets are used.",
+  "license_summary": "CC0 tevy.dev city-bus mesh and CC0 Mint.gg Indian-state-transport shell derivatives plus original procedurally generated liveries, textures, mechanical detail and occupant geometry. No copyrighted/reference-game assets are used.",
   "base_asset": {
     "file": "assets/models/cc0_bases/city-bus.norm.glb",
     "source": "tevy.dev city-bus CC0/public-domain model, locally normalized",
@@ -33,14 +33,14 @@
     "toy-like emissive lamp boxes augmented with physically layered optical assemblies: recessed buckets, bezel rings, chrome reflectors, convex Fresnel-ringed clear lenses and satellite indicator lamps at all four corners",
     "broad flat side glass broken into manufactured glazed units with rubber gasket frames, central sliding-sash mullions, stainless lip trim and rain gutter rails",
     "lower panels given pressed sheet-metal swage ribs that pause at wheel arches and door apertures",
-    "articulated coach mirrors (steel tube arms, chamfered housings, angled mirror-glass faces), paired front windshield wipers, roof marker lamps, twin air horns, fuel filler flap and front grille lattice added",
+    "articulated coach mirrors (steel tube arms, chamfered housings, angled mirror-glass faces), paired front windshield wipers, roof marker lamps, fuel filler flap and front grille lattice added; twin air horns are retained only on the decorated private bus",
     "all additions are static visual geometry; Wheel_FL/FR/RL/RR, Door_Front, Door_Rear and SteeringWheel rig nodes are untouched"
   ],
   "round5_visual_work": [
     "crowned parabolic roof cap with rolled side edges replaces the slab roofline silhouette, with rounded front/rear brow tubes",
     "blackened window pillar covers and continuous sill band break the uniform glass cage into separate deeply tinted sashes",
     "dark top shadow reveals seat the glazing visually deeper into the body shell",
-    "twin low-profile roof AC pods with vent grilles/fan recesses plus ventilation hatches break up the roof plane",
+    "modern donor roof AC pods and luggage rails are removed; only two low non-AC ventilation/emergency hatches break the clean Lanka service-bus roof plane",
     "glazing opacity/specularity rebalanced toward solar-film tinted glass while preserving driver-cockpit outward visibility",
     "livery micro-normal panel grooves/press lines and weathering chips/grime/streaks strengthened against the flat vector-decal read"
   ],
@@ -50,110 +50,15 @@
     "all playable bus meshes carry baked MikkTSpace TANGENT attributes and 2048px WebP textures for reliable Forward+/Vulkan normal-map response",
     "glass is dielectric transparent material rather than metalness/emission-based Compatibility workaround; scan ORM/baseColor/normal texture response is preserved"
   ],
-  "hybrid_shells": {
+  "round7_visual_work": [
+    "user-requested Lanka Ashok Leyland direction replaces all rejected round-6 curved tourist/intercity coach shells",
+    "upright CC0 Indian-state-transport donor is tightly HSV/luminance recolored into white-blue Lanka Ashok, red SLTB-style, and green/gold decorated private-bus families while preserving baked seams/grime",
+    "donor roof cargo pile, white metal luggage rack and fused scan roof deck removed; a clean lifted procedural crowned roof and original high destination pods/trilingual route boards are added",
+    "original procedural split-windshield rubber framing, centre pillar, rectangular black horizontal-slat grille, quad round headlamps, orange indicators, circular emblem, broad lower valance and Lanka Ashok wordmark define the front silhouette",
+    "silver lightning and crimson royal flame/tiger decoration retired in favor of authentic straight white/blue service stripes, restrained red SLTB-style bands, and original colorful private-bus ornament"
+  ],
+  "upright_lanka_shells": {
     "silver_arrow_bus": {
-      "source_file": "blue-intercity-coach-bus.glb",
-      "source_url": "https://mint.gg/free-3d-models/blue-intercity-coach-bus",
-      "license": "CC0 1.0/public domain (Mint.gg)",
-      "source_sha256_expected": "4599d009de061144f3ad6808a0c4fe02bc26272468fd8a8c2a64b287b358380c",
-      "source_sha256": "4599d009de061144f3ad6808a0c4fe02bc26272468fd8a8c2a64b287b358380c",
-      "source_extents_xyz": [
-        0.51263,
-        0.68195,
-        1.8899
-      ],
-      "independent_scale_xyz": [
-        4.7598,
-        4.61907,
-        5.45002
-      ],
-      "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest donor wheel vertex grounded before wheel removal",
-      "axle_alignment": {
-        "measured_front_z": -2.72,
-        "target_front_z": -3.15,
-        "measured_rear_z": 2.42,
-        "target_rear_z": 2.45,
-        "front_correction_m": -0.4299999999999997,
-        "rear_correction_m": 0.03000000000000025
-      },
-      "openings": {
-        "wheel_faces_removed_at_contract_axles": true,
-        "left_door_apertures": [
-          [
-            -4.6,
-            -3.7
-          ],
-          [
-            0.52,
-            1.45
-          ]
-        ],
-        "windscreen_opening_for_cockpit": true,
-        "removed_face_count": 6628,
-        "wheel_component_face_removals": 4778
-      },
-      "verification": {
-        "extents_xyz": [
-          2.44,
-          2.9259,
-          10.3
-        ],
-        "min_y": 0.22408,
-        "faces": 13356
-      }
-    },
-    "emerald_express_bus": {
-      "source_file": "indian-tourist-bus.glb",
-      "source_url": "https://mint.gg/free-3d-models/indian-tourist-bus",
-      "license": "CC0 1.0/public domain (Mint.gg)",
-      "source_sha256_expected": "ba8eec3daf561ea257ec986d22e81ad8e20ab4d88c7984f2f86f2c687cc8799b",
-      "source_sha256": "ba8eec3daf561ea257ec986d22e81ad8e20ab4d88c7984f2f86f2c687cc8799b",
-      "source_extents_xyz": [
-        0.63752,
-        0.81876,
-        1.89329
-      ],
-      "independent_scale_xyz": [
-        3.82734,
-        3.84727,
-        5.44026
-      ],
-      "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest donor wheel vertex grounded before wheel removal",
-      "axle_alignment": {
-        "measured_front_z": -2.72,
-        "target_front_z": -3.15,
-        "measured_rear_z": 2.42,
-        "target_rear_z": 2.45,
-        "front_correction_m": -0.4299999999999997,
-        "rear_correction_m": 0.03000000000000025
-      },
-      "openings": {
-        "wheel_faces_removed_at_contract_axles": true,
-        "left_door_apertures": [
-          [
-            -4.6,
-            -3.7
-          ],
-          [
-            0.52,
-            1.45
-          ]
-        ],
-        "windscreen_opening_for_cockpit": true,
-        "removed_face_count": 6298,
-        "wheel_component_face_removals": 3975
-      },
-      "verification": {
-        "extents_xyz": [
-          2.44,
-          3.0905,
-          10.3
-        ],
-        "min_y": 0.05955,
-        "faces": 13134
-      }
-    },
-    "crimson_royal_bus": {
       "source_file": "indian-state-transport-bus.glb",
       "source_url": "https://mint.gg/free-3d-models/indian-state-transport-bus",
       "license": "CC0 1.0/public domain (Mint.gg)",
@@ -166,7 +71,7 @@
       ],
       "independent_scale_xyz": [
         2.41994,
-        2.36863,
+        2.87409,
         5.48319
       ],
       "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest donor wheel vertex grounded before wheel removal",
@@ -191,57 +96,165 @@
           ]
         ],
         "windscreen_opening_for_cockpit": true,
-        "removed_face_count": 4696,
-        "wheel_component_face_removals": 1880
+        "removed_face_count": 7844,
+        "wheel_component_face_removals": 1875,
+        "roof_cargo_faces_removed_for_lanka_service_silhouette": 7483
       },
       "verification": {
         "extents_xyz": [
           2.4222,
-          3.0969,
+          3.0407,
           10.3
         ],
-        "min_y": 0.05308,
-        "faces": 14444
+        "min_y": 0.0644,
+        "faces": 7624
+      }
+    },
+    "emerald_express_bus": {
+      "source_file": "indian-state-transport-bus.glb",
+      "source_url": "https://mint.gg/free-3d-models/indian-state-transport-bus",
+      "license": "CC0 1.0/public domain (Mint.gg)",
+      "source_sha256_expected": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
+      "source_sha256": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
+      "source_extents_xyz": [
+        1.00829,
+        1.32988,
+        1.87847
+      ],
+      "independent_scale_xyz": [
+        2.41994,
+        2.87409,
+        5.48319
+      ],
+      "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest donor wheel vertex grounded before wheel removal",
+      "axle_alignment": {
+        "measured_front_z": -2.72,
+        "target_front_z": -3.15,
+        "measured_rear_z": 2.42,
+        "target_rear_z": 2.45,
+        "front_correction_m": -0.4299999999999997,
+        "rear_correction_m": 0.03000000000000025
+      },
+      "openings": {
+        "wheel_faces_removed_at_contract_axles": true,
+        "left_door_apertures": [
+          [
+            -4.6,
+            -3.7
+          ],
+          [
+            0.52,
+            1.45
+          ]
+        ],
+        "windscreen_opening_for_cockpit": true,
+        "removed_face_count": 7844,
+        "wheel_component_face_removals": 1875,
+        "roof_cargo_faces_removed_for_lanka_service_silhouette": 7483
+      },
+      "verification": {
+        "extents_xyz": [
+          2.4222,
+          3.0407,
+          10.3
+        ],
+        "min_y": 0.0644,
+        "faces": 7624
+      }
+    },
+    "crimson_royal_bus": {
+      "source_file": "indian-state-transport-bus.glb",
+      "source_url": "https://mint.gg/free-3d-models/indian-state-transport-bus",
+      "license": "CC0 1.0/public domain (Mint.gg)",
+      "source_sha256_expected": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
+      "source_sha256": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
+      "source_extents_xyz": [
+        1.00829,
+        1.32988,
+        1.87847
+      ],
+      "independent_scale_xyz": [
+        2.41994,
+        2.87409,
+        5.48319
+      ],
+      "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest donor wheel vertex grounded before wheel removal",
+      "axle_alignment": {
+        "measured_front_z": -2.72,
+        "target_front_z": -3.15,
+        "measured_rear_z": 2.42,
+        "target_rear_z": 2.45,
+        "front_correction_m": -0.4299999999999997,
+        "rear_correction_m": 0.03000000000000025
+      },
+      "openings": {
+        "wheel_faces_removed_at_contract_axles": true,
+        "left_door_apertures": [
+          [
+            -4.6,
+            -3.7
+          ],
+          [
+            0.52,
+            1.45
+          ]
+        ],
+        "windscreen_opening_for_cockpit": true,
+        "removed_face_count": 7844,
+        "wheel_component_face_removals": 1875,
+        "roof_cargo_faces_removed_for_lanka_service_silhouette": 7483
+      },
+      "verification": {
+        "extents_xyz": [
+          2.4222,
+          3.0407,
+          10.3
+        ],
+        "min_y": 0.0644,
+        "faces": 7624
       }
     }
   },
   "outputs": {
     "assets/models/vehicles/silver_arrow_bus.glb": {
-      "sha256": "0a51b703905a196a1d32a9d1c57a48451a735d65d1824116ad8f9ffaf98d5dec",
-      "bytes": 4847020,
+      "sha256": "15991567541930eb2e2835c9ffcdf743ed837adc232e0d21ad6e65a0e49f516c",
+      "bytes": 5432284,
       "theme": "silver_arrow_bus",
       "forward_plus_validation": {
-        "normal_primitives": 125,
-        "tangent_primitives": 125,
-        "primitive_count": 125,
+        "normal_primitives": 139,
+        "tangent_primitives": 139,
+        "primitive_count": 139,
         "required_nodes_present": true,
-        "hybrid_shell_present": true,
-        "image_count": 13
-      }
-    },
-    "assets/models/vehicles/emerald_express_bus.glb": {
-      "sha256": "241c4aedd6891ec93be3b31046dad250e0f7190a55bd6072ff083a8d5c1095af",
-      "bytes": 5149804,
-      "theme": "emerald_express_bus",
-      "forward_plus_validation": {
-        "normal_primitives": 127,
-        "tangent_primitives": 127,
-        "primitive_count": 127,
-        "required_nodes_present": true,
-        "hybrid_shell_present": true,
+        "upright_lanka_shell_present": true,
+        "rejected_curved_coach_shell_present": false,
         "image_count": 14
       }
     },
+    "assets/models/vehicles/emerald_express_bus.glb": {
+      "sha256": "b57ed9cfacc8172807b8ebff6b44042f291c8b3a7e65669096fcea098c233d02",
+      "bytes": 5521284,
+      "theme": "emerald_express_bus",
+      "forward_plus_validation": {
+        "normal_primitives": 151,
+        "tangent_primitives": 151,
+        "primitive_count": 151,
+        "required_nodes_present": true,
+        "upright_lanka_shell_present": true,
+        "rejected_curved_coach_shell_present": false,
+        "image_count": 15
+      }
+    },
     "assets/models/vehicles/crimson_royal_bus.glb": {
-      "sha256": "ddd113bf5c7916143b6fce922cb7b70fd86708dd0c5061dfa3cb35701d0a49c0",
-      "bytes": 5631112,
+      "sha256": "9d6fd0a26d0e0c4f3c810367751a54b43be49c3dc9108409189bba22faa12dd1",
+      "bytes": 5335828,
       "theme": "crimson_royal_bus",
       "forward_plus_validation": {
-        "normal_primitives": 127,
-        "tangent_primitives": 127,
-        "primitive_count": 127,
+        "normal_primitives": 139,
+        "tangent_primitives": 139,
+        "primitive_count": 139,
         "required_nodes_present": true,
-        "hybrid_shell_present": true,
+        "upright_lanka_shell_present": true,
+        "rejected_curved_coach_shell_present": false,
         "image_count": 14
       }
     }

@@ -119,11 +119,11 @@ func _setup_environment_and_lighting() -> void:
 		# in shade — a key part of the reference image's photographic read.
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		env.ambient_light_color = Color(0.62, 0.64, 0.68)
-		env.ambient_light_energy = 0.76
+		env.ambient_light_energy = 0.68
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 0.72
-		env.tonemap_white = 1.92
+		env.tonemap_exposure = 0.66
+		env.tonemap_white = 2.18
 		# Rotation -0.35 places the golden horizon and enough broken cloud in the
 		# north-facing opening composition.  The round-6 probe set showed +0.55
 		# putting the dark purple storm deck ahead while -0.70/-1.00 over-centred
@@ -131,8 +131,8 @@ func _setup_environment_and_lighting() -> void:
 		env.sky_rotation = Vector3(0.0, -0.35, 0.0)
 		env.fog_enabled = true
 		env.fog_light_color = Color(0.76, 0.66, 0.55)
-		env.fog_light_energy = 0.82
-		env.fog_density = 0.00070
+		env.fog_light_energy = 0.72
+		env.fog_density = 0.00062
 		env.fog_sky_affect = 0.50
 		env.fog_height = 24.0
 		env.fog_height_density = 0.0056
@@ -140,14 +140,14 @@ func _setup_environment_and_lighting() -> void:
 		# Phase 3 graphics bar: bloom for emissive LEDs/headlights, warm color grade,
 		# soft contrast+saturation for a premium driving-game look (GL Compatibility safe).
 		env.glow_enabled = true
-		env.glow_intensity = 0.24
-		env.glow_strength = 0.82
-		env.glow_bloom = 0.045
+		env.glow_intensity = 0.19
+		env.glow_strength = 0.76
+		env.glow_bloom = 0.032
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 		env.adjustment_enabled = true
 		env.adjustment_brightness = 1.0
-		env.adjustment_contrast = 1.025
-		env.adjustment_saturation = 0.94
+		env.adjustment_contrast = 1.04
+		env.adjustment_saturation = 0.97
 		# Forward+ remains available as an explicit high-end probe path.  Restrained
 		# SSAO is enabled only on that path for contact depth under vehicles,
 		# passengers, vegetation and storefronts; it is explicitly suppressed in the
@@ -193,7 +193,7 @@ func _setup_environment_and_lighting() -> void:
 		var sun := DirectionalLight3D.new()
 		sun.name = "SunLight"
 		sun.light_color = Color(1.0, 0.82, 0.62)
-		sun.light_energy = 1.04
+		sun.light_energy = 0.98
 		sun.shadow_enabled = true
 		sun.shadow_bias = 0.42
 		sun.shadow_normal_bias = 3.10
@@ -203,7 +203,7 @@ func _setup_environment_and_lighting() -> void:
 		# the cinematic evidence without rasterising the dense LOD0 corridor four
 		# extra times on the xvfb/llvmpipe validation path.
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.shadow_opacity = 0.48
+		sun.shadow_opacity = 0.60
 		sun.rotation_degrees = Vector3(-13.0, -55.0, 0.0)
 		add_child(sun)
 
@@ -215,7 +215,7 @@ func _setup_environment_and_lighting() -> void:
 		var fill := DirectionalLight3D.new()
 		fill.name = "CounterFillLight"
 		fill.light_color = Color(0.88, 0.92, 1.0)
-		fill.light_energy = 0.42
+		fill.light_energy = 0.34
 		fill.shadow_enabled = false
 		# Keep the counter-fill out of the procedural sky: without this Godot
 		# renders it as a second soft dark/light sun disk in the camera backdrop.
@@ -324,7 +324,7 @@ func _prepare_materials() -> void:
 	# Sri Lankan red-laterite (kabook) roadside soil shoulder
 	var mat_laterite := StandardMaterial3D.new()
 	mat_laterite.albedo_texture = _load_tex("res://assets/textures/world/laterite_soil_albedo.png")
-	mat_laterite.albedo_color = Color(0.49, 0.48, 0.44)
+	mat_laterite.albedo_color = Color(0.43, 0.405, 0.36)
 	var laterite_norm: Texture2D = _load_tex("res://assets/textures/world/laterite_soil_normal.png")
 	if laterite_norm != null:
 		mat_laterite.normal_enabled = true
@@ -412,7 +412,8 @@ func _prepare_materials() -> void:
 
 	var mat_colonial := StandardMaterial3D.new()
 	mat_colonial.albedo_texture = _load_tex("res://assets/textures/world/colonial_fort.png")
-	mat_colonial.roughness = 0.74
+	mat_colonial.albedo_color = Color(0.82, 0.785, 0.70)
+	mat_colonial.roughness = 0.78
 	_mat_cache["colonial"] = mat_colonial
 
 	var mat_plaster := StandardMaterial3D.new()
@@ -430,6 +431,7 @@ func _prepare_materials() -> void:
 		mat_plaster.ao_enabled = true
 		mat_plaster.ao_texture = plaster_ao
 		mat_plaster.ao_light_affect = 0.26
+	mat_plaster.albedo_color = Color(0.76, 0.735, 0.67)
 	mat_plaster.uv1_scale = Vector3(7.0, 7.0, 1.0)
 	mat_plaster.roughness = 0.92
 	_mat_cache["plaster_wall"] = mat_plaster
@@ -472,9 +474,9 @@ func _prepare_materials() -> void:
 
 	# Architectural & natural solid PBR materials (warmer heritage tones that avoid ACES white blowout)
 	_mat_cache["terracotta"] = _make_flat_mat(Color(0.54, 0.22, 0.13), 0.84)
-	_mat_cache["cream_stone"] = _make_flat_mat(Color(0.80, 0.74, 0.62), 0.80)
+	_mat_cache["cream_stone"] = _make_flat_mat(Color(0.66, 0.60, 0.49), 0.82)
 	_mat_cache["red_mosque"] = _make_flat_mat(Color(0.72, 0.14, 0.16), 0.68)
-	_mat_cache["white_trim"] = _make_flat_mat(Color(0.86, 0.84, 0.78), 0.68)
+	_mat_cache["white_trim"] = _make_flat_mat(Color(0.72, 0.70, 0.65), 0.72)
 	_mat_cache["bronze"] = _make_flat_mat(Color(0.24, 0.19, 0.14), 0.45, 0.55)
 	_mat_cache["steel"] = _make_flat_mat(Color(0.56, 0.60, 0.65), 0.34, 0.72)
 	_mat_cache["dark_steel"] = _make_flat_mat(Color(0.22, 0.25, 0.29), 0.42, 0.65)
@@ -2308,6 +2310,7 @@ func _build_tropical_vegetation() -> void:
 	_build_high_detail_coconut_palms(rng, length, half_w)
 	_build_detailed_cc0_environment(rng, length, half_w)
 	_build_round4_street_clutter(rng)
+	_build_round7_grounding_and_edge_detail(rng)
 
 
 func _build_fort_hero_landscaping(rng: RandomNumberGenerator) -> void:
@@ -2584,6 +2587,130 @@ func _build_round4_street_clutter(rng: RandomNumberGenerator) -> void:
 	_place_environment_asset("res://assets/models/environment/street_fruit_vendor_cart.glb", cart_pos, rng.randf_range(-0.25, 0.25), 1.0)
 
 
+func _round7_longitudinal_yaw(xf: Transform3D) -> float:
+	# The generated round-7 strips/guardrails use local X as their 4m/3.81m
+	# modular length.  Rotate that axis onto the road tangent rather than
+	# treating world Z as universally straight through the curved A3 sections.
+	var fwd: Vector3 = (-xf.basis.z).normalized()
+	fwd.y = 0.0
+	if fwd.length_squared() < 0.001:
+		return 0.0
+	fwd = fwd.normalized()
+	return atan2(fwd.x, fwd.z) - PI * 0.5
+
+
+func _place_round7_longitudinal_asset(asset_file: String, curve_off: float, lateral: float, y_pos: float, scale_v: float = 1.0, yaw_offset: float = 0.0) -> void:
+	if road_curve == null:
+		return
+	var length: float = road_curve.get_baked_length()
+	var xf: Transform3D = road_curve.sample_baked_with_rotation(clampf(curve_off, 4.0, length - 4.0), true)
+	var right: Vector3 = xf.basis.x.normalized()
+	var pos: Vector3 = xf.origin + right * lateral
+	pos.y = maxf(xf.origin.y + y_pos, -0.12)
+	_place_environment_asset("res://assets/models/environment/" + asset_file, pos, _round7_longitudinal_yaw(xf) + yaw_offset, scale_v)
+
+
+func _build_round7_grounding_and_edge_detail(rng: RandomNumberGenerator) -> void:
+	# Round-7 integration pass: use the generated grounding/detail assets where
+	# the round-6 critic saw floating vehicles, blank verge transitions and
+	# procedural-looking hero corridors.  Everything here is visual-only and
+	# outside collision lanes; gameplay curves, collision and AI counts are not
+	# touched.  Scan-dominant palm clusters carry close tropical detail while
+	# procedural grass/leaf/curb cards only break contact edges at small scale.
+	var half_w: float = ColomboNegomboData.ROAD_WIDTH * 0.5
+
+	# Hero palm cluster replacements at the exact opening/pickup evidence edges.
+	# They are deliberately sparse, mixed A/B and asymmetrical — no cloned wall.
+	for palm_spec: Array in [
+		["hero_coconut_palm_cluster_a_round7.tscn", Vector3(11.25, -0.13, -405.5), 0.15, 1.00],
+		["hero_coconut_palm_cluster_b_round7.tscn", Vector3(-11.15, -0.13, -454.0), 2.45, 0.96],
+		["hero_coconut_palm_cluster_a_round7.tscn", Vector3(11.45, -0.13, -503.0), -0.72, 1.04],
+		["hero_coconut_palm_cluster_b_round7.tscn", Vector3(-10.95, -0.13, -528.5), 1.62, 0.92],
+	]:
+		if ResourceLoader.exists("res://assets/models/environment/" + str(palm_spec[0])):
+			_place_environment_asset(
+				"res://assets/models/environment/" + str(palm_spec[0]),
+				palm_spec[1] as Vector3,
+				float(palm_spec[2]) + rng.randf_range(-0.12, 0.12),
+				float(palm_spec[3])
+			)
+
+	# Galle Face showcase/foreground edge: a weathered W-beam leading line plus
+	# grass, leaf and rock accents.  These sit beyond the carriageway/sidewalk
+	# and below window height, so they create reference-style foreground layering
+	# without hiding the Lanka Ashok Leyland bus fronts or altering collision.
+	for gi: int in range(6):
+		var gz: float = -71.5 + float(gi) * 3.76
+		_place_environment_asset(
+			"res://assets/models/environment/guardrail_w_beam_segment_round7.glb",
+			Vector3(-10.35 + float(gi % 2) * 0.035, -0.08, gz),
+			PI * 0.5 + rng.randf_range(-0.012, 0.012),
+			1.0
+		)
+	for fg_spec: Array in [
+		["grass_tuft_cluster_round7.glb", Vector3(-8.85, -0.06, -66.8), 0.3, 1.45],
+		["dry_grass_tuft_cluster_round7.glb", Vector3(8.65, -0.06, -64.2), 2.2, 1.25],
+		["leaf_litter_patch_round7.glb", Vector3(-8.25, -0.045, -62.7), -0.4, 1.35],
+		["rock_root_cluster_round7.glb", Vector3(8.85, -0.055, -61.6), 1.1, 1.15],
+		["grass_tuft_cluster_round7.glb", Vector3(-9.25, -0.06, -58.9), 1.8, 1.28],
+		["dry_grass_tuft_cluster_round7.glb", Vector3(9.15, -0.06, -57.7), -0.9, 1.18],
+	]:
+		_place_environment_asset("res://assets/models/environment/" + str(fg_spec[0]), fg_spec[1] as Vector3, float(fg_spec[2]), float(fg_spec[3]))
+
+	# Fort/pickup curb and asphalt edge physiology.  Curb strips remain short,
+	# alternating and phase-shifted; horizontal gravel transitions sit only at
+	# the ragged shoulder seam and never cover lane markings or stop bay paint.
+	var curb_specs: Array[Array] = [
+		[508.0, -1.0, 0.0], [516.5, 1.0, 0.08], [527.0, -1.0, -0.04], [539.5, 1.0, 0.03],
+		[552.0, -1.0, -0.07], [566.0, 1.0, 0.05], [579.5, -1.0, 0.02], [594.0, 1.0, -0.03],
+		[609.0, -1.0, 0.06], [625.0, 1.0, -0.05], [640.0, -1.0, 0.01],
+	]
+	for cs: Array in curb_specs:
+		var side_c: float = float(cs[1])
+		_place_round7_longitudinal_asset("curb_grime_strip_round7.glb", float(cs[0]), side_c * (half_w + 0.055), 0.012, 1.0, float(cs[2]))
+		if int(float(cs[0])) % 3 == 0:
+			_place_round7_longitudinal_asset("shoulder_gravel_transition_round7.glb", float(cs[0]) + 1.8, side_c * (half_w + 0.48), 0.018, rng.randf_range(0.92, 1.08), rng.randf_range(-0.035, 0.035))
+
+	# Small close-range leaf/grit accumulation at shopfront/vegetation bases in
+	# the pickup corridor.  The alpha-mask pieces have irregular holes, avoiding
+	# the solid rectangular decal look that plagued the earlier bare concrete.
+	for litter_spec: Array in [
+		[512.0, -1.0, 8.7, "leaf_litter_patch_round7.glb", 1.15],
+		[534.0, 1.0, 9.0, "leaf_litter_patch_round7.glb", 1.05],
+		[559.0, -1.0, 8.9, "dry_grass_tuft_cluster_round7.glb", 1.18],
+		[586.0, 1.0, 8.8, "grass_tuft_cluster_round7.glb", 1.22],
+		[613.0, -1.0, 9.2, "leaf_litter_patch_round7.glb", 1.28],
+		[638.0, 1.0, 8.9, "rock_root_cluster_round7.glb", 0.92],
+	]:
+		var off_l: float = float(litter_spec[0])
+		var xf_l: Transform3D = road_curve.sample_baked_with_rotation(off_l, true)
+		var rr_l: Vector3 = xf_l.basis.x.normalized()
+		var pos_l: Vector3 = xf_l.origin + rr_l * (float(litter_spec[1]) * float(litter_spec[2]))
+		pos_l.y = maxf(xf_l.origin.y - 0.045, -0.12)
+		_place_environment_asset("res://assets/models/environment/" + str(litter_spec[3]), pos_l, rng.randf_range(0.0, TAU), float(litter_spec[4]))
+
+	# Ja-Ela railway approach: irregular mineral/grass/leaf detail on both verges
+	# and short curb-bottom staining.  This breaks the large blank foreground
+	# planes without moving rails, booms, road collision or queued traffic.
+	var rail_off: float = road_curve.get_closest_offset(ColomboNegomboData.get_railway_crossing_pos())
+	for rail_detail: Array in [
+		[-47.0, -1.0, 7.35, "curb_grime_strip_round7.glb", 1.0],
+		[-31.0, 1.0, 7.35, "curb_grime_strip_round7.glb", 1.0],
+		[-18.0, -1.0, 8.75, "dry_grass_tuft_cluster_round7.glb", 1.28],
+		[-10.0, 1.0, 9.05, "grass_tuft_cluster_round7.glb", 1.18],
+		[9.0, -1.0, 8.65, "leaf_litter_patch_round7.glb", 1.32],
+		[17.0, 1.0, 9.30, "rock_root_cluster_round7.glb", 1.06],
+		[29.0, -1.0, 8.85, "grass_tuft_cluster_round7.glb", 1.15],
+	]:
+		var rd_off: float = clampf(rail_off + float(rail_detail[0]), 5.0, road_curve.get_baked_length() - 5.0)
+		var rxf: Transform3D = road_curve.sample_baked_with_rotation(rd_off, true)
+		var rr: Vector3 = rxf.basis.x.normalized()
+		var rp: Vector3 = rxf.origin + rr * (float(rail_detail[1]) * float(rail_detail[2]))
+		rp.y = maxf(rxf.origin.y + 0.008, -0.12)
+		var ryaw: float = _round7_longitudinal_yaw(rxf) if str(rail_detail[3]).contains("curb") else rng.randf_range(0.0, TAU)
+		_place_environment_asset("res://assets/models/environment/" + str(rail_detail[3]), rp, ryaw, float(rail_detail[4]))
+
+
 func _place_environment_asset(path: String, pos: Vector3, yaw: float, uniform_scale: Variant) -> void:
 	if not ResourceLoader.exists(path):
 		return
@@ -2609,7 +2736,7 @@ func _place_environment_asset(path: String, pos: Vector3, yaw: float, uniform_sc
 		vis_end = 68.0
 	elif path.contains("banana") or path.contains("bamboo") or path.contains("tree_fern"):
 		vis_end = 104.0
-	if path.contains("coconut_palm_realistic") or path.contains("street_"):
+	if path.contains("coconut_palm_realistic") or path.contains("hero_coconut_palm") or path.contains("street_"):
 		vis_end = 150.0
 	var stack: Array[Node] = [inst]
 	while not stack.is_empty():
@@ -2629,11 +2756,12 @@ func _place_environment_asset(path: String, pos: Vector3, yaw: float, uniform_sc
 						var fmat: StandardMaterial3D = foliage_mat as StandardMaterial3D
 						fmat.roughness = maxf(fmat.roughness, 0.82)
 						fmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-						# Round-6 palm/undergrowth textures are already saturated.  Attenuate
-						# palm crowns especially strongly: at sunset their large lime-green
-						# planes otherwise read as neon plastic in the hero frame, while the
-						# smaller undergrowth only needs a mild olive correction.
-						fmat.albedo_color = Color(0.62, 0.66, 0.60) if path.contains("palm") else Color(0.74, 0.76, 0.72)
+						# Round-6 scan textures were corrected at asset-generation time.
+						# Do not multiply their photographic albedo here: double-tinting
+						# both violates the asset contract and produces the black/olive
+						# cardboard foliage criticised in the hero corridors.  Restrict
+						# runtime integration to dielectric roughness and restrained translucency.
+						fmat.albedo_color = Color.WHITE
 						fmat.backlight_enabled = true
 						fmat.backlight = Color(0.028, 0.038, 0.012) if path.contains("palm") else Color(0.055, 0.070, 0.020)
 			# The clearest floating-object offenders — hero realistic palms and
@@ -2642,7 +2770,7 @@ func _place_environment_asset(path: String, pos: Vector3, yaw: float, uniform_sc
 			# every dense banana/bamboo/undergrowth card also entered both shadow
 			# cascades, so those plants remain camera-visible but shadowless;
 			# procedural canopy shadows still cover the deep vegetation layer.
-			var shadowless_detail: bool = not (path.contains("coconut_palm_realistic") or path.contains("street_"))
+			var shadowless_detail: bool = not (path.contains("coconut_palm_realistic") or path.contains("hero_coconut_palm") or path.contains("street_") or path.contains("guardrail"))
 			mi3d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if shadowless_detail else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for child: Node in n.get_children():
 			stack.append(child)

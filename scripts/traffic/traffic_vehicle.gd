@@ -90,6 +90,7 @@ func _load_model() -> void:
 	VehicleMaterialTuner.tune_vehicle_materials(_visual)
 	_visual.name = "TrafficModel"
 	add_child(_visual)
+	VehicleMaterialTuner.add_contact_shadow_card(self, length_m, width_m)
 	# Collect wheel nodes for spin animation
 	var stack: Array[Node] = [_visual]
 	var cc0_wheel_meshes: Array[MeshInstance3D] = []

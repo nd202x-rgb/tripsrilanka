@@ -250,6 +250,11 @@ def configure_world_texture_imports() -> None:
         "curb_edge_chip", "soil_shoulder_transition", "vegetation_cluster",
         "exposed_roots", "asphalt_close_detail", "asphalt_cavity",
         "ground_contact_grime", "verge_edge_accumulation", "curb_contact_grime",
+        "vehicle_contact_shadow_round7", "pedestrian_contact_shadow_round7",
+        "train_wheel_contact_shadow_round7", "stall_contact_shadow_round7",
+        "architecture_base_contact_shadow_round7", "palm_base_contact_shadow_round7",
+        "grass_tuft_card_round7", "dry_grass_tuft_card_round7",
+        "leaf_litter_scatter_round7", "palm_frond_litter_decal_round7",
     ]
     for path in OUT_DIR.glob("*.png.import"):
         if not any(path.name.startswith(prefix) for prefix in patterns):
@@ -2450,6 +2455,279 @@ def generate_round6_surface_detail_inputs(size: int = 1024) -> None:
     print("[texture_gen] Round-6 close-range surface detail/contact inputs written.")
 
 
+def generate_round7_contact_and_foliage_inputs(size: int = 1024) -> None:
+    """Round-7 contact-shadow, palm-grounding and close-clutter alpha inputs.
+
+    These textures are implementation inputs for GL Compatibility, where projected
+    decals/SSAO are unavailable or too costly.  They are not fake long cast shadows:
+    each one is a subtle, physically local occlusion layer meant to sit centimetres
+    above the receiving ground or along a base edge.  RGB remains dark neutral brown/
+    grey while alpha carries the occlusion shape, letting the integrator use ordinary
+    transparent materials without emissive or albedo-correction hacks.
+    """
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    def _save_rgba(rgb: np.ndarray, alpha: np.ndarray, filename: str, blur: float = 0.0) -> None:
+        a = np.clip(alpha, 0.0, 1.0)
+        rgba = np.dstack([np.clip(rgb, 0, 255), a * 255.0]).astype(np.uint8)
+        img = Image.fromarray(rgba, mode="RGBA")
+        if blur > 0.0:
+            img = img.filter(ImageFilter.GaussianBlur(blur))
+        img.save(OUT_DIR / filename, format="PNG", optimize=True)
+
+    def _grain(w: int, h: int, seed: int) -> np.ndarray:
+        square = tileable_fbm(max(w, h), [(17, 0.42), (71, 0.34), (181, 0.24)], seed=seed)
+        return np.asarray(
+            Image.fromarray((square * 255).astype(np.uint8), mode="L").resize((w, h), Image.Resampling.BILINEAR),
+            dtype=np.float32,
+        ) / 255.0
+
+    def _bleed_transparent_colors(img: Image.Image) -> Image.Image:
+        """Fill RGB in transparent texels from the nearest opaque texel while preserving alpha.
+
+        This avoids black mip/alpha-mask fringes on close foliage and litter cards in GL
+        Compatibility without changing the visible cutout shape.  scipy is already a
+        BSD-licensed build-time dependency elsewhere in the asset pipeline.
+        """
+        from scipy import ndimage  # BSD-3, build-time only
+
+        arr = np.asarray(img, dtype=np.uint8).copy()
+        opaque = arr[:, :, 3] > 8
+        if not opaque.any() or opaque.all():
+            return img
+        _dist, indices = ndimage.distance_transform_edt(~opaque, return_indices=True)
+        nearest = (indices[0], indices[1])
+        for channel in range(3):
+            arr[:, :, channel] = arr[:, :, channel][nearest]
+        return Image.fromarray(arr, mode="RGBA")
+
+    # ------------------------------------------------------------- vehicle underside
+    w, h = size, size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    # Rounded superellipse underside: broad shallow occlusion with a compact dark core.
+    ex = np.abs((xn - 0.5) / 0.43)
+    ey = np.abs((yn - 0.5) / 0.31)
+    body = np.clip(1.0 - (ex ** 4.0 + ey ** 4.0), 0.0, 1.0)
+    core = np.clip(1.0 - ((np.abs((xn - 0.5) / 0.34)) ** 5.0 + (np.abs((yn - 0.5) / 0.22)) ** 5.0), 0.0, 1.0)
+    grain = _grain(w, h, 2101)
+    alpha = body * 0.20 + core * 0.27
+    # Four compact tire-contact patches; useful under cars, buses and lorries.
+    for tx in (0.18, 0.82):
+        for ty in (0.24, 0.76):
+            d = ((xn - tx) / 0.075) ** 2 + ((yn - ty) / 0.115) ** 2
+            alpha += np.exp(-d * 2.2) * 0.28
+    alpha *= 0.78 + grain * 0.22
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 18 + grain * 10
+    rgb[:, :, 1] = 15 + grain * 8
+    rgb[:, :, 2] = 13 + grain * 6
+    _save_rgba(rgb, np.clip(alpha, 0, 0.64), "vehicle_contact_shadow_round7.png", 0.45)
+
+    # ------------------------------------------------------------- pedestrian feet
+    w = h = size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 2102)
+    alpha = np.zeros((h, w), dtype=np.float32)
+    # Two low elongated shoe/foot pressure shapes and a faint joined occlusion halo.
+    for cx, cy, ang in ((0.43, 0.48, -0.16), (0.58, 0.55, 0.12)):
+        ca, sa = math.cos(ang), math.sin(ang)
+        lx = (xn - cx) * ca - (yn - cy) * sa
+        ly = (xn - cx) * sa + (yn - cy) * ca
+        d = (lx / 0.105) ** 2 + (ly / 0.045) ** 2
+        alpha += np.exp(-d * 2.0) * 0.55
+    halo = np.exp(-(((xn - 0.505) / 0.20) ** 2 + ((yn - 0.515) / 0.16) ** 2) * 1.8) * 0.16
+    alpha = (alpha + halo) * (0.80 + grain * 0.20)
+    rgb = np.zeros((h, w, 3), dtype=np.float32) + np.array([19.0, 16.0, 13.0])
+    _save_rgba(rgb, np.clip(alpha, 0, 0.60), "pedestrian_contact_shadow_round7.png", 0.35)
+
+    # ------------------------------------------------------------- train/bogie wheel strip
+    w, h = size, size // 4
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 2103)
+    rail_line = np.exp(-((yn - 0.52) / 0.11) ** 2) * 0.13
+    alpha = rail_line.copy()
+    # Repeated wheel/rail contact spots along the strip.  The exact spacing is generic
+    # enough to align under either locomotive bogies or passenger-car wheelsets.
+    for tx in (0.10, 0.25, 0.50, 0.65, 0.90):
+        d = ((xn - tx) / 0.035) ** 2 + ((yn - 0.52) / 0.17) ** 2
+        alpha += np.exp(-d * 2.4) * 0.42
+    alpha *= 0.78 + grain * 0.22
+    rgb = np.zeros((h, w, 3), dtype=np.float32) + np.array([17.0, 15.0, 13.0])
+    _save_rgba(rgb, np.clip(alpha, 0, 0.58), "train_wheel_contact_shadow_round7.png", 0.30)
+
+    # ------------------------------------------------------------- stall/cart legs
+    w = h = size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 2104)
+    # Faint rectangular mass shadow plus four much stronger narrow support-foot contacts.
+    rect = np.clip((0.43 - np.abs(xn - 0.5)) / 0.43, 0, 1) * np.clip((0.38 - np.abs(yn - 0.5)) / 0.38, 0, 1)
+    alpha = rect * 0.12
+    for tx, ty in ((0.18, 0.22), (0.82, 0.22), (0.18, 0.78), (0.82, 0.78)):
+        d = ((xn - tx) / 0.055) ** 2 + ((yn - ty) / 0.070) ** 2
+        alpha += np.exp(-d * 1.9) * 0.34
+    alpha *= 0.78 + grain * 0.22
+    rgb = np.zeros((h, w, 3), dtype=np.float32) + np.array([20.0, 16.0, 12.0])
+    _save_rgba(rgb, np.clip(alpha, 0, 0.52), "stall_contact_shadow_round7.png", 0.42)
+
+    # -------------------------------------------- architecture/wall base edge strip
+    # v=0 is the wall/foundation line, v=1 feathering outward across pavement or soil.
+    w, h = size, size // 4
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = _grain(w, h, 2105)
+    seam = np.exp(-yn * 8.0) * 0.34
+    outward = np.exp(-yn * 3.0) * 0.18
+    drip = np.clip((grain - 0.50) * 0.45, 0.0, 0.20) * np.exp(-yn * 2.4)
+    alpha = (seam + outward + drip) * (0.76 + grain * 0.24)
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 31 + grain * 12
+    rgb[:, :, 1] = 27 + grain * 10
+    rgb[:, :, 2] = 23 + grain * 8
+    _save_rgba(rgb, np.clip(alpha, 0, 0.54), "architecture_base_contact_shadow_round7.png", 0.28)
+
+    # ------------------------------------------------------------- palm base occlusion
+    w = h = size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w - 0.5
+    yn = yy / h - 0.5
+    r = np.sqrt(xn * xn + yn * yn)
+    ang = np.arctan2(yn, xn)
+    grain = _grain(w, h, 2106)
+    radial = np.exp(-(r / 0.28) ** 2) * 0.34
+    center = np.exp(-(r / 0.095) ** 2) * 0.30
+    roots = (0.5 + 0.5 * np.sin(ang * 9.0 + grain * 4.0)) * np.exp(-(r / 0.33) ** 2) * 0.14
+    edge_break = 0.72 + grain * 0.28
+    alpha = (radial + center + roots) * edge_break
+    rgb = np.zeros((h, w, 3), dtype=np.float32) + np.array([24.0, 18.0, 12.0])
+    _save_rgba(rgb, np.clip(alpha, 0, 0.58), "palm_base_contact_shadow_round7.png", 0.35)
+
+    # ------------------------------------------------------------- alpha foliage cards
+    # Olive grass tuft texture.  Geometry blades are separated by real transparent gaps,
+    # unlike broad triangular palm fans; use at close range with alphaMode MASK.
+    def _grass_card(filename: str, seed: int, dry: bool) -> None:
+        rng = np.random.default_rng(seed)
+        tex_size = 512
+        img = Image.new("RGBA", (tex_size, tex_size), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        base_x = tex_size * 0.5
+        base_y = tex_size * 0.96
+        for i in range(58):
+            x0 = base_x + rng.uniform(-tex_size * 0.23, tex_size * 0.23)
+            height = tex_size * rng.uniform(0.40, 0.88)
+            lean = rng.uniform(-tex_size * 0.30, tex_size * 0.30)
+            width = rng.uniform(1.9, 5.0)
+            tip_x = x0 + lean
+            tip_y = base_y - height
+            mid_x = x0 + lean * 0.38 + rng.uniform(-8, 8)
+            mid_y = base_y - height * 0.52
+            if dry:
+                g = rng.uniform(92, 135)
+                col = (int(g * 1.03), int(g * 0.78), int(g * 0.34), 255)
+            else:
+                # Olive-muted tropical grass rather than saturated toy green; slight
+                # warm channel imbalance reads correctly under the low sunset key.
+                g = rng.uniform(82, 128)
+                col = (int(g * 0.66), int(g * 0.91), int(g * 0.38), 255)
+            # Tapered bent blade polygon with a dark base and lighter tip.
+            perp = np.array([-(mid_y - base_y), mid_x - x0], dtype=np.float32)
+            perp /= max(float(np.linalg.norm(perp)), 1.0)
+            w0 = width
+            w1 = width * 0.48
+            p0l = (x0 + perp[0] * w0, base_y + perp[1] * w0)
+            p0r = (x0 - perp[0] * w0, base_y - perp[1] * w0)
+            p1l = (mid_x + perp[0] * w1, mid_y + perp[1] * w1)
+            p1r = (mid_x - perp[0] * w1, mid_y - perp[1] * w1)
+            draw.polygon([p0l, p1l, (tip_x, tip_y), p1r, p0r], fill=col)
+            draw.line([(x0, base_y), (mid_x, mid_y), (tip_x, tip_y)], fill=(max(col[0]-20,0), max(col[1]-20,0), max(col[2]-10,0), 180), width=1)
+        img = _bleed_transparent_colors(img.filter(ImageFilter.GaussianBlur(0.25)))
+        img.save(OUT_DIR / filename, format="PNG", optimize=True)
+
+    _grass_card("grass_tuft_card_round7.png", 2201, dry=False)
+    _grass_card("dry_grass_tuft_card_round7.png", 2202, dry=True)
+
+    # Leaf-litter scatter: irregular curled brown/olive leaf fragments and small grit on
+    # transparency.  This can be used both as a decal texture and on the generated litter
+    # patch GLB.  No scan or reference imagery is used.
+    tex_size = 512
+    rng = np.random.default_rng(2210)
+    img = Image.new("RGBA", (tex_size, tex_size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img, "RGBA")
+    for _ in range(165):
+        cx = rng.uniform(18, tex_size - 18)
+        cy = rng.uniform(18, tex_size - 18)
+        length = rng.uniform(9, 30)
+        width = length * rng.uniform(0.20, 0.46)
+        ang = rng.uniform(0, 2 * math.pi)
+        ca, sa = math.cos(ang), math.sin(ang)
+        pts = []
+        for k in range(9):
+            a = 2 * math.pi * k / 9
+            jitter = rng.uniform(0.72, 1.16)
+            lx = math.cos(a) * length * 0.5 * jitter
+            ly = math.sin(a) * width * 0.5 * jitter
+            pts.append((cx + lx * ca - ly * sa, cy + lx * sa + ly * ca))
+        olive = rng.random() < 0.22
+        if olive:
+            col = (int(rng.uniform(76, 112)), int(rng.uniform(82, 112)), int(rng.uniform(28, 48)), int(rng.uniform(180, 235)))
+        else:
+            col = (int(rng.uniform(82, 133)), int(rng.uniform(52, 82)), int(rng.uniform(25, 43)), int(rng.uniform(175, 235)))
+        draw.polygon(pts, fill=col)
+        mid0 = pts[0]
+        mid1 = pts[4]
+        draw.line([mid0, mid1], fill=(42, 27, 15, 90), width=1)
+    for _ in range(95):
+        cx = rng.uniform(6, tex_size - 6)
+        cy = rng.uniform(6, tex_size - 6)
+        rr = rng.uniform(0.8, 2.5)
+        shade = rng.uniform(76, 135)
+        draw.ellipse([cx-rr, cy-rr*0.75, cx+rr, cy+rr*0.75], fill=(int(shade), int(shade*0.78), int(shade*0.52), int(rng.uniform(115, 190))))
+    img = _bleed_transparent_colors(img.filter(ImageFilter.GaussianBlur(0.18)))
+    img.save(OUT_DIR / "leaf_litter_scatter_round7.png", format="PNG", optimize=True)
+
+    # Fallen coconut-frond litter strip: central rib with separated dry leaflets.  It is
+    # intentionally brown/olive rather than green so it reads as ground litter rather
+    # than an extra live frond.
+    img = Image.new("RGBA", (tex_size, tex_size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img, "RGBA")
+    cx = tex_size // 2
+    rng = np.random.default_rng(2220)
+    draw.line([(cx, 28), (cx + 18, tex_size - 24)], fill=(92, 64, 32, 235), width=7)
+    for i in range(42):
+        t = i / 41
+        y = 44 + t * (tex_size - 92)
+        center_x = cx + 18 * t
+        length = tex_size * (0.12 + 0.20 * math.sin(math.pi * t)) * rng.uniform(0.82, 1.1)
+        droop = rng.uniform(7, 20)
+        for side in (-1, 1):
+            if rng.random() < 0.12:
+                continue
+            endx = center_x + side * length
+            endy = y + droop
+            width = rng.uniform(2.2, 5.0) * (1.0 - 0.35 * t)
+            col = (int(rng.uniform(92, 132)), int(rng.uniform(63, 88)), int(rng.uniform(28, 45)), int(rng.uniform(180, 235)))
+            draw.polygon([
+                (center_x, y - width),
+                (center_x + side * length * 0.48, y + droop * 0.35 - width * 0.5),
+                (endx, endy),
+                (center_x + side * length * 0.48, y + droop * 0.35 + width * 0.7),
+                (center_x, y + width),
+            ], fill=col)
+    img = _bleed_transparent_colors(img.filter(ImageFilter.GaussianBlur(0.22)))
+    img.save(OUT_DIR / "palm_frond_litter_decal_round7.png", format="PNG", optimize=True)
+
+    configure_world_texture_imports()
+    print("[texture_gen] Round-7 contact-shadow and close-clutter alpha inputs written.")
+
+
 def generate_environment_noise_maps(size: int = 1024) -> None:
     """Reusable procedural tropical dust, grime and splatter modulation maps."""
     dust = tileable_fbm(size, [(3, 0.42), (11, 0.34), (43, 0.24)], seed=880)
@@ -2591,6 +2869,7 @@ def main() -> None:
     generate_leaf_litter(1024)
     generate_round4_transition_inputs(1024)
     generate_round6_surface_detail_inputs(1024)
+    generate_round7_contact_and_foliage_inputs(1024)
     generate_road_sign_a3(1024, 512)
     generate_bus_stop_sign(512, 1024)
     configure_world_texture_imports()

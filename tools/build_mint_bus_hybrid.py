@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
-"""Hybrid curved Mint.gg CC0 bus shells for the rigged playable fleet.
+"""Hybrid upright-boxy Mint.gg CC0 bus shell for the rigged playable fleet.
 
-The staged Mint bus scans are single fused textured meshes.  This module bakes
+The staged Mint bus scan is a single fused textured mesh.  This module bakes
 precise independent X/Y/Z normalization, the project's forward -Z orientation,
 grounding, wheel-aperture alignment and selective shell openings while preserving
-their embedded baseColor/ORM/normal textures.  It deliberately does **not** create
+its embedded baseColor/ORM/normal textures.  It deliberately does **not** create
 Wheel_* or Door_* nodes itself: callers overlay the shell on the proven rigged
 bus scene so wheel spin/steering, sliding doors, cockpit interior and physics
 contracts remain intact.
+
+Round 7 user correction: the visible donor is exclusively the upright
+Indian-state-transport shell because its flat front, split windscreen, rectangular
+grille, round lamps and repeated window rhythm are close to the requested Sri
+Lankan Lanka Ashok Leyland/Viking design language.  The curved intercity/tourist
+coach scans evaluated in round 6 are intentionally no longer used for playable
+custom buses.
 
 License/provenance: Mint.gg free models are distributed as CC0 1.0/public-domain
 assets (commercial use allowed, no attribution required).  Source filenames and
@@ -26,26 +33,22 @@ from trimesh.visual.texture import TextureVisuals
 
 STAGING = Path("/home/ubuntu/cc0_graphics_staging/mint_buses")
 
-# The three playable themes use regionally plausible curved shells.  The state
-# transport scan is intentionally reserved for the crimson/red bus where its
-# red/yellow regional livery is coherent; the flowing tourist coach carries the
-# colorful private-bus language; the blue coach is the closest Silver Arrow base.
+# All three playable themes now share the same upright regional-state-transport
+# scan.  That is intentional: it is the only staged CC0 donor with the upright
+# Ashok/Viking-like silhouette requested by the user.  Theme separation comes
+# from tightly masked paint regrades plus the original procedural Sri Lankan
+# livery, signage, lamp/grille and decoration layers in build_custom_buses.py.
+# The round-6 curved blue-intercity and indian-tourist shells are retired from
+# the playable fleet rather than polished further.
+_STATE_TRANSPORT = {
+    "file": "indian-state-transport-bus.glb",
+    "slug": "indian-state-transport-bus",
+    "sha256": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
+}
 THEME_SHELLS = {
-    "silver_arrow_bus": {
-        "file": "blue-intercity-coach-bus.glb",
-        "slug": "blue-intercity-coach-bus",
-        "sha256": "4599d009de061144f3ad6808a0c4fe02bc26272468fd8a8c2a64b287b358380c",
-    },
-    "emerald_express_bus": {
-        "file": "indian-tourist-bus.glb",
-        "slug": "indian-tourist-bus",
-        "sha256": "ba8eec3daf561ea257ec986d22e81ad8e20ab4d88c7984f2f86f2c687cc8799b",
-    },
-    "crimson_royal_bus": {
-        "file": "indian-state-transport-bus.glb",
-        "slug": "indian-state-transport-bus",
-        "sha256": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
-    },
+    "silver_arrow_bus": _STATE_TRANSPORT,
+    "emerald_express_bus": _STATE_TRANSPORT,
+    "crimson_royal_bus": _STATE_TRANSPORT,
 }
 
 TARGET_LENGTH = 10.30
@@ -144,14 +147,16 @@ def _piecewise_axle_warp(mesh: trimesh.Trimesh) -> dict[str, float]:
 
 
 def _weather_and_theme_shell_material(mesh: trimesh.Trimesh, theme_key: str) -> None:
-    """Theme-grade the scan albedo without hiding its baked shading/weathering.
+    """Theme-grade the upright scan albedo while preserving baked shading.
 
-    The blue coach scan is curved but almost monochrome.  For Silver Arrow we
-    regrade only saturated blue paint texels toward a restrained silver-blue
-    metal-flake finish; dark glazing, tires, lamps and black trim are excluded by
-    chroma/brightness tests.  All shells additionally receive deterministic fine
-    paint grain and broad clearcoat/soiling variation so large UV islands do not
-    read as featureless vector fills at road level.
+    The donor's 2048px atlas is dominated by saturated red body paint and a
+    saturated yellow waist stripe, while its glazing, rubber, lamps, brown
+    upholstery/cargo and interior greys are much less saturated or occupy a
+    different hue.  Round 7 therefore uses a tight HSV paint mask rather than a
+    flat whole-material replacement: red/yellow paint is converted into the
+    requested white-blue Lanka Ashok, red SLTB-style, or colorful private-bus
+    families, but panel shading, seams, grime, glass reflections and non-paint
+    details survive in the CC0 texture.
     """
     material = getattr(mesh.visual, "material", None)
     base = getattr(material, "baseColorTexture", None) if material is not None else None
@@ -160,18 +165,54 @@ def _weather_and_theme_shell_material(mesh: trimesh.Trimesh, theme_key: str) -> 
     rng = np.random.default_rng(6200 + sum(ord(c) for c in theme_key))
     img = base.convert("RGB")
     arr = np.asarray(img).astype(np.float32)
+    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
+    diff = mx - mn
+    saturation = diff / np.maximum(mx, 1.0)
+    hue = np.zeros_like(mx)
+    valid = diff > 1.0
+    rmax = valid & (mx == r)
+    gmax = valid & (mx == g) & ~rmax
+    bmax = valid & ~(rmax | gmax)
+    hue[rmax] = ((g[rmax] - b[rmax]) / diff[rmax]) % 6.0
+    hue[gmax] = ((b[gmax] - r[gmax]) / diff[gmax]) + 2.0
+    hue[bmax] = ((r[bmax] - g[bmax]) / diff[bmax]) + 4.0
+    hue /= 6.0
+
+    # Validated normalized-RGB gates from the round-7 recolor prototype.  They
+    # are intentionally tighter than a hue-only paint test: brown/orange cargo,
+    # upholstery, amber lenses and wood tones retain their scan color while the
+    # donor's clean red body and yellow waist stripe are rethemed.
+    red_paint = (r > g * 1.25) & (r > b * 1.25) & (saturation > .52) & (mx > .16 * 255.0)
+    yellow_paint = (r > .34 * 255.0) & (g > .24 * 255.0) & (b < .28 * 255.0) & (np.abs(r - g) < .28 * 255.0) & (saturation > .42)
+
     if theme_key == "silver_arrow_bus":
-        r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
-        paint = ((b - r) > 25.0) & ((b - g) > 14.0) & (b > 60.0)
-        luma = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
-        shade = np.clip(luma / 112.0, .42, 1.35)
-        silver = np.zeros_like(arr)
-        silver[:, :, 0] = 154.0 * shade
-        silver[:, :, 1] = 168.0 * shade
-        silver[:, :, 2] = 184.0 * shade
-        # Retain some of the original blue in shadowed recesses; this is a paint
-        # regrade, not a sticker pasted over the scan.
-        arr[paint] = silver[paint] * .72 + arr[paint] * .28
+        # White/blue Lanka Ashok-style service livery.  The white target is
+        # intentionally below paper-white so golden-hour exposure does not clip.
+        red_target = np.array((205, 214, 222), dtype=np.float32)
+        yellow_target = np.array((22, 94, 190), dtype=np.float32)
+    elif theme_key == "crimson_royal_bus":
+        # Waxed but service-worn SLTB-style red with a restrained cream/gold waistband.
+        red_target = np.array((150, 20, 24), dtype=np.float32)
+        yellow_target = np.array((232, 170, 35), dtype=np.float32)
+    else:
+        # Decorated private-bus family: deep emerald body plus saturated gold/orange
+        # waistband, serving as a substrate for the original procedural ornaments.
+        red_target = np.array((22, 120, 70), dtype=np.float32)
+        yellow_target = np.array((238, 180, 35), dtype=np.float32)
+
+    luma = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
+    for mask, target in ((red_paint, red_target), (yellow_paint, yellow_target)):
+        if not np.any(mask):
+            continue
+        median_luma = float(np.median(luma[mask]))
+        shade = np.clip(luma / max(median_luma, 1.0), .45, 1.45)
+        # Softly compress only extreme highlights rather than flattening the
+        # baked scan shading into a vector fill.
+        shade = np.where(shade > 1.18, 1.18 + (shade - 1.18) * .62, shade)
+        arr[mask] = target[None, :] * shade[mask][:, None]
+
     w, h = img.size
     coarse = rng.normal(0.0, 1.0, (72, 72)).astype(np.float32)
     coarse_img = Image.fromarray(np.clip(coarse * 30 + 128, 0, 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR)
@@ -180,6 +221,15 @@ def _weather_and_theme_shell_material(mesh: trimesh.Trimesh, theme_key: str) -> 
     original_mean = arr.mean(axis=(0, 1), keepdims=True)
     arr += broad[:, :, None] * 4.8 + fine[:, :, None] * 1.35
     arr -= arr.mean(axis=(0, 1), keepdims=True) - original_mean
+    # Exposure-safe scan albedo: the photogrammetry stores several window/glass
+    # reflections as nearly paper-white neutral rectangles, which otherwise read
+    # as clipped featureless slots under the game's golden-hour sun.  Compress
+    # only very bright low-saturation pixels; colored paint, warm upholstery,
+    # rubber, lamps and midtone metal shading are untouched.
+    out_luma = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
+    out_range = arr.max(axis=2) - arr.min(axis=2)
+    clipped_neutral = (out_luma > 222.0) & (out_range < 32.0)
+    arr[clipped_neutral] *= .86
     out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
     material.baseColorTexture = out.filter(ImageFilter.UnsharpMask(radius=1.2, percent=20, threshold=4))
 
@@ -196,9 +246,9 @@ def _weather_and_theme_shell_material(mesh: trimesh.Trimesh, theme_key: str) -> 
 
 
 def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, object]]:
-    """Return a normalized curved shell with donor wheels/doors/windscreen opened.
+    """Return a normalized upright regional shell with rig conflict areas opened.
 
-    The shell retains painted body, curved glazing surrounds, mirrors, roof gear,
+    The shell retains painted body, upright glazing surrounds, mirrors, roof rails,
     panel seams, lights and texture-derived PBR detail.  Faces are removed only
     where the existing rigged implementation must remain functional or visible:
     donor wheels (replaced by detailed rigged wheels), the two left sliding-door
@@ -211,12 +261,34 @@ def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, o
     _weather_and_theme_shell_material(mesh, theme_key)
     source_extents = mesh.bounds[1] - mesh.bounds[0]
 
-    # Independent-axis dimensional correction is intentional.  Uniform scaling
-    # would preserve the scan normalization artifacts (notably the squat state
-    # bus); independent correction restores the gameplay 10.30 x 2.44 x 3.15 m
-    # envelope while producing only mild local proportion changes.
+    # Remove the donor's tall loose suitcases/cargo pile **before** dimensional
+    # normalization.  Round-7 inspection showed that the cargo had been included
+    # in the source height used for scaling, making the actual bus shell only
+    # about 2.55 m tall and leaving the rejected curved-coach roof/upper glass
+    # visible above it.  In this fixed-hash scan the dense roof sheet ends at
+    # roughly the 78th height percentile; sparse suitcase vertices continue
+    # upward from there.  Remove only clearly central high cargo, retaining the
+    # roof sheet and outer rails.
+    src_centers = mesh.triangles_center
+    src_min_y = float(mesh.bounds[0, 1])
+    roof_sheet_source_y = float(np.percentile(mesh.vertices[:, 1], 78.0))
+    cargo_floor_y = roof_sheet_source_y + 0.012
+    roof_cargo_src = (
+        (src_centers[:, 1] > cargo_floor_y)
+        & (np.abs(src_centers[:, 0]) < .36)
+        & (np.abs(src_centers[:, 2]) < .74)
+    )
+    roof_cargo_faces_removed = int(np.count_nonzero(roof_cargo_src))
+    if roof_cargo_faces_removed:
+        mesh = _submesh_from_faces(mesh, np.flatnonzero(~roof_cargo_src))
+
+    # Independent-axis dimensional correction is intentional.  Width/length use
+    # the full scan envelope, while height uses the cargo-free roof sheet rather
+    # than the temporary luggage stack.  This restores the gameplay 10.30 x
+    # 2.44 x 3.15 m upright-bus envelope without squashing the body.
     sx = TARGET_WIDTH / float(source_extents[0])
-    sy = TARGET_HEIGHT / float(source_extents[1])
+    body_source_height = max(1e-6, roof_sheet_source_y - src_min_y)
+    sy = TARGET_HEIGHT / body_source_height
     sz = TARGET_LENGTH / float(source_extents[2])
     mesh.apply_transform(np.diag([sx, sy, sz, 1.0]))
 
@@ -230,6 +302,38 @@ def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, o
 
     centers = mesh.triangles_center
     remove = np.zeros(len(mesh.faces), dtype=bool)
+
+    # Catch lower suitcase/blanket faces that straddled the conservative source-
+    # space cargo floor.  After body-height normalization the true roof sheet is
+    # at the 3.15 m contract height; central geometry significantly above that
+    # cannot be roof sheet and is residual Indian-state luggage, not a Lanka
+    # Ashok service-bus feature.  Outer roof rails beyond +/-0.9 m are retained.
+    face_max_y = mesh.vertices[:, 1][mesh.faces].max(axis=1)
+    residual_roof_cargo = (
+        (face_max_y > 3.18)
+        & (np.abs(centers[:, 0]) < .90)
+        & (centers[:, 2] > -4.28)
+        & (centers[:, 2] < 4.05)
+    )
+    remove |= residual_roof_cargo
+    roof_cargo_faces_removed += int(np.count_nonzero(residual_roof_cargo))
+
+    # Remove the scan's full roof deck as well.  Its fused suitcase bottoms,
+    # ropes and white metal rack tubes cannot be separated cleanly because the
+    # scan is one photogrammetric mesh; leaving their lower halves produced
+    # distracting scaffolding on the first round-7 preview.  The rigged
+    # procedural bus already has a continuous manufactured roof skin and crowned
+    # cap underneath, so this aperture never exposes a hollow interior.
+    # Retaining the scan on sidewalls/front/rear preserves the useful upright
+    # window/panel texture while giving all three Lanka service buses the clean
+    # simple roof seen on non-AC Ashok/Viking vehicles.
+    central_roof_deck = (
+        (centers[:, 1] > 2.92)
+        & (centers[:, 2] > -4.30)
+        & (centers[:, 2] < 4.08)
+    )
+    remove |= central_roof_deck
+    roof_cargo_faces_removed += int(np.count_nonzero(central_roof_deck))
 
     # Donor tires/rims are fragmented into dozens of small disconnected vertex
     # components.  A purely spatial cylindrical cut leaves crescent-shaped black
@@ -297,6 +401,11 @@ def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, o
         & (centers[:, 1] > 1.28)
         & (centers[:, 1] < 2.50)
         & (np.abs(centers[:, 0]) < 1.04)
+        # Preserve the scan's strong center pillar/rubber mullion.  Only the two
+        # glass apertures are opened for cockpit visibility; this is a defining
+        # Lanka Ashok/Viking front cue and must not be swallowed by the generic
+        # underlying donor glazing.
+        & (np.abs(centers[:, 0]) > .070)
     )
     remove |= windscreen
 
@@ -319,6 +428,7 @@ def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, o
             "windscreen_opening_for_cockpit": True,
             "removed_face_count": removed_faces,
             "wheel_component_face_removals": component_faces_removed,
+            "roof_cargo_faces_removed_for_lanka_service_silhouette": roof_cargo_faces_removed,
         },
         "verification": {
             "extents_xyz": [round(float(v), 4) for v in (bounds[1] - bounds[0])],

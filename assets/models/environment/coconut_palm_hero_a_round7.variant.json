@@ -1,0 +1,15 @@
+{
+  "generated_by": "tools/build_environment_round7_assets.py",
+  "source_asset": "assets/models/environment/coconut_palm_realistic_a.glb",
+  "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+  "use": "primary 10-11m hero coconut palm; use close/mid rows instead of procedural fan palms",
+  "material_integration_recommendation": {
+    "doubleSided": true,
+    "normalTextureScale": 0.82,
+    "occlusionStrength": 0.72,
+    "roughnessBias": "keep authored scan response; no albedo multiplier"
+  },
+  "reason": "hero-corridor replacement for rejected procedural black fan/ribbon coconut palms; preserves embedded PBR scan payload",
+  "embedded_images_preserved": 3,
+  "transform_expectation": "grounded at min_y=0 with realistic real-world height; rotate/scale only modestly"
+}

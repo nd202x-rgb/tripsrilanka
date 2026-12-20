@@ -131,6 +131,8 @@ func setup_vehicle(vid: String) -> void:
 			inst.name = "VehicleModel"
 			VehicleMaterialTuner.tune_vehicle_materials(inst)
 			visual_root.add_child(inst)
+			var collision_size: Vector3 = spec.get("collision_size", Vector3(1.8, 2.0, 5.0)) as Vector3
+			VehicleMaterialTuner.add_contact_shadow_card(visual_root, collision_size.z, collision_size.x)
 			_bind_model_nodes(inst)
 	else:
 		push_warning("VehicleController: Model not found at %s" % model_path)

@@ -243,13 +243,6 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	_frame_idx += 1
 
-	if _frame_idx % 20 == 0 and _frame_idx < 260 and vehicle != null:
-		print("[record_phase3] t=%.2f spd=%.1f dist_stop=%.1f doors=%s boarding=%s pax=%d" % [
-			_frame_idx / 30.0, vehicle.speed_kmh, vehicle.global_position.distance_to(_stop_trigger),
-			str(vehicle.doors_open), str(passenger_system.boarding if passenger_system != null else false),
-			passenger_system.passengers_onboard if passenger_system != null else 0,
-		])
-
 	# HUD telemetry/location + route banner
 	if world != null and vehicle != null and hud != null:
 		var lm: Dictionary = world.get_nearest_landmark(vehicle.global_position)
@@ -276,16 +269,14 @@ func _process(delta: float) -> void:
 		var bus_right: Vector3 = vehicle.global_transform.basis.x
 		bus_right.y = 0.0
 		bus_right = bus_right.normalized()
-		var cam_p: Vector3 = bus_pos - bus_fwd * 11.85 + Vector3(0.0, 2.08, 0.0) + bus_right * 4.35
-		var look_p: Vector3 = bus_pos + bus_fwd * 21.5 + bus_right * 0.25 + Vector3(0.0, 1.14, 0.0)
+		var cam_p: Vector3 = bus_pos - bus_fwd * 10.35 + Vector3(0.0, 1.64, 0.0) + bus_right * 3.62
+		var look_p: Vector3 = bus_pos + bus_fwd * 18.8 + bus_right * 0.18 + Vector3(0.0, 0.96, 0.0)
 		if camera_rig.current_mode != CameraRig.CamMode.FREE_CAM:
 			camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
-		_set_free_cam(cam_p, look_p, 52.0)
+		_set_free_cam(cam_p, look_p, 50.0)
 	if _frame_idx == 58 and not _saved_traffic:
 		_saved_traffic = true
 		_save_screenshot("phase3_traffic_drive.png")
-	if _frame_idx == 58 or _frame_idx == 150:
-		_log_traffic_debug()
 
 	# === SEGMENT 2 (4.5..8.5s): BUS STOP PICKUP — continuous, unassisted ===
 	# Door opening is purely state-driven: rolling slowly inside the bay.  The
@@ -330,8 +321,8 @@ func _process(delta: float) -> void:
 		# This stays on the narrow asphalt/paint gap between bus and pedestrian
 		# stream; the forward diagonal still sees open doors, stepping passengers,
 		# the shelter and physical stop sign without foreground-body occlusion.
-		var pickup_cam: Vector3 = bus_pos2 - bus_right2 * 2.80 + bus_fwd2 * 11.35 + Vector3(0.0, 2.36, 0.0)
-		_set_free_cam(pickup_cam, door_focus, 55.0)
+		var pickup_cam: Vector3 = bus_pos2 - bus_right2 * 2.34 + bus_fwd2 * 13.45 + Vector3(0.0, 2.08, 0.0)
+		_set_free_cam(pickup_cam, door_focus, 52.0)
 
 	if _frame_idx == 186 and not _saved_pickup:
 		_saved_pickup = true
@@ -364,11 +355,11 @@ func _process(delta: float) -> void:
 		_queue_ai_at_railway()
 	if _frame_idx > 255 and _frame_idx <= 295:
 		var t: float = clampf(float(_frame_idx - 255) / 39.0, 0.0, 1.0)
-		var cam_start := Vector3(8.8, 1.86, -65.6)
-		var cam_end := Vector3(-8.15, 2.02, -64.8)
+		var cam_start := Vector3(7.45, 1.62, -63.55)
+		var cam_end := Vector3(-6.95, 1.74, -63.05)
 		var cam_pos: Vector3 = cam_start.lerp(cam_end, t)
-		var look_target := Vector3(0.0, 1.48, -50.55)
-		_set_free_cam(cam_pos, look_target, 48.0)
+		var look_target := Vector3(0.0, 1.30, -50.35)
+		_set_free_cam(cam_pos, look_target, 46.0)
 		if _frame_idx == 276 and not _saved_buses:
 			_saved_buses = true
 			_save_screenshot("phase3_custom_buses.png")
@@ -382,8 +373,8 @@ func _process(delta: float) -> void:
 			# behind the compact queue keeps four mixed vehicles, both striped booms
 			# and the crossing locomotive in one frame; the slight lateral offset
 			# prevents the queued vehicles from perfectly occluding one another.
-			var cam_pos2: Vector3 = xc_pos + Vector3(-5.15 + t2 * 0.55, 2.08, 28.5 - t2 * 1.25)
-			_set_free_cam(cam_pos2, xc_pos + Vector3(-1.35, 1.43, -1.55), 40.0)
+			var cam_pos2: Vector3 = xc_pos + Vector3(-3.35 + t2 * 0.48, 1.72, 25.3 - t2 * 1.15)
+			_set_free_cam(cam_pos2, xc_pos + Vector3(-0.82, 1.26, -0.85), 43.0)
 		# Capture once the locomotive is actually entering the crossing rather than
 		# during the approach: warning starts at frame 264, the short closing
 		# sequence finishes around frame 297, and at frame 320 the detailed LOD0
@@ -533,22 +524,6 @@ func _find_free_traffic_vehicle(key: String, dir_sign: int, used: Dictionary) ->
 	return null
 
 
-func _log_traffic_debug() -> void:
-	if traffic_manager == null or vehicle == null:
-		return
-	var bp: Vector3 = vehicle.global_position
-	var rows: Array[String] = []
-	for tv: TrafficVehicle in traffic_manager.vehicles:
-		var d: float = tv.global_position.distance_to(bp)
-		if d < 90.0:
-			rows.append("%s(d=%.0f,spd=%.0f,off=%.0f,lat=%.1f)" % [tv.name, d, tv.current_speed_kmh, tv.curve_offset, tv._lateral])
-	print("[record_phase3] frame=%d near-traffic(%d): %s" % [_frame_idx, rows.size(), ", ".join(rows)])
-	print("[record_phase3] render-info draw_calls=%d primitives=%d" % [
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
-	])
-
-
 func _set_free_cam(cam_pos: Vector3, look_target: Vector3, evidence_fov: float = 55.0) -> void:
 	var look_basis: Basis = Basis.looking_at((look_target - cam_pos).normalized(), Vector3.UP)
 	var eul: Vector3 = look_basis.get_euler()
@@ -590,7 +565,7 @@ func _setup_custom_bus_showcase() -> void:
 	showcase_fill.name = "ShowcaseSoftFill"
 	showcase_fill.position = Vector3(0.0, 4.6, -61.0)
 	showcase_fill.light_color = Color(0.92, 0.95, 1.0)
-	showcase_fill.light_energy = 0.88
+	showcase_fill.light_energy = 0.68
 	showcase_fill.omni_range = 19.0
 	showcase_fill.omni_attenuation = 1.35
 	showcase_fill.shadow_enabled = false
@@ -621,7 +596,7 @@ func _setup_custom_bus_showcase() -> void:
 	_spawn_showcase_glb("res://assets/models/environment/granite_boulder.glb", Vector3(6.8, 0.0, -57.2), deg_to_rad(-31.0))
 
 	camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
-	_set_free_cam(Vector3(8.8, 1.86, -65.6), Vector3(0.0, 1.48, -50.55), 48.0)
+	_set_free_cam(Vector3(7.45, 1.62, -63.55), Vector3(0.0, 1.30, -50.35), 46.0)
 
 
 func _cut_to_railway_crossing() -> void:
@@ -636,14 +611,14 @@ func _cut_to_railway_crossing() -> void:
 		rail_fill.name = "RailwaySoftFill"
 		rail_fill.position = xc_pos + Vector3(-4.5, 4.4, 8.0)
 		rail_fill.light_color = Color(0.88, 0.92, 1.0)
-		rail_fill.light_energy = 3.20
+		rail_fill.light_energy = 1.65
 		rail_fill.omni_range = 46.0
 		rail_fill.omni_attenuation = 1.25
 		rail_fill.shadow_enabled = false
 		add_child(rail_fill)
-	var rail_cam_pos: Vector3 = xc_pos + Vector3(-5.15, 2.08, 28.5)
+	var rail_cam_pos: Vector3 = xc_pos + Vector3(-3.35, 1.72, 25.3)
 	_hide_close_railway_occluders(rail_cam_pos)
-	_set_free_cam(rail_cam_pos, xc_pos + Vector3(-1.35, 1.43, -1.55), 40.0)
+	_set_free_cam(rail_cam_pos, xc_pos + Vector3(-0.82, 1.26, -0.85), 43.0)
 
 
 func _hide_close_railway_occluders(cam_pos: Vector3) -> void:
@@ -683,6 +658,8 @@ func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float) -> vo
 	inst.position = pos
 	inst.rotation = Vector3(0.0, yaw_rad, 0.0)
 	showcase_group.add_child(inst)
+	if model_path.ends_with("_bus.glb"):
+		VehicleMaterialTuner.add_contact_shadow_card(inst, 10.4, 2.44)
 
 	# Illuminate headlight & LED emissives for the showcase hero look
 	var stack: Array[Node] = [inst]

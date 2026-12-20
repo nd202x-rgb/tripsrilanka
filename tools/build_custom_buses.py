@@ -131,66 +131,63 @@ class BusTheme:
 THEMES = [
     BusTheme(
         key="silver_arrow_bus",
-        title="SILVER ARROW LUXURY",
-        route_text="187 SILVER ARROW LUXURY",
+        title="LANKA ASHOK 187",
+        route_text="187 COLOMBO - NEGOMBO",
         sub_text="කොළඹ - මීගමුව  |  கொழும்பு - நீர்கொழும்பு",
         sinhala_sub="කොළඹ - මීගමුව",
         tamil_sub="கொழும்பு - நீர்கொழும்பு",
         plate="SA-1871",
         seed=1871,
-        # Physically plausible silver paint albedo: bright enough to read as
-        # silver in golden-hour sun, but not a self-lit white blob under ACES.
-        base_a=(166, 179, 194),
-        base_b=(62, 77, 94),
-        accent=(0, 190, 255),
-        accent2=(0, 78, 255),
-        accent3=(250, 252, 255),
-        roof=(150, 163, 178),
-        # Moderate metalness is deliberate: Godot GL Compatibility has weak
-        # environment reflections, and very high metallic factors read as
-        # charcoal rather than bright brushed silver.  The procedural striations
-        # and chrome trim carry the metallic read while preserving diffuse lift.
-        metallic=0.30,
-        roughness=0.26,
-        led_colors=((0, 240, 255), (255, 204, 40)),
+        # Exposure-safe warm off-white Lanka Ashok service paint over a deep
+        # blue lower band.  The values are deliberately below paper white so
+        # golden-hour highlights retain panel/rivet detail instead of clipping.
+        base_a=(198, 208, 214),
+        base_b=(18, 82, 154),
+        accent=(22, 94, 190),
+        accent2=(0, 142, 210),
+        accent3=(238, 244, 246),
+        roof=(190, 199, 205),
+        metallic=0.16,
+        roughness=0.34,
+        led_colors=((255, 190, 34), (240, 244, 238)),
     ),
     BusTheme(
         key="emerald_express_bus",
-        title="EMERALD EXPRESS",
-        route_text="240 EMERALD EXPRESS",
+        title="LANKA STAR EXPRESS",
+        route_text="240 LANKA STAR EXPRESS",
         sub_text="කොළඹ - ගම්පහ  |  கொழும்பு - கம்பஹா",
         sinhala_sub="කොළඹ - ගම්පහ",
         tamil_sub="கொழும்பு - கம்பஹா",
         plate="ND-8652",
         seed=2408,
-        base_a=(24, 138, 76),
-        base_b=(0, 66, 42),
-        accent=(238, 172, 42),
-        accent2=(184, 42, 70),
-        accent3=(0, 154, 176),
-        roof=(13, 94, 56),
+        base_a=(18, 122, 70),
+        base_b=(3, 52, 38),
+        accent=(238, 180, 35),
+        accent2=(198, 32, 104),
+        accent3=(0, 174, 196),
+        roof=(12, 88, 56),
         metallic=0.34,
         roughness=0.18,
         led_colors=((108, 255, 52), (220, 60, 255)),
     ),
     BusTheme(
         key="crimson_royal_bus",
-        title="CRIMSON ROYAL SPECIAL",
-        route_text="01 CRIMSON ROYAL SPECIAL",
+        title="S.L.T.B. SUPERIOR SERVICE",
+        route_text="01 COLOMBO - NEGOMBO",
         sub_text="කොළඹ - මීගමුව  |  கொழும்பு - நீர்கொழும்பு",
         sinhala_sub="කොළඹ - මීගමුව",
         tamil_sub="கொழும்பு - நீர்கொழும்பு",
         plate="NC-9901",
         seed=9901,
-        base_a=(184, 22, 34),
-        base_b=(82, 5, 13),
-        accent=(252, 192, 44),
-        accent2=(255, 92, 18),
-        accent3=(10, 8, 8),
-        roof=(116, 8, 18),
-        metallic=0.34,
-        roughness=0.26,
-        led_colors=((255, 42, 20), (255, 196, 40)),
+        base_a=(154, 22, 27),
+        base_b=(106, 12, 18),
+        accent=(232, 170, 35),
+        accent2=(238, 216, 150),
+        accent3=(238, 238, 226),
+        roof=(132, 16, 22),
+        metallic=0.24,
+        roughness=0.31,
+        led_colors=((255, 190, 34), (255, 68, 28)),
     ),
 ]
 
@@ -463,6 +460,48 @@ def generate_livery(theme: BusTheme, out_dir: Path) -> Image.Image:
                          fill=(255, 100, 12, 180))
         text_col = (255, 222, 82)
         shadow_col = (30, 0, 0)
+
+    # Round-7 corrective pass: the visible bus families are Sri Lankan Lanka
+    # Ashok service/private buses, not fantasy curved coaches.  Repaint the
+    # lower side atlas regions that previously carried lightning/flame vector
+    # graphics, then draw restrained original service bands.  The later
+    # weathering pass binds these bands into the paint film with grain, chips,
+    # wash streaks and tonal variation.
+    if theme.key == "silver_arrow_bus":
+        draw.rectangle([0, 430, w, 914], fill=(198, 208, 214, 255))
+        # Blue lower panel and two crisp but restrained horizontal stripes.
+        draw.rectangle([0, 736, w, 914], fill=(22, 94, 190, 255))
+        draw.rectangle([0, 704, w, 724], fill=(22, 94, 190, 255))
+        draw.rectangle([0, 690, w, 698], fill=(0, 142, 210, 255))
+        draw.rectangle([0, 724, w, 731], fill=(226, 232, 235, 230))
+        # Slight front/rear vertical blue cab/end treatment typical of the
+        # white-blue Lanka Ashok layout, without copying any photograph.
+        draw.rectangle([0, 470, 72, 900], fill=(22, 94, 190, 235))
+        draw.rectangle([1976, 470, w, 900], fill=(22, 94, 190, 235))
+        text_col = (15, 42, 72)
+        shadow_col = (218, 232, 238)
+    elif theme.key == "crimson_royal_bus":
+        # Even red service paint with cream/gold horizontal waist stripes and a
+        # darker lower skirt.  No royal flames, crowns, shields or tiger stripes.
+        draw.rectangle([0, 430, w, 914], fill=(132, 16, 22, 255))
+        draw.rectangle([0, 598, w, 648], fill=(238, 216, 150, 255))
+        draw.rectangle([0, 648, w, 660], fill=(232, 170, 35, 255))
+        draw.rectangle([0, 586, w, 594], fill=(232, 170, 35, 255))
+        draw.rectangle([0, 800, w, 914], fill=(88, 9, 14, 255))
+        # Thin faded blue-grey service flash seen on many Sri Lankan public buses;
+        # deliberately muted and weathered rather than a poster-like decal.
+        draw.rectangle([0, 675, w, 688], fill=(68, 112, 154, 165))
+        text_col = (238, 216, 150)
+        shadow_col = (68, 4, 8)
+    elif theme.key == "emerald_express_bus":
+        # Add original geometric/private-bus corner flourishes over the existing
+        # colorful ribbons.  Small repeated diamonds/circles evoke Sri Lankan
+        # decorative sticker rhythm without reproducing any copyrighted artwork.
+        for xx in range(90, 1980, 145):
+            cy = 514 + 20 * math.sin(xx * .013)
+            col = theme.accent if (xx // 145) % 2 else theme.accent2
+            draw.polygon([(xx, cy - 17), (xx + 18, cy), (xx, cy + 17), (xx - 18, cy)], fill=col + (190,))
+            draw.ellipse([xx - 6, cy - 6, xx + 6, cy + 6], fill=theme.accent3 + (210,))
 
     # Original lettering and route shields.
     f_title = load_font(FONT_SANS_BOLD, 68)
@@ -1205,15 +1244,23 @@ def _normalized_cc0_city_bus() -> tuple[trimesh.Scene, dict[str, object]]:
 
     src = trimesh.load(str(CC0_CITY_BUS))
     raw_parts = []
+    normalization_parts = []
     for node, mesh in bake_scene(src):
         # The custom RHD cockpit below supplies a correctly placed Sri Lankan
         # steering wheel; omit the source bus's opposite-side steering wheel.
         if "steering_wheel" in node.lower():
             continue
+        # Retain the donor's roof equipment only in the historical dimensional
+        # normalization envelope.  That envelope was already validated against
+        # the proven 10.30 x 2.44 x 3.15 m heavy-bus proportions and keeps the
+        # body/crowned roof from becoming over-tall.  The equipment meshes
+        # themselves are not added below because non-AC Lanka Ashok/Viking
+        # service buses have a clean roof rather than modern curved-coach pods.
+        normalization_parts.append((node, mesh))
         raw_parts.append((node, mesh))
 
-    mins = np.min(np.array([m.bounds[0] for _, m in raw_parts]), axis=0)
-    maxs = np.max(np.array([m.bounds[1] for _, m in raw_parts]), axis=0)
+    mins = np.min(np.array([m.bounds[0] for _, m in normalization_parts]), axis=0)
+    maxs = np.max(np.array([m.bounds[1] for _, m in normalization_parts]), axis=0)
     raw = maxs - mins
     scale_len = BUS_TARGET_LENGTH / float(raw[2])
     sx = BUS_TARGET_WIDTH / (float(raw[0]) * scale_len)
@@ -1264,6 +1311,11 @@ def _normalized_cc0_city_bus() -> tuple[trimesh.Scene, dict[str, object]]:
                 break
         if wheel_key:
             wheel_groups[wheel_key].append((node, mesh))
+        elif "roof_equipment" in nlow:
+            # Equipment participates in the historical dimensional normalization
+            # above but is deliberately not instantiated in the visible Lanka
+            # service-bus derivative.
+            continue
         else:
             if nlow.startswith("body"):
                 mesh = _cut_contract_wheel_arch_openings(mesh)
@@ -1840,16 +1892,11 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
     scene.add_geometry(apply_solid_mat(neon_a, mats["neon"]), node_name="Neon_Strip_Primary")
     scene.add_geometry(apply_solid_mat(neon_b, mats["neon2"]), node_name="Neon_Strip_Secondary")
 
-    # Polished roof rails frame, rather than hide, the detailed CC0 roof pod.
-    rails = []
-    for side in (-1.0, 1.0):
-        x = side * .89
-        rails.append(make_cylinder_between(np.array([x, roof_y + .13, -3.55]), np.array([x, roof_y + .13, 4.38]), .020, 10))
-        for zz in np.linspace(-3.50, 4.32, 8):
-            rails.append(make_cylinder_between(np.array([x, roof_y - .03, zz]), np.array([x, roof_y + .14, zz]), .016, 8))
-    for zz in (-3.50, -1.0, 1.5, 4.32):
-        rails.append(make_cylinder_between(np.array([-.89, roof_y + .13, zz]), np.array([.89, roof_y + .13, zz]), .017, 8))
-    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(rails), mats["chrome"]), node_name="Roof_Luggage_Rails")
+    # No roof luggage rack: the user-requested Lanka Ashok/Viking service buses
+    # have a clean non-AC roof with small vents and rain gutters, not the tourist/
+    # state-luggage scaffolding retained in earlier rounds.  The round-5 crowned
+    # roof cap, low vent hatches and front destination pod supply the correct roof
+    # detail without cluttering the silhouette.
 
     # Round-3 mechanical/interior depth additions.  Wheel hardware is parented
     # beneath the preserved Wheel_* pivots; occupants and chassis details are
@@ -2054,18 +2101,20 @@ def _add_round4_realism_pass(scene: trimesh.Scene, meta: dict[str, object], them
         markers_rear.append(dome_r)
     add(trimesh.util.concatenate(markers_front), mats["amber"], "Roof_Marker_Lamps_Front")
     add(trimesh.util.concatenate(markers_rear), mats["tail"], "Roof_Marker_Lamps_Rear")
-    horns = []
-    for hx in (-.30, .30):
-        cone = trimesh.creation.cone(radius=.052, height=.42, sections=16)
-        # trimesh cone axes run along Z with the apex toward +Z.  The old
-        # X-axis rotation stood them upright like white spikes; real roof air
-        # horns are near-horizontal trumpets aimed forward over the windshield.
-        # Flip the apex toward the bus front (-Z) and tilt very slightly down.
-        cone.apply_transform(trimesh.transformations.rotation_matrix(math.pi + math.radians(4.0), [0, 1, 0]))
-        cone.apply_translation([hx, roof_y + .085, front_z + .42])
-        horns.append(cone)
-        horns.append(make_cylinder_between(np.array([hx, roof_y + .02, front_z + .60]), np.array([hx, roof_y + .085, front_z + .58]), .028, 10))
-    add(trimesh.util.concatenate(horns), mats["chrome"], "Roof_Air_Horns")
+    if theme.key == "emerald_express_bus":
+        # Twin roof air horns are a recognizable decorated private-bus accessory.
+        # They are intentionally omitted from the cleaner white/blue Lanka service
+        # bus and red SLTB-style bus, whose reference silhouettes have simple roofs.
+        horns = []
+        for hx in (-.30, .30):
+            cone = trimesh.creation.cone(radius=.052, height=.42, sections=16)
+            # trimesh cone axes run along Z with the apex toward +Z.  Real roof
+            # air horns are near-horizontal trumpets aimed forward over the windshield.
+            cone.apply_transform(trimesh.transformations.rotation_matrix(math.pi + math.radians(4.0), [0, 1, 0]))
+            cone.apply_translation([hx, roof_y + .085, front_z + .42])
+            horns.append(cone)
+            horns.append(make_cylinder_between(np.array([hx, roof_y + .02, front_z + .60]), np.array([hx, roof_y + .085, front_z + .58]), .028, 10))
+        add(trimesh.util.concatenate(horns), mats["chrome"], "Roof_Air_Horns")
 
     # --- Front windshield wipers (paired, parked) ------------------------------
     # Round-3 added a rear wiper; real Sri Lankan coaches carry prominent paired
@@ -2157,7 +2206,12 @@ def _add_round5_realism_pass(scene: trimesh.Scene, meta: dict[str, object], them
         scene.add_geometry(apply_solid_mat(mesh, mat), node_name=name)
 
     # --- Crowned roof cap with rolled side edges ------------------------------
-    cap = _crowned_roof_shell(side_x + .055, front_z + .34, rear_z - .30, roof_y)
+    # Lift the clean replacement crown slightly now that the donor's modern AC
+    # pods, fantasy rails/fins and scan luggage rack are omitted.  The centerline
+    # returns to the intended 3.15 m service-bus envelope while the rolled edges
+    # still meet the upright sidewalls.
+    cap_roof_y = roof_y + .09
+    cap = _crowned_roof_shell(side_x + .055, front_z + .34, rear_z - .30, cap_roof_y)
     add(cap, mats["roof"], "Round5_Crowned_Roof_Cap")
 
     # Rounded brow/hairline tubes where the roof cap meets the front and rear
@@ -2167,42 +2221,25 @@ def _add_round5_realism_pass(scene: trimesh.Scene, meta: dict[str, object], them
         pts = []
         for xi in np.linspace(-side_x - .02, side_x + .02, 15):
             t = xi / (side_x + .055)
-            y = roof_y + .015 + .115 * (1.0 - t * t)
+            y = cap_roof_y + .015 + .115 * (1.0 - t * t)
             edge = max(0.0, (abs(t) - .86) / .14)
             y -= .115 * edge * edge
             pts.append(np.array([xi, y - .012, zc + zsign * .012]))
         brows.append(tube_polyline(pts, .030, 10))
     add(trimesh.util.concatenate(brows), mats["roof"], "Round5_Roof_Edge_Brows")
 
-    # --- Roof equipment: twin low-profile AC pods, hatches and vent grilles ---
-    crown_at = lambda x: roof_y + .018 + .115 * (1.0 - (x / (side_x + .055)) ** 2)  # noqa: E731
+    # --- Roof equipment: only small non-AC service hatches -------------------
+    # Large modern twin air-conditioning pods were appropriate for the rejected
+    # curved coaches but are wrong for the user-requested Lanka Ashok/Viking/
+    # Lynx service buses.  Keep the roof intentionally clean, with only two low
+    # factory-style ventilation/emergency hatches breaking the crown.
+    crown_at = lambda x: cap_roof_y + .018 + .115 * (1.0 - (x / (side_x + .055)) ** 2)  # noqa: E731
     pods = []
     vents = []
-    for zc in (-1.55, 1.85):
-        py = crown_at(0.0)
-        pod = make_chamfered_box(0.0, py + .085, zc, 1.06, .19, 2.30, .055)
-        pods.append(pod)
-        # Side vent grille slats recessed into each pod flank.
-        for vx in (-.535, .535):
-            for k in range(5):
-                vents.append(make_box(vx * 1.0, py + .075, zc - .72 + k * .30, .018, .045, .18))
-        # Fan recess ring on the pod top.
-        ring = trimesh.creation.torus(major_radius=.26, minor_radius=.018, major_sections=24, minor_sections=8)
-        ring.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [1, 0, 0]))
-        ring.apply_translation([0.0, py + .183, zc + .35])
-        vents.append(ring)
-        cap_disc = trimesh.creation.cylinder(radius=.24, height=.014, sections=24)
-        # trimesh cylinders are Z-axis aligned; rotate flat so the fan cowl
-        # lies horizontally on the pod roof instead of standing vertically.
-        cap_disc.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [1, 0, 0]))
-        cap_disc.apply_translation([0.0, py + .183, zc + .35])
-        vents.append(cap_disc)
-    # Low-profile emergency/ventilation hatches between the pods.
     for zc in (-.15, 3.05):
         py = crown_at(0.0)
-        pods.append(make_chamfered_box(0.0, py + .035, zc, .62, .07, .58, .03))
-    add(trimesh.util.concatenate(pods), mats["ac_casing"], "Roof_AC_Pods_And_Hatches")
-    add(trimesh.util.concatenate(vents), mats["ac_vent"], "Roof_AC_Vent_Grilles")
+        pods.append(make_chamfered_box(0.0, py + .026, zc, .56, .052, .52, .024))
+    add(trimesh.util.concatenate(pods), mats["ac_casing"], "Lanka_Low_Roof_Vent_Hatches")
 
     # --- Blackened pillar covers: narrow the glass cage into tinted sashes ----
     # The donor glazing is one continuous floor-to-roof band; real coach bodies
@@ -2245,38 +2282,272 @@ def _add_round5_realism_pass(scene: trimesh.Scene, meta: dict[str, object], them
     add(trimesh.util.concatenate(reveals), mats["black"], "Window_Top_Shadow_Reveals")
 
 
+def _make_front_wordmark_material(theme: BusTheme) -> object:
+    """Create an original procedural fascia wordmark texture in memory.
+
+    This is lettering generated at build time with permissively licensed fonts;
+    no pixels or artwork are extracted from the user's reference photographs.
+    """
+    w, h = 1024, 128
+    if theme.key == "silver_arrow_bus":
+        bg, fg = (226, 232, 235), (18, 35, 48)
+    elif theme.key == "crimson_royal_bus":
+        bg, fg = (238, 224, 176), (92, 8, 12)
+    else:
+        bg, fg = (250, 188, 32), (28, 12, 34)
+    img = Image.new("RGB", (w, h), bg)
+    draw = ImageDraw.Draw(img)
+    draw.rectangle([4, 4, w - 4, h - 4], outline=(22, 24, 28), width=8)
+    draw_centered_text(draw, w // 2, h // 2, "LANKA ASHOK LEYLAND", load_font(FONT_SANS_BOLD, 64), fg, 2, tuple(max(0, c // 3) for c in fg))
+    # Small original trilingual service mark, distinct from any manufacturer logo.
+    # Use the correct script-specific permissively licensed Noto fonts rather
+    # than relying on fallback/tofu for the Tamil portion.
+    f_indic_small = load_font(FONT_INDIC_BOLD, 22)
+    f_tamil_small = load_font(FONT_TAMIL_BOLD, 22)
+    f_latin_small = load_font(FONT_SANS_BOLD, 20)
+    draw_centered_text(draw, w // 2 - 215, h - 24, "ලංකා", f_indic_small, fg)
+    draw_centered_text(draw, w // 2, h - 24, "இலங்கை", f_tamil_small, fg)
+    draw_centered_text(draw, w // 2 + 215, h - 24, "SRI LANKA", f_latin_small, fg)
+    draw_centered_text(draw, w // 2 - 108, h - 24, "•", f_latin_small, fg)
+    draw_centered_text(draw, w // 2 + 108, h - 24, "•", f_latin_small, fg)
+    return make_pbr_mat(f"LankaAshokWordmark_{theme.key}", image=img, metallic=.08, roughness=.42)
+
+
+def _add_lanka_ashok_front_details(scene: trimesh.Scene, theme: BusTheme, mats: dict[str, object]) -> None:
+    """Overlay definitive upright Lanka Ashok/Viking front-end cues.
+
+    The CC0 state-transport shell supplies a useful upright base, but its lamps,
+    grille and signage are too soft/simplified after scan normalization.  These
+    original procedural parts make the user-requested design language legible at
+    gameplay distance: near-vertical split glazing, strong centre pillar, black
+    horizontal-slat grille, quad round headlamps, orange indicators, circular
+    emblem, broad valance/bumper and a high destination pod.  Everything is
+    static visual geometry outside the preserved wheel/door rig nodes.
+    """
+    front_z = -5.205
+    dark_metal = make_pbr_mat("LankaAshokDarkGrilleMetal", rgba=(22, 25, 28, 255), metallic=.42, roughness=.46)
+    slat_metal = make_pbr_mat("LankaAshokGrilleSlatEdges", rgba=(58, 64, 68, 255), metallic=.52, roughness=.34)
+    lens_black = make_pbr_mat("LankaAshokLampBucket", rgba=(8, 10, 12, 255), metallic=.20, roughness=.58)
+
+    # Replace the visually dominant curved donor fascia with a shallow but truly
+    # upright sheet-metal front.  This is the key Lanka Ashok/Viking silhouette
+    # correction: nearly vertical lower fascia, squared windscreen cheeks and a
+    # straight brow/header rather than a curved coach nose.  The shallow depth
+    # preserves all underlying crash/physics proportions while visually hiding
+    # only the wrong exterior surface.
+    if theme.key == "silver_arrow_bus":
+        fascia_color = (198, 208, 214)
+    elif theme.key == "crimson_royal_bus":
+        fascia_color = (132, 16, 22)
+    else:
+        fascia_color = (18, 122, 70)
+    fascia_mat = make_pbr_mat(f"LankaUprightFrontPaint_{theme.key}", rgba=fascia_color + (255,), metallic=theme.metallic * .65, roughness=theme.roughness + .08)
+    fascia_parts = [
+        make_chamfered_box(0.0, .985, front_z + .055, 2.24, 1.07, .072, .035),
+        make_chamfered_box(-1.075, 1.965, front_z + .055, .19, 1.02, .072, .025),
+        make_chamfered_box(1.075, 1.965, front_z + .055, .19, 1.02, .072, .025),
+        make_chamfered_box(0.0, 2.505, front_z + .052, 2.22, .17, .078, .025),
+    ]
+    # Pressed horizontal swage lines and small fasteners keep the broad upright
+    # panel from reading as a clean untextured box at road level.
+    for sy in (.59, 1.39):
+        fascia_parts.append(make_box(0.0, sy, front_z - .004, 2.02, .018, .018))
+    for sx in (-.98, -.49, .49, .98):
+        for sy in (.52, 1.43):
+            rivet = trimesh.creation.icosphere(radius=.012, subdivisions=1)
+            rivet.apply_translation([sx, sy, front_z - .020])
+            fascia_parts.append(rivet)
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(fascia_parts), fascia_mat), node_name="Lanka_Upright_Flat_Front_Fascia")
+
+    # Theme-correct horizontal service stripes across the upright front.  These
+    # are simple original manufactured livery bands: white/blue service colors,
+    # SLTB red/cream/gold, and restrained multicolor private-bus ornament.
+    stripe_parts: list[tuple[trimesh.Trimesh, object, str]] = []
+    def front_band(y: float, h: float, color: tuple[int, int, int], name: str, width: float = 2.02) -> None:
+        mat = make_pbr_mat(f"{name}_{theme.key}", rgba=color + (255,), metallic=theme.metallic * .45, roughness=theme.roughness + .10)
+        stripe_parts.append((make_box(0.0, y, front_z - .023, width, h, .014), mat, name))
+    if theme.key == "silver_arrow_bus":
+        front_band(.590, .175, (22, 94, 190), "Lanka_Blue_Lower_Front_Band")
+        front_band(.705, .034, (0, 142, 210), "Lanka_Cyan_Front_Pinstripe")
+    elif theme.key == "crimson_royal_bus":
+        front_band(.610, .115, (238, 216, 150), "SLTB_Cream_Front_Band")
+        front_band(.688, .030, (232, 170, 35), "SLTB_Gold_Front_Pinstripe")
+    else:
+        front_band(.585, .110, (238, 180, 35), "Private_Yellow_Front_Band")
+        front_band(.672, .030, (198, 32, 104), "Private_Magenta_Front_Pinstripe")
+        front_band(.505, .030, (0, 174, 196), "Private_Cyan_Front_Pinstripe")
+    for stripe_mesh, stripe_mat, stripe_name in stripe_parts:
+        scene.add_geometry(apply_solid_mat(stripe_mesh, stripe_mat), node_name=stripe_name)
+
+    # Two separate nearly vertical smoked-glass panes.  They occlude the curved
+    # donor windshield enough to flatten the exterior read while remaining
+    # transparent for interior/driver visibility and the cockpit camera.
+    front_glass_mat = make_pbr_mat("LankaFrontSmokedGlass", rgba=(16, 48, 64, 154), metallic=.04, roughness=.038, alpha_mode="BLEND", double_sided=True)
+    glass_parts = [
+        make_quad([-.935, 1.535, front_z - .006], [-.060, 1.535, front_z - .006], [-.060, 2.425, front_z + .034], [-.935, 2.425, front_z + .034]),
+        make_quad([.060, 1.535, front_z - .006], [.935, 1.535, front_z - .006], [.935, 2.425, front_z + .034], [.060, 2.425, front_z + .034]),
+    ]
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(glass_parts), front_glass_mat), node_name="Lanka_Split_Flat_Windshield_Glass")
+
+    # Visible paired wipers on the new flat glass plane.  The older donor wipers
+    # remain harmlessly behind the upright fascia, but these correctly registered
+    # arms/blades are what the player sees on the Lanka Ashok front.
+    wipers = []
+    for side in (-1.0, 1.0):
+        pivot = np.array([side * .74, 1.575, front_z - .052])
+        elbow = np.array([side * .49, 1.84, front_z - .057])
+        tip = np.array([side * .25, 2.08, front_z - .061])
+        blade_end = np.array([side * .25 - side * .30, 2.15, front_z - .061])
+        wipers.append(make_cylinder_between(pivot, elbow, .012, 8))
+        wipers.append(make_cylinder_between(elbow, tip, .0075, 6))
+        wipers.append(make_cylinder_between(tip, blade_end, .0085, 6))
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(wipers), mats["black"]), node_name="Lanka_Front_Windshield_Wipers")
+
+    # Near-vertical split-windshield rubber framing.  The scan's centre strip is
+    # retained as well; these slim manufactured gaskets make the division visible
+    # even when the underlying glazing is brightly lit.
+    rubber_parts = [
+        make_box(0.0, 1.96, front_z - .004, .082, 1.02, .028),
+        make_box(0.0, 1.47, front_z - .002, 1.92, .070, .026),
+        make_box(0.0, 2.47, front_z + .010, 1.96, .070, .026),
+        make_box(-.985, 1.96, front_z + .006, .072, .98, .026),
+        make_box(.985, 1.96, front_z + .006, .072, .98, .026),
+    ]
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(rubber_parts), mats["black"]), node_name="Lanka_Split_Windshield_Rubber_Frames")
+
+    # High roof/eyebrow destination pod and textured trilingual route face.  The
+    # slight forward projection echoes the characteristic upright Lanka Ashok
+    # destination box rather than a curved coach fascia display.
+    scene.add_geometry(apply_solid_mat(make_chamfered_box(0.0, 2.73, front_z + .018, 1.78, .36, .105, .035), mats["dash"]), node_name="Lanka_Roof_Destination_Pod_Housing")
+    led_face = make_box(0.0, 2.725, front_z - .044, 1.64, .255, .012)
+    scene.add_geometry(apply_front_back_uv(led_face, mats["led"], -.82, .82, 2.5975, 2.8525, True), node_name="Lanka_Trilogical_Destination_Board")
+
+    # Black rectangular grille recess and deep horizontal slats.  The backing
+    # remains nearly black while the front edges of each slat catch a restrained
+    # dark-metal highlight, preserving the black horizontal-slat read at 720p.
+    grille_backing = make_chamfered_box(0.0, 1.08, front_z + .030, 1.17, .50, .060, .018)
+    scene.add_geometry(apply_solid_mat(grille_backing, dark_metal), node_name="Lanka_Black_Grille_Recess")
+    grille_slats = []
+    for gy in np.linspace(.895, 1.265, 7):
+        grille_slats.append(make_box(0.0, gy, front_z - .012, 1.01, .026, .030))
+    grille_slats += [make_box(-.535, 1.08, front_z - .009, .035, .43, .030), make_box(.535, 1.08, front_z - .009, .035, .43, .030)]
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(grille_slats), slat_metal), node_name="Lanka_Black_Horizontal_Slat_Grille")
+
+    # Original wordmark strip above the grille.  It is procedural lettering, not
+    # a copied manufacturer logo or photograph texture.
+    wordmark = make_box(0.0, 1.425, front_z - .028, 1.34, .145, .010)
+    wordmark_mat = _make_front_wordmark_material(theme)
+    scene.add_geometry(apply_front_back_uv(wordmark, wordmark_mat, -.67, .67, 1.3525, 1.4975, True), node_name="Lanka_Ashok_Wordmark")
+
+    # Quad round headlamps: two lamps per side, each with a recessed black
+    # bucket, polished bezel ring and warm lens.  trimesh cylinders/tori are
+    # authored around local Z, which is the correct forward-facing axis here.
+    buckets, rings, lenses = [], [], []
+    for side in (-1.0, 1.0):
+        for xoff in (.59, .94):
+            x = side * xoff
+            bucket = trimesh.creation.cylinder(radius=.132, height=.042, sections=32)
+            bucket.apply_translation([x, .82, front_z - .018])
+            buckets.append(bucket)
+            ring = trimesh.creation.torus(major_radius=.105, minor_radius=.014, major_sections=32, minor_sections=10)
+            ring.apply_translation([x, .82, front_z - .046])
+            rings.append(ring)
+            lens = trimesh.creation.cylinder(radius=.088, height=.018, sections=32)
+            lens.apply_translation([x, .82, front_z - .055])
+            lenses.append(lens)
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(buckets), lens_black), node_name="Lanka_Quad_Round_Lamp_Buckets")
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(rings), mats["chrome"]), node_name="Lanka_Quad_Round_Lamp_Bezels")
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(lenses), mats["headlight"]), node_name="Lanka_Quad_Round_Headlamps")
+
+    # Vertical orange indicators at the outer edges, matching the upright bus
+    # front rather than tiny curved-coach repeater strips.
+    indicators = trimesh.util.concatenate([
+        make_chamfered_box(-1.105, .91, front_z - .035, .115, .235, .032, .012),
+        make_chamfered_box(1.105, .91, front_z - .035, .115, .235, .032, .012),
+    ])
+    scene.add_geometry(apply_solid_mat(indicators, mats["amber"]), node_name="Lanka_Orange_Front_Indicators")
+
+    # Circular lower emblem (original abstract ring/disc, not the manufacturer's
+    # copyrighted logo artwork) and broad lower valance/bumper.
+    emblem_ring = trimesh.creation.torus(major_radius=.083, minor_radius=.014, major_sections=32, minor_sections=10)
+    emblem_ring.apply_translation([0.0, .665, front_z - .055])
+    emblem_disc = trimesh.creation.cylinder(radius=.060, height=.016, sections=28)
+    emblem_disc.apply_translation([0.0, .665, front_z - .060])
+    emblem_mat = make_pbr_mat(f"LankaEmblemAccent_{theme.key}", rgba=theme.accent + (255,), metallic=.42, roughness=.28)
+    scene.add_geometry(apply_solid_mat(emblem_ring, mats["chrome"]), node_name="Lanka_Circular_Emblem_Ring")
+    scene.add_geometry(apply_solid_mat(emblem_disc, emblem_mat), node_name="Lanka_Circular_Emblem")
+
+    if theme.key == "silver_arrow_bus":
+        valance_color = (16, 78, 150)
+    elif theme.key == "crimson_royal_bus":
+        valance_color = (96, 10, 15)
+    else:
+        valance_color = (238, 166, 26)
+    valance_mat = make_pbr_mat(f"LankaValancePaint_{theme.key}", rgba=valance_color + (255,), metallic=.20, roughness=.38)
+    valance = trimesh.util.concatenate([
+        make_chamfered_box(0.0, .485, front_z + .006, 2.20, .245, .105, .025),
+        make_box(0.0, .355, front_z - .020, 2.26, .075, .095),
+    ])
+    scene.add_geometry(apply_solid_mat(valance, valance_mat), node_name="Lanka_Broad_Lower_Bumper_Valance")
+    plate = make_box(0.0, .500, front_z - .080, .54, .13, .010)
+    scene.add_geometry(apply_front_back_uv(plate, mats["plate_f"], -.27, .27, .435, .565, True), node_name="Lanka_Front_Number_Plate")
+
+    # Restrained original decorated-private-bus jewelry.  These geometric dots,
+    # brow scallops and angular bumper ticks evoke the category without copying
+    # any photograph's stickers, deity imagery or commercial artwork.
+    if theme.key == "emerald_express_bus":
+        dots = []
+        decor_cols = [mats["neon"], mats["neon2"], make_pbr_mat("PrivateDecorCyan", rgba=(0, 174, 196, 255), metallic=.28, roughness=.28)]
+        for idx, x in enumerate(np.linspace(-.82, .82, 7)):
+            dot = trimesh.creation.cylinder(radius=.052 if idx not in (0, 6) else .043, height=.014, sections=20)
+            dot.apply_translation([float(x), 2.535 + .025 * math.sin(idx * math.pi), front_z - .060])
+            dots.append(apply_solid_mat(dot, decor_cols[idx % len(decor_cols)]))
+        for dot_index, mesh in enumerate(dots):
+            scene.add_geometry(mesh, node_name=f"Private_Original_Brow_Decor_{dot_index:02d}")
+        angular = []
+        for side in (-1, 1):
+            angular.append(tube_polyline([
+                np.array([side * 1.00, .53, front_z - .082]),
+                np.array([side * .72, .61, front_z - .084]),
+                np.array([side * .46, .51, front_z - .084]),
+                np.array([side * .18, .59, front_z - .082]),
+            ], .012, 8))
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(angular), mats["neon2"]), node_name="Private_Original_Angular_Bumper_Decor")
+
+
 def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: BusTheme, mats: dict[str, object]) -> None:
     side_x = float(meta["side_x"]) + .018
     front_z = float(meta["front_z"]) - .045
     roof_y = float(meta["roof_y"])
 
     if theme.key == "silver_arrow_bus":
-        path = [(4.62, .80), (3.35, .92), (1.82, 1.02), (.12, 1.14), (-1.62, 1.28), (-3.10, 1.39), (-4.42, 1.47)]
-        trim = []
-        glow = []
+        # Authentic white/blue Lanka Ashok service layout: a deep lower blue
+        # skirt plus two straight manufactured blue pinstripes.  The rejected
+        # round-6 lightning/coach graphics are intentionally retired.
+        lower_band, thin_stripe, second_stripe = [], [], []
+        straight = [(-4.55, .78), (4.55, .78)]
+        waist = [(-4.55, 1.30), (4.55, 1.30)]
+        upper = [(-4.55, 1.39), (4.55, 1.39)]
         for side in (-1.0, 1.0):
-            trim.append(_side_band(side, side_x, path, .21))
-            glow.append(_side_band(side, side_x + .006, path, .048))
-            # forward arrowhead and a hot cyan edge tube
-            trim.append(_side_triangle(side, side_x, (-4.76, 1.42), (-3.92, 1.77), (-3.92, 1.07)))
-            pts = [np.array([side * (side_x + .012), y, z]) for z, y in path]
-            glow.append(tube_polyline(pts, .0042, 8))
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(trim), make_pbr_mat("SilverArrowBlueVinyl", rgba=(0, 68, 232, 255), metallic=.46, roughness=.20)),
-                           node_name="Electric_Blue_Arrow_Vinyl")
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(glow), make_pbr_mat("SilverArrowCyanPaint", rgba=(0, 82, 150, 255), metallic=.30, roughness=.34)), node_name="Lightning_Arrow_3D_Trim")
-        # The front arrow artwork is baked into the textured vinyl; a raised
-        # zigzag tube read as a vector sticker rather than painted bodywork.
-        # Straight stainless rub rails above and below the window line.  The
-        # previous sinusoidal scroll tubes read as vector squiggles rather than
-        # manufactured trim; real bus brightwork follows the body sill lines.
+            lower_band.append(_side_band(side, side_x, straight, .25))
+            thin_stripe.append(_side_band(side, side_x + .006, waist, .052))
+            second_stripe.append(_side_band(side, side_x + .008, upper, .026))
+        blue_paint = make_pbr_mat("LankaServiceBluePaint", rgba=(22, 94, 190, 255), metallic=.22, roughness=.32)
+        sky_paint = make_pbr_mat("LankaServiceBluePinstripe", rgba=(0, 142, 210, 255), metallic=.18, roughness=.36)
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(lower_band), blue_paint), node_name="Lanka_Blue_Lower_Service_Band")
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(thin_stripe), blue_paint), node_name="Lanka_Blue_Waist_Stripe")
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(second_stripe), sky_paint), node_name="Lanka_Thin_Blue_Pinstripe")
+        # Straight stainless rub rails above and below the window line; real bus
+        # brightwork follows the body sill lines rather than decorative squiggles.
         scrolls = []
         for side in (-1.0, 1.0):
             for ybase in (1.72, .72):
                 pts = [np.array([side * (side_x + .008), ybase, -4.55]), np.array([side * (side_x + .008), ybase, 4.55])]
                 scrolls.append(tube_polyline(pts, .0085, 6))
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(scrolls), mats["chrome"]), node_name="Stainless_Rub_Rails")
-        fins = [make_chamfered_box(x, roof_y + .18, .35, .065, .09, 1.72, .022) for x in (-.66, 0, .66)]
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(fins), mats["chrome"]), node_name="Roof_Pod_Fins")
+        # Keep the white/blue service roof clean.  The former chrome roof-pod
+        # fins belonged to the rejected fantasy/coach direction and are not a
+        # Lanka Ashok service-bus feature.
 
     elif theme.key == "emerald_express_bus":
         bands1, bands2, bands3 = [], [], []
@@ -2325,41 +2596,30 @@ def _add_theme_cc0_decor(scene: trimesh.Scene, meta: dict[str, object], theme: B
         bar = tube_polyline([np.array([-.88, roof_y + .24, -3.90]), np.array([-.44, roof_y + .29, -3.85]), np.array([0, roof_y + .24, -3.90]), np.array([.44, roof_y + .29, -3.85]), np.array([.88, roof_y + .24, -3.90])], .024, 10)
         scene.add_geometry(apply_solid_mat(bar, mats["neon2"]), node_name="Roof_Neon_Light_Bar")
 
-    else:  # crimson_royal_bus
-        gold, black = [], []
+    else:  # crimson_royal_bus — restrained red SLTB-style service bus
+        # The former fantasy royal flames/tiger stripes are retired.  Real red
+        # service buses rely on straight cream/gold waistbands, black rubber rub
+        # rails, route signage and restrained age/grime rather than coach-like
+        # flame artwork.
+        cream_band, gold_line, lower_rub = [], [], []
+        waist = [(-4.55, 1.18), (4.55, 1.18)]
+        pin = [(-4.55, 1.34), (4.55, 1.34)]
+        low = [(-4.55, .70), (4.55, .70)]
         for side in (-1.0, 1.0):
-            base_path = [(-4.55, 1.00), (-3.25, 1.30), (-1.85, 1.10), (-.35, 1.42), (1.15, 1.12), (2.75, 1.38), (4.50, 1.15)]
-            gold.append(_side_band(side, side_x, base_path, .22))
-            black.append(_side_band(side, side_x + .006, [(z, y + .025) for z, y in base_path], .055))
-            # Large layered triangular flame tongues pointing rearward; these
-            # are intentionally bold enough to read in a 720p gameplay shot.
-            # Flame feathering lives in the weathered baked livery texture;
-            # large hard-edged 3D triangles read as vector decals in review.
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(gold), make_pbr_mat("RoyalGoldFlames", rgba=(235, 170, 32, 255), metallic=.58, roughness=.25, emissive_factor=[.025, .010, .001])), node_name="Gold_Flame_Livery_3D")
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(black), make_pbr_mat("BlackFlameCenters", rgba=(8, 6, 7, 255), metallic=.20, roughness=.30)), node_name="Black_Flame_Livery_3D")
-        # Tiger stripes on the roof, genuine raised geometry.
-        stripes = []
-        for x in (-.70, -.35, 0, .35, .70):
-            pts = [np.array([x * .72, roof_y + .16, -2.62]), np.array([x, roof_y + .20, -1.02]), np.array([x * .54, roof_y + .20, .76]), np.array([x * .92, roof_y + .16, 2.52])]
-            stripes.append(tube_polyline(pts, .034 if x == 0 else .025, 8))
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(stripes), mats["black"]), node_name="Roof_Tiger_Stripes")
-        # Front crest, crown and glowing red brow accent.
-        crest_face = make_box(0, 1.43, front_z - .018, .40, .34, .009)
-        scene.add_geometry(apply_front_back_uv(crest_face, mats["crest"], -.20, .20, 1.26, 1.60, True), node_name="Special_Royal_Crest_Badge")
-        crown = trimesh.util.concatenate([
-            make_box(-.12, 1.74, front_z - .01, .07, .11, .025), make_box(0, 1.78, front_z - .01, .07, .17, .025),
-            make_box(.12, 1.74, front_z - .01, .07, .11, .025), make_box(0, 1.65, front_z - .01, .34, .052, .025),
-        ])
-        flames = trimesh.util.concatenate([
-            tube_polyline([np.array([-.93, .95, front_z]), np.array([-.58, 1.15, front_z]), np.array([-.24, 1.00, front_z]), np.array([.02, 1.20, front_z])], .018, 8),
-            tube_polyline([np.array([.93, .95, front_z]), np.array([.58, 1.15, front_z]), np.array([.24, 1.00, front_z]), np.array([-.02, 1.20, front_z])], .018, 8),
-        ])
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate([crown, flames]), make_pbr_mat("RoyalGold", rgba=(245, 184, 38, 255), metallic=.78, roughness=.22, emissive_factor=[.16, .07, .005])), node_name="Royal_Crest_And_Gold_Flame_Trim")
+            cream_band.append(_side_band(side, side_x, waist, .13))
+            gold_line.append(_side_band(side, side_x + .006, pin, .038))
+            lower_rub.append(_side_band(side, side_x + .008, low, .065))
+        cream_mat = make_pbr_mat("SLTBServiceCreamStripe", rgba=(238, 216, 150, 255), metallic=.12, roughness=.40)
+        gold_mat = make_pbr_mat("SLTBServiceGoldPinstripe", rgba=(232, 170, 35, 255), metallic=.28, roughness=.34)
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(cream_band), cream_mat), node_name="SLTB_Cream_Waistband")
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(gold_line), gold_mat), node_name="SLTB_Gold_Pinstripe")
+        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(lower_rub), mats["black"]), node_name="SLTB_Black_Rub_Rails")
+        # Simple red service brow rail, visually subordinate to the destination pod.
         brow = trimesh.util.concatenate([
-            make_cylinder_between(np.array([-1.00, 2.54, front_z + .16]), np.array([1.00, 2.54, front_z + .16]), .021, 10),
-            make_box(0, 2.51, front_z + .16, 2.00, .032, .025),
+            make_cylinder_between(np.array([-1.00, 2.54, front_z + .16]), np.array([1.00, 2.54, front_z + .16]), .018, 10),
+            make_box(0, 2.51, front_z + .16, 2.00, .026, .022),
         ])
-        scene.add_geometry(apply_solid_mat(brow, mats["tail"]), node_name="Red_Brow_Accent_Lights")
+        scene.add_geometry(apply_solid_mat(brow, mats["tail"]), node_name="SLTB_Red_Brow_Service_Rail")
 
 
 def _optimize_and_bake_tangents(path: Path) -> None:
@@ -2507,23 +2767,23 @@ def build_bus(theme: BusTheme) -> Path:
     }
     if theme.key == "emerald_express_bus":
         tex["curtain"] = generate_curtain_texture(out_dir)
-    if theme.key == "crimson_royal_bus":
-        tex["crest"] = generate_royal_crest_texture(out_dir)
     mats = create_materials(theme, tex)
 
     print(f"[custom buses] normalizing CC0 high-detail city-bus core for {theme.key}")
     scene, meta = _normalized_cc0_city_bus()
     _add_common_cc0_customization(scene, meta, theme, mats)
 
-    # Round-6 hybrid: overlay a curved, regionally plausible Mint CC0 scan shell.
-    # The shell is opened at the contract wheel arches, sliding-door apertures and
-    # windscreen, while the complete proven rig/interior underneath remains intact.
-    # Because the scan is dimensionally normalized to the same envelope it hides the
-    # slab-like donor exterior and flat vinyl sheets instead of merely decorating them.
+    # Round-7 user correction: overlay only the upright, boxy regional-state
+    # transport shell.  The rejected curved tourist/intercity coach scans are no
+    # longer used.  Openings preserve contract wheel arches, sliding doors and
+    # the two windscreen apertures while retaining the scan's strong centre pillar.
     shell, shell_info = prepare_regional_shell(theme.key)
     HYBRID_SHELL_METADATA[theme.key] = shell_info
-    scene.add_geometry(shell, node_name="Mint_Regional_Curved_Coach_Shell", geom_name="mint_regional_curved_coach_shell")
+    scene.add_geometry(shell, node_name="CC0_Upright_Lanka_Ashok_Base_Shell", geom_name="cc0_upright_lanka_ashok_base_shell")
 
+    # Original procedural front-end corrections make the licensed donor read as a
+    # Lanka Ashok Leyland/Viking/Lynx-style bus rather than a generic regional coach.
+    _add_lanka_ashok_front_details(scene, theme, mats)
     _add_theme_cc0_decor(scene, meta, theme, mats)
 
     model_path = VEHICLE_DIR / f"{theme.key}.glb"
@@ -2535,7 +2795,7 @@ def build_bus(theme: BusTheme) -> Path:
     scene.export(str(model_path), file_type="glb")
     _patch_cc0_bus_materials(model_path, theme)
     _optimize_and_bake_tangents(model_path)
-    print(f"[custom buses] exported hybrid curved-shell CC0 derivative {model_path}")
+    print(f"[custom buses] exported upright Lanka Ashok-style CC0/procedural derivative {model_path}")
     return model_path
 
 
@@ -2550,7 +2810,7 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
 
     manifest = {
         "generator": "tools/build_custom_buses.py",
-        "license_summary": "CC0 tevy.dev city-bus mesh derivative plus original procedurally generated liveries, textures, mechanical detail and occupant geometry. No copyrighted/reference-game assets are used.",
+        "license_summary": "CC0 tevy.dev city-bus mesh and CC0 Mint.gg Indian-state-transport shell derivatives plus original procedurally generated liveries, textures, mechanical detail and occupant geometry. No copyrighted/reference-game assets are used.",
         "base_asset": {
             "file": "assets/models/cc0_bases/city-bus.norm.glb",
             "source": "tevy.dev city-bus CC0/public-domain model, locally normalized",
@@ -2575,14 +2835,14 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
             "toy-like emissive lamp boxes augmented with physically layered optical assemblies: recessed buckets, bezel rings, chrome reflectors, convex Fresnel-ringed clear lenses and satellite indicator lamps at all four corners",
             "broad flat side glass broken into manufactured glazed units with rubber gasket frames, central sliding-sash mullions, stainless lip trim and rain gutter rails",
             "lower panels given pressed sheet-metal swage ribs that pause at wheel arches and door apertures",
-            "articulated coach mirrors (steel tube arms, chamfered housings, angled mirror-glass faces), paired front windshield wipers, roof marker lamps, twin air horns, fuel filler flap and front grille lattice added",
+            "articulated coach mirrors (steel tube arms, chamfered housings, angled mirror-glass faces), paired front windshield wipers, roof marker lamps, fuel filler flap and front grille lattice added; twin air horns are retained only on the decorated private bus",
             "all additions are static visual geometry; Wheel_FL/FR/RL/RR, Door_Front, Door_Rear and SteeringWheel rig nodes are untouched",
         ],
         "round5_visual_work": [
             "crowned parabolic roof cap with rolled side edges replaces the slab roofline silhouette, with rounded front/rear brow tubes",
             "blackened window pillar covers and continuous sill band break the uniform glass cage into separate deeply tinted sashes",
             "dark top shadow reveals seat the glazing visually deeper into the body shell",
-            "twin low-profile roof AC pods with vent grilles/fan recesses plus ventilation hatches break up the roof plane",
+            "modern donor roof AC pods and luggage rails are removed; only two low non-AC ventilation/emergency hatches break the clean Lanka service-bus roof plane",
             "glazing opacity/specularity rebalanced toward solar-film tinted glass while preserving driver-cockpit outward visibility",
             "livery micro-normal panel grooves/press lines and weathering chips/grime/streaks strengthened against the flat vector-decal read",
         ],
@@ -2592,7 +2852,14 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
             "all playable bus meshes carry baked MikkTSpace TANGENT attributes and 2048px WebP textures for reliable Forward+/Vulkan normal-map response",
             "glass is dielectric transparent material rather than metalness/emission-based Compatibility workaround; scan ORM/baseColor/normal texture response is preserved",
         ],
-        "hybrid_shells": HYBRID_SHELL_METADATA,
+        "round7_visual_work": [
+            "user-requested Lanka Ashok Leyland direction replaces all rejected round-6 curved tourist/intercity coach shells",
+            "upright CC0 Indian-state-transport donor is tightly HSV/luminance recolored into white-blue Lanka Ashok, red SLTB-style, and green/gold decorated private-bus families while preserving baked seams/grime",
+            "donor roof cargo pile, white metal luggage rack and fused scan roof deck removed; a clean lifted procedural crowned roof and original high destination pods/trilingual route boards are added",
+            "original procedural split-windshield rubber framing, centre pillar, rectangular black horizontal-slat grille, quad round headlamps, orange indicators, circular emblem, broad lower valance and Lanka Ashok wordmark define the front silhouette",
+            "silver lightning and crimson royal flame/tiger decoration retired in favor of authentic straight white/blue service stripes, restrained red SLTB-style bands, and original colorful private-bus ornament",
+        ],
+        "upright_lanka_shells": HYBRID_SHELL_METADATA,
         "outputs": {
             str((path if path.is_absolute() else REPO_ROOT / path).relative_to(REPO_ROOT)): {
                 "sha256": sha256(path if path.is_absolute() else REPO_ROOT / path),
@@ -2603,7 +2870,8 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
                     "tangent_primitives": sum(1 for mesh in gltf.meshes for prim in mesh.primitives if prim.attributes.TANGENT is not None),
                     "primitive_count": sum(len(mesh.primitives) for mesh in gltf.meshes),
                     "required_nodes_present": all(req in {n.name or "" for n in gltf.nodes} for req in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Door_Front", "Door_Rear", "SteeringWheel"]),
-                    "hybrid_shell_present": "Mint_Regional_Curved_Coach_Shell" in {n.name or "" for n in gltf.nodes},
+                    "upright_lanka_shell_present": "CC0_Upright_Lanka_Ashok_Base_Shell" in {n.name or "" for n in gltf.nodes},
+                    "rejected_curved_coach_shell_present": "Mint_Regional_Curved_Coach_Shell" in {n.name or "" for n in gltf.nodes},
                     "image_count": len(gltf.images),
                 })(pygltflib.GLTF2().load(str(path if path.is_absolute() else REPO_ROOT / path)), path),
             } for path in outputs

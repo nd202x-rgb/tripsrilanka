@@ -364,6 +364,28 @@ func _build_crossing_furniture() -> void:
 			add_child(wire)
 
 
+func _add_train_contact_strips(train_part: Node3D) -> void:
+	# Persistent wheel/rail local occlusion for the detailed consist.  Unlike a
+	# painted cast shadow these narrow procedural alpha strips stay centred on
+	# the two wheel lines and move with the train, grounding bogies in the GL
+	# renderer where screen-space AO is unavailable.
+	var path := "res://assets/models/environment/train_wheel_contact_shadow_strip_round7.glb"
+	if train_part == null or not ResourceLoader.exists(path):
+		return
+	var packed: PackedScene = load(path) as PackedScene
+	if packed == null:
+		return
+	for wheel_x: float in [-0.74, 0.74]:
+		var strip: Node3D = packed.instantiate() as Node3D
+		if strip == null:
+			continue
+		strip.name = "TrainWheelContactShadow"
+		strip.rotation.y = PI * 0.5
+		strip.position = Vector3(wheel_x, 0.395, 0.0)
+		strip.scale = Vector3(1.62, 1.0, 0.82)
+		train_part.add_child(strip)
+
+
 func _apply_detailed_train_readability(node: Node, is_locomotive: bool) -> void:
 	# Godot's GLB importer currently exposes the tevy emission texture but imports
 	# the glTF emissive factor as black in Compatibility mode.  Rebind the
@@ -389,12 +411,12 @@ func _apply_train_material_recursive(node: Node, lifted_tex: Texture2D, is_locom
 				mat.emission_enabled = true
 				mat.emission_texture = lifted_tex
 				mat.emission = Color(1.0, 0.93, 0.80)
-				mat.emission_energy_multiplier = 0.28
+				mat.emission_energy_multiplier = 0.16
 			elif (not is_locomotive) and mat.emission_texture != null:
 				# Restore the intended low-level metro-car bounce factor lost by the
 				# importer; pale car paint needs only a small lift.
 				mat.emission = Color(1.0, 0.95, 0.86)
-				mat.emission_energy_multiplier = 0.115
+				mat.emission_energy_multiplier = 0.065
 			mi.material_override = mat
 	for child: Node in node.get_children():
 		_apply_train_material_recursive(child, lifted_tex, is_locomotive)
@@ -435,6 +457,7 @@ func _build_train() -> void:
 				detailed.position = _rail_dir * (float(car) * 20.35)
 				detailed.basis = travel_basis
 				_apply_detailed_train_readability(detailed, car == 0)
+				_add_train_contact_strips(detailed)
 				_train.add_child(detailed)
 			_train.visible = false
 			return

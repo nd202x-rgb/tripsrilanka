@@ -1,0 +1,404 @@
+{
+  "generated_by": "tools/build_environment_round7_assets.py",
+  "license_summary": "All new meshes/cards are deterministic procedural project-generated assets. Wrapper scenes reference existing CC0 scan derivatives in-place and do not duplicate their textures. Generated decal/card textures are procedural.",
+  "round7_assets": [
+    {
+      "output": "assets/models/environment/guardrail_w_beam_segment_round7.glb",
+      "dimensions_m": [
+        3.81,
+        0.795,
+        0.253
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 2,
+      "materials": 3,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "road-edge foreground occluder/leading line; align local X along road, traffic face toward local -Z",
+      "dimensions_nominal": "3.81m modular guardrail bay, 0.80m maximum height",
+      "procedural_material": "weathered galvanized metal with subtle rust streaks; no scanned/reference imagery"
+    },
+    {
+      "output": "assets/models/environment/guardrail_w_beam_terminal_round7.glb",
+      "dimensions_m": [
+        3.81,
+        0.795,
+        0.253
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 2,
+      "materials": 3,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "road-edge foreground occluder/leading line; align local X along road, traffic face toward local -Z",
+      "dimensions_nominal": "3.81m modular guardrail bay, 0.80m maximum height",
+      "procedural_material": "weathered galvanized metal with subtle rust streaks; no scanned/reference imagery"
+    },
+    {
+      "output": "assets/models/environment/grass_tuft_cluster_round7.glb",
+      "dimensions_m": [
+        1.149,
+        0.718,
+        0.814
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "close foreground grass tufts and verge-edge layering; alpha-masked separated blades",
+      "texture": "assets/textures/world/grass_tuft_card_round7.png",
+      "alpha_mode": "MASK"
+    },
+    {
+      "output": "assets/models/environment/dry_grass_tuft_cluster_round7.glb",
+      "dimensions_m": [
+        0.987,
+        0.619,
+        0.778
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "close foreground grass tufts and verge-edge layering; alpha-masked separated blades",
+      "texture": "assets/textures/world/dry_grass_tuft_card_round7.png",
+      "alpha_mode": "MASK"
+    },
+    {
+      "output": "assets/models/environment/leaf_litter_patch_round7.glb",
+      "dimensions_m": [
+        1.524,
+        0.012,
+        1.133
+      ],
+      "ground_min_y_m": 0.00603,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "irregular close-range leaf/grit accumulation at vegetation bases, curb edges and foreground verges",
+      "texture": "assets/textures/world/leaf_litter_scatter_round7.png",
+      "alpha_mode": "MASK"
+    },
+    {
+      "output": "assets/models/environment/palm_base_litter_ring_round7.glb",
+      "dimensions_m": [
+        1.877,
+        0.026,
+        1.811
+      ],
+      "ground_min_y_m": 0.001,
+      "embedded_images": 3,
+      "materials": 3,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "grounding ring for close/mid realistic palms; combines subtle local occlusion, leaf litter and fallen fronds",
+      "textures": [
+        "assets/textures/world/palm_base_contact_shadow_round7.png",
+        "assets/textures/world/leaf_litter_scatter_round7.png",
+        "assets/textures/world/palm_frond_litter_decal_round7.png"
+      ],
+      "integration_note": "center at palm trunk and keep just above terrain; do not use as a large flat shadow substitute"
+    },
+    {
+      "output": "assets/models/environment/rock_root_cluster_round7.glb",
+      "dimensions_m": [
+        1.423,
+        0.549,
+        1.404
+      ],
+      "ground_min_y_m": -0.00516,
+      "embedded_images": 2,
+      "materials": 2,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "small tactile verge/embankment detail for foreground edges and palm/undergrowth bases",
+      "procedural_material": "faceted but irregular weathered rock plus exposed woody roots; intended for close clutter, not cliff-scale hero rocks"
+    },
+    {
+      "output": "assets/models/environment/shoulder_gravel_transition_round7.glb",
+      "dimensions_m": [
+        2.374,
+        0.07,
+        0.69
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 2,
+      "materials": 2,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "2.5m modular ragged asphalt-to-soil shoulder transition with physical clods/grit",
+      "integration_note": "tile sparingly end-to-end with yaw/scale variation; do not cover lane markings or create collision geometry"
+    },
+    {
+      "output": "assets/models/environment/vehicle_contact_shadow_card_round7.glb",
+      "dimensions_m": [
+        4.7,
+        0.0,
+        2.02
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "generic car/van underside contact card; scale uniformly per vehicle footprint",
+      "texture": "assets/textures/world/vehicle_contact_shadow_round7.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/bus_contact_shadow_card_round7.glb",
+      "dimensions_m": [
+        11.85,
+        0.0,
+        2.58
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "long Lanka-bus/vehicle underside contact card; use subtly under buses and lorries",
+      "texture": "assets/textures/world/vehicle_contact_shadow_round7.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/pedestrian_contact_shadow_card_round7.glb",
+      "dimensions_m": [
+        0.66,
+        0.0,
+        0.56
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "small pedestrian foot-contact card",
+      "texture": "assets/textures/world/pedestrian_contact_shadow_round7.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/train_wheel_contact_shadow_strip_round7.glb",
+      "dimensions_m": [
+        12.0,
+        0.0,
+        0.82
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "locomotive/passenger-car wheel and rail contact strip",
+      "texture": "assets/textures/world/train_wheel_contact_shadow_round7.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/stall_contact_shadow_card_round7.glb",
+      "dimensions_m": [
+        2.45,
+        0.0,
+        1.72
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "tea-stall/cart support-foot contact card",
+      "texture": "assets/textures/world/stall_contact_shadow_round7.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/architecture_base_contact_strip_round7.glb",
+      "dimensions_m": [
+        4.0,
+        0.0,
+        1.05
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "wall/foundation contact feather; align narrow edge with building base",
+      "texture": "assets/textures/world/architecture_base_contact_shadow_round7.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/palm_base_contact_card_round7.glb",
+      "dimensions_m": [
+        1.7,
+        0.0,
+        1.7
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "standalone palm trunk/base contact card for use without full litter ring",
+      "texture": "assets/textures/world/palm_base_contact_shadow_round7.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/curb_grime_strip_round7.glb",
+      "dimensions_m": [
+        4.0,
+        0.3,
+        0.0
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "4m modular vertical curb-bottom staining/chip strip; align base exactly with pavement/curb seam",
+      "texture": "assets/textures/world/curb_contact_grime_decal.png",
+      "integration_note": "use low opacity in GL Compatibility and vary 4m segment phase/flip; do not stretch across an entire street"
+    }
+  ],
+  "hero_palm_cluster_wrappers": [
+    {
+      "output": "assets/models/environment/hero_coconut_palm_cluster_a_round7.tscn",
+      "use": "drop-in close/mid hero-corridor palm replacement cluster using realistic scan palm, tevy scan undergrowth/rocks plus procedural grounding litter",
+      "license": "wrapper composition only; referenced palm/undergrowth derivatives remain CC0 and procedural clutter is project-generated",
+      "composition_note": "do not clone densely; rotate/vary spacing and mix with tevy banana/bamboo/fern species",
+      "scan_payload_duplicated": false
+    },
+    {
+      "output": "assets/models/environment/hero_coconut_palm_cluster_b_round7.tscn",
+      "use": "drop-in close/mid hero-corridor palm replacement cluster using realistic scan palm, tevy scan undergrowth/rocks plus procedural grounding litter",
+      "license": "wrapper composition only; referenced palm/undergrowth derivatives remain CC0 and procedural clutter is project-generated",
+      "composition_note": "do not clone densely; rotate/vary spacing and mix with tevy banana/bamboo/fern species",
+      "scan_payload_duplicated": false
+    }
+  ],
+  "scan_architecture_variants": [
+    {
+      "output": "assets/models/environment/scan_shophouse_street_edge_a_round7.tscn",
+      "use": "small retail scan plus tea-stall edge activity and grounding clutter for close urban parcels",
+      "license": "wrapper composition only; referenced architecture/vegetation scan derivatives remain CC0 and procedural clutter is project-generated",
+      "source_scan_assets": [
+        "grass_clump.glb",
+        "mossy_rocks.glb",
+        "street_tea_stall.glb",
+        "streetscape_small_retail_shop.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "optional scan-dominant street-edge variant; integration may use the component scans directly or rotate/recompose rather than cloning this wrapper in a row"
+    },
+    {
+      "output": "assets/models/environment/scan_shophouse_street_edge_b_round7.tscn",
+      "use": "corner grocery and roadside-dhaba scan pairing for wider imperfect village/urban edges",
+      "license": "wrapper composition only; referenced architecture/vegetation scan derivatives remain CC0 and procedural clutter is project-generated",
+      "source_scan_assets": [
+        "grass_clump.glb",
+        "street_warung_stall.glb",
+        "streetscape_corner_grocery_store.glb",
+        "streetscape_roadside_dhaba.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "optional scan-dominant street-edge variant; integration may use the component scans directly or rotate/recompose rather than cloning this wrapper in a row"
+    },
+    {
+      "output": "assets/models/environment/scan_village_house_edge_round7.tscn",
+      "use": "paired residential scan variant with stall/vegetation breakup for non-repetitive village edges",
+      "license": "wrapper composition only; referenced architecture/vegetation scan derivatives remain CC0 and procedural clutter is project-generated",
+      "source_scan_assets": [
+        "banana_plant.glb",
+        "grass_clump.glb",
+        "residential_bangladeshi_village_house.glb",
+        "residential_colonial_style_house.glb",
+        "street_tea_stall.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "optional scan-dominant street-edge variant; integration may use the component scans directly or rotate/recompose rather than cloning this wrapper in a row"
+    }
+  ],
+  "palm_material_variant_metadata": [
+    {
+      "output": "assets/models/environment/coconut_palm_hero_a_round7.variant.json",
+      "generated_by": "tools/build_environment_round7_assets.py",
+      "source_asset": "assets/models/environment/coconut_palm_realistic_a.glb",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "use": "primary 10-11m hero coconut palm; use close/mid rows instead of procedural fan palms",
+      "material_integration_recommendation": {
+        "doubleSided": true,
+        "normalTextureScale": 0.82,
+        "occlusionStrength": 0.72,
+        "roughnessBias": "keep authored scan response; no albedo multiplier"
+      },
+      "reason": "hero-corridor replacement for rejected procedural black fan/ribbon coconut palms; preserves embedded PBR scan payload",
+      "embedded_images_preserved": 3,
+      "transform_expectation": "grounded at min_y=0 with realistic real-world height; rotate/scale only modestly"
+    },
+    {
+      "output": "assets/models/environment/coconut_palm_hero_b_round7.variant.json",
+      "generated_by": "tools/build_environment_round7_assets.py",
+      "source_asset": "assets/models/environment/coconut_palm_realistic_b.glb",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "use": "shorter/ragged 8-9m coconut palm variation for imperfect tropical spacing",
+      "material_integration_recommendation": {
+        "doubleSided": true,
+        "normalTextureScale": 0.8,
+        "occlusionStrength": 0.7,
+        "roughnessBias": "keep authored scan response; no albedo multiplier"
+      },
+      "reason": "hero-corridor replacement for rejected procedural black fan/ribbon coconut palms; preserves embedded PBR scan payload",
+      "embedded_images_preserved": 3,
+      "transform_expectation": "grounded at min_y=0 with realistic real-world height; rotate/scale only modestly"
+    }
+  ],
+  "texture_inputs": [
+    {
+      "output": "assets/textures/world/vehicle_contact_shadow_round7.png",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/pedestrian_contact_shadow_round7.png",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/train_wheel_contact_shadow_round7.png",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/stall_contact_shadow_round7.png",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/architecture_base_contact_shadow_round7.png",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/palm_base_contact_shadow_round7.png",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/grass_tuft_card_round7.png",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/dry_grass_tuft_card_round7.png",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/leaf_litter_scatter_round7.png",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/palm_frond_litter_decal_round7.png",
+      "present": true
+    }
+  ],
+  "integration_notes": [
+    "Use realistic scan-palm cluster wrappers in close/mid hero corridors and remove procedural coconut fan meshes there; keep procedural palms only as distant silhouettes if at all.",
+    "Contact cards are local occlusion layers only: place millimetres above ground, use restrained opacity, and never stretch them into fake long shadows.",
+    "Guardrail local X follows the road and traffic face is local -Z; use terminals only at plausible ends and keep out of collision lanes.",
+    "Grass/leaf/palm litter uses alpha MASK with separated blades/leaves to avoid the solid triangular ribbon look criticised in round 6.",
+    "Use scanned mossy_rocks/cliff assets for hero-scale rocks; the procedural rock/root cluster is only a small filler accent at palm bases and verges.",
+    "Prefer the scan architecture variants or their individual component scans for close street edges so photogrammetry dominates over repetitive procedural boxes.",
+    "Architecture base strips, curb grime, shoulder gravel and leaf litter should break the blank road/verge boundary without covering gameplay-critical lane markings.",
+    "No runtime albedo multipliers are encoded or recommended against already-corrected scanned assets."
+  ],
+  "validation": {
+    "glb_bounds_grounding": "every generated GLB is checked non-empty and min_y >= -0.015m",
+    "materials_embedded": "textured procedural GLBs embed their generated textures; wrapper scenes reference existing scan GLBs without payload duplication",
+    "tangents": "new alpha-card/contact assets intentionally use non-normal-mapped materials, so MikkTSpace tangents are not required; existing scan payloads are not mutated"
+  }
+}

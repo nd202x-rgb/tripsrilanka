@@ -28,6 +28,35 @@ static func tune_vehicle_materials(root: Node) -> void:
 			stack.append(child)
 
 
+static func add_contact_shadow_card(parent: Node3D, length_m: float, width_m: float) -> void:
+	# Round-7 procedural local-occlusion card.  It is deliberately small and
+	# vehicle-following: this represents the real persistent underside contact
+	# darkening that GL Compatibility cannot otherwise produce without SSAO,
+	# not a fake directional cast shadow.  The generated card's long axis is
+	# local X while project vehicles use local Z as their longitudinal axis.
+	if parent == null or parent.get_node_or_null("VehicleContactShadow") != null:
+		return
+	var bus_like: bool = length_m > 7.0
+	var path: String = "res://assets/models/environment/%s_round7.glb" % ("bus_contact_shadow_card" if bus_like else "vehicle_contact_shadow_card")
+	if not ResourceLoader.exists(path):
+		return
+	var packed: PackedScene = load(path) as PackedScene
+	if packed == null:
+		return
+	var card: Node3D = packed.instantiate() as Node3D
+	if card == null:
+		return
+	card.name = "VehicleContactShadow"
+	card.rotation.y = PI * 0.5
+	card.position.y = 0.043
+	var nominal_len: float = 11.85 if bus_like else 4.7
+	var nominal_width: float = 2.58 if bus_like else 2.02
+	# Keep the alpha footprint slightly inside the body outline so it reads as
+	# wheel/underbody occlusion rather than a dark rectangular halo around paint.
+	card.scale = Vector3(maxf(0.25, length_m / nominal_len * 0.94), 1.0, maxf(0.25, width_m / nominal_width * 0.92))
+	parent.add_child(card)
+
+
 static func _repair_custom_bus_livery_uvs(mesh_inst: MeshInstance3D) -> void:
 	# The generated round-5 side-vinyl meshes are full-length rectangular side
 	# panels, but their imported UV transform samples only a narrow corner crop
