@@ -287,6 +287,11 @@ def configure_world_texture_imports() -> None:
         "train_rail_pressure_contact_round12", "stall_point_contact_round12",
         "architecture_base_contact_round12", "utility_concrete_round12",
         "wet_coconut_litter_round12",
+        "verge_grass_continuous_round13", "undergrowth_atlas_round13",
+        "shoulder_dust_accumulation_round13", "embedded_asphalt_wear_round13",
+        "trackbed_oily_round13", "eroded_contact_shadow_round13",
+        "veranda_undercroft_round13", "weathered_zinc_round13",
+        "stone_litter_ground_round13", "warm_haze_card_round13",
     ]
     for path in OUT_DIR.glob("*.png.import"):
         if not any(path.name.startswith(prefix) for prefix in patterns):
@@ -4789,6 +4794,382 @@ def generate_round12_environment_inputs(size: int = 1024) -> None:
     print("[texture_gen] Round-12 scan/procedural asphalt, rail, verge, facade and contact inputs written.")
 
 
+
+def generate_round13_environment_inputs(size: int = 1024) -> None:
+    """Round-13 environment inputs attacking systemic post-cap critic blockers.
+
+    Emphasis: continuous close vegetation (not separated spiky cards), tightly
+    conforming asphalt shoulder/wear detail (not floating squiggles), oily rail
+    trackbed variation, dense undergrowth alpha atlas, weathered veranda/zinc
+    occluder materials for scan-dominant architecture depth, eroded contact
+    occlusion and a subtle warm luminous haze card.  Everything is original
+    procedural work or a derivative of staged ambientCG CC0 scan inputs; no
+    reference-image pixels or copyrighted artwork are used.
+    """
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    def rect_noise(width: int, height: int, seed: int,
+                   octaves: list[tuple[int, float]] | None = None) -> np.ndarray:
+        octaves = octaves or [(5, 0.46), (19, 0.34), (71, 0.20)]
+        return reshape_tileable_noise(tileable_fbm(max(width, height), octaves, seed=seed), width, height)
+
+    def save_rgba(rgb: np.ndarray, alpha: np.ndarray, filename: str, blur: float = 0.0) -> None:
+        rgba = np.dstack([np.clip(rgb, 0, 255), np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
+        img = Image.fromarray(rgba, mode="RGBA")
+        if blur > 0.0:
+            img = img.filter(ImageFilter.GaussianBlur(blur))
+        img.save(OUT_DIR / filename, format="PNG", optimize=True)
+
+    def save_rgb_arr(rgb: np.ndarray, filename: str) -> None:
+        Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").save(OUT_DIR / filename, format="PNG", optimize=True)
+
+    # ------------------------------------------------------------------
+    # Continuous verge grass tile.  Derives from the staged/procedural tropical
+    # grass scan lineage, olive-graded to the natural reference palette with
+    # soil gaps and thatch so close verges read as continuous vegetation mass
+    # rather than separated spiky alpha-card tufts.  Deliberately matte and
+    # desaturated: no neon greens, no granite-like noise.
+    # ------------------------------------------------------------------
+    try:
+        base_img = Image.open(OUT_DIR / "grass_tropical_albedo.png").convert("RGB").resize((size, size), Image.Resampling.LANCZOS)
+    except FileNotFoundError:
+        g = tileable_fbm(size, [(6, 0.5), (31, 0.32), (97, 0.18)], seed=13001)
+        base_img = Image.fromarray((np.stack([g * 90 + 30, g * 110 + 48, g * 50 + 18], axis=-1)).astype(np.uint8), mode="RGB")
+    arr = np.asarray(base_img, dtype=np.float32)
+    hsv = np.asarray(base_img.convert("HSV"), dtype=np.float32)
+    hh, ss, vv = np.moveaxis(hsv, -1, 0)
+    # Pull saturated greens toward olive; compress fluorescent lime entirely.
+    lime = np.clip((hh - 44.0) / 30.0, 0.0, 1.0) * np.clip((105.0 - hh) / 48.0, 0.0, 1.0)
+    hh = hh + lime * 7.0
+    ss = ss * (1.0 - lime * 0.24) * 0.86
+    vv = vv * (1.0 - lime * 0.06)
+    olive = np.asarray(Image.fromarray(
+        np.stack([np.clip(hh, 0, 255), np.clip(ss, 0, 255), np.clip(vv, 0, 255)], axis=-1).astype(np.uint8), mode="HSV"
+    ).convert("RGB"), dtype=np.float32)
+    macro = tileable_fbm(size, [(4, 0.5), (13, 0.32), (47, 0.18)], seed=13002)
+    meso = tileable_fbm(size, [(29, 0.55), (83, 0.45)], seed=13003)
+    # Patchy thatch (dry straw) and small soil gaps break any lawn-like uniformity.
+    thatch = np.clip((macro - 0.56) * 2.4, 0.0, 1.0) * np.clip((meso - 0.35) * 1.6, 0.1, 1.0)
+    soil = np.clip((tileable_fbm(size, [(5, 0.55), (41, 0.45)], seed=13004) - 0.62) * 2.6, 0.0, 1.0)
+    out = olive * (0.90 + (meso - 0.5) * 0.20)[:, :, None]
+    straw = np.array([126.0, 106.0, 62.0], dtype=np.float32)
+    soilc = np.array([88.0, 66.0, 44.0], dtype=np.float32)
+    out = out * (1.0 - thatch[:, :, None] * 0.42) + straw[None, None, :] * thatch[:, :, None] * 0.42
+    out = out * (1.0 - soil[:, :, None] * 0.55) + soilc[None, None, :] * soil[:, :, None] * 0.55
+    out, _grain = enhance_scan_grain(out, strength=0.5, sigma_px=0.8)
+    save_rgb_arr(out, "verge_grass_continuous_round13_albedo.png")
+    # Height/normal: dense blade-scale bump from meso+fine noise, damped.
+    fine = tileable_fbm(size, [(61, 0.55), (151, 0.45)], seed=13005)
+    height = np.clip(meso * 0.5 + fine * 0.4 + macro * 0.1, 0.0, 1.0) * 255.0
+    Image.fromarray(height_to_normal(height / 255.0, strength=2.1), mode="RGB").save(
+        OUT_DIR / "verge_grass_continuous_round13_normal.png", format="PNG", optimize=True)
+    rough = np.clip(228 - thatch * 18 + (fine - 0.5) * 22, 0, 255).astype(np.uint8)
+    Image.fromarray(rough, mode="L").save(OUT_DIR / "verge_grass_continuous_round13_roughness.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------------
+    # Dense undergrowth alpha atlas (2x2 clusters) for continuous thicket cards.
+    # Original procedural leaf painting: branching stems with rotated ellipse
+    # leaflets, veins and natural olive/dry variation.  Large overlapping leaf
+    # masses so close vegetation reads continuous rather than sparse spiky.
+    # ------------------------------------------------------------------
+    rng = np.random.default_rng(13010)
+    atlas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw_size = size // 2
+
+    def leaf_cluster(cell: int, species: int) -> None:
+        cx0 = (cell % 2) * draw_size
+        cy0 = (cell // 2) * draw_size
+        layer = Image.new("RGBA", (draw_size, draw_size), (0, 0, 0, 0))
+        dr = ImageDraw.Draw(layer)
+        cx, cy = draw_size * 0.5, draw_size * 0.96
+        nshoots = 7 + species * 2
+        for s in range(nshoots):
+            ang = -math.pi / 2 + float(rng.uniform(-0.85, 0.85))
+            length = draw_size * float(rng.uniform(0.52, 0.88))
+            x0, y0 = cx + float(rng.uniform(-0.10, 0.10)) * draw_size, cy
+            steps = 26
+            pts = []
+            for k in range(steps + 1):
+                t = k / steps
+                bend = math.sin(t * math.pi * 0.9) * float(rng.uniform(-0.06, 0.06))
+                px = x0 + math.cos(ang + bend) * length * t
+                py = y0 + math.sin(ang + bend) * length * t
+                pts.append((px, py))
+            stem_col = (52 + int(rng.integers(0, 18)), 62 + int(rng.integers(0, 16)), 30, 255)
+            dr.line(pts, fill=stem_col, width=max(2, draw_size // 170))
+            # Leaflets along the shoot: broad overlapping ellipses.
+            for k in range(4, steps, 2):
+                t = k / steps
+                px, py = pts[k]
+                for side in (-1, 1):
+                    if rng.random() < 0.16:
+                        continue
+                    la = ang + side * float(rng.uniform(0.55, 1.05))
+                    ll = draw_size * float(rng.uniform(0.075, 0.16)) * (1.15 - t * 0.45)
+                    lw = ll * float(rng.uniform(0.34, 0.52))
+                    lx = px + math.cos(la) * ll * 0.55
+                    ly = py + math.sin(la) * ll * 0.55
+                    dry = float(rng.random())
+                    if dry < 0.68:
+                        g0 = 68 + int(rng.integers(0, 34))
+                        col = (38 + int(rng.integers(0, 22)), g0, 22 + int(rng.integers(0, 14)), 255)
+                    elif dry < 0.88:
+                        col = (96 + int(rng.integers(0, 26)), 92 + int(rng.integers(0, 22)), 40 + int(rng.integers(0, 14)), 255)
+                    else:
+                        col = (128 + int(rng.integers(0, 24)), 108 + int(rng.integers(0, 18)), 58, 255)
+                    leaf = Image.new("RGBA", (int(ll * 2) + 4, int(lw * 2) + 4), (0, 0, 0, 0))
+                    ld = ImageDraw.Draw(leaf)
+                    ld.ellipse([2, 2, ll * 2, lw * 2], fill=col)
+                    # Central vein.
+                    ld.line([(ll * 0.25, lw + 2), (ll * 1.85, lw + 2)],
+                            fill=(col[0] + 22, col[1] + 24, col[2] + 12, 210), width=1)
+                    leaf = leaf.rotate(math.degrees(-la), resample=Image.Resampling.BICUBIC, expand=True)
+                    layer.alpha_composite(leaf, (int(lx - leaf.width / 2), int(ly - leaf.height / 2)))
+        # Feather the cell edges so cards can be overlapped without hard seams.
+        arr_l = np.asarray(layer, dtype=np.float32)
+        alpha = arr_l[:, :, 3] / 255.0
+        yy, xx = np.mgrid[0:draw_size, 0:draw_size].astype(np.float32)
+        edge = np.clip(np.minimum.reduce([xx, draw_size - 1 - xx, yy]) / (draw_size * 0.055), 0.0, 1.0)
+        arr_l[:, :, 3] = np.clip(alpha * edge, 0.0, 1.0) * 255.0
+        atlas.alpha_composite(Image.fromarray(arr_l.astype(np.uint8), mode="RGBA"), (cx0, cy0))
+
+    for ci in range(4):
+        leaf_cluster(ci, ci)
+    atlas.save(OUT_DIR / "undergrowth_atlas_round13.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------------
+    # Shoulder dust accumulation strip: U along road (tileable), V across the
+    # edge transition.  Tightly conforming albedo+alpha; feathered on both edges
+    # so it reads embedded in the surface rather than as a floating squiggle.
+    # ------------------------------------------------------------------
+    w2, h2 = size, size // 4
+    yy, xx = np.mgrid[0:h2, 0:w2].astype(np.float32)
+    xn = xx / w2
+    yn = yy / h2  # 0 = asphalt side, 1 = shoulder/outer side
+    grain = rect_noise(w2, h2, 13021)
+    fine_s = rect_noise(w2, h2, 13022, [(41, 0.6), (113, 0.4)])
+    # Dust body: warm laterite, interrupted along the road by noise lobes.
+    lobes = rect_noise(w2, h2, 13023, [(7, 0.62), (23, 0.38)])
+    body = np.clip((lobes - 0.42) * 2.0, 0.0, 1.0)
+    across = np.clip((yn - 0.18) / 0.5, 0.0, 1.0) ** 1.25
+    alpha = body * across * 0.62 + across ** 2.2 * 0.20
+    alpha *= 0.55 + fine_s * 0.45
+    alpha *= np.clip((0.96 - yn) / 0.10, 0.0, 1.0) * 0.85 + 0.15  # soften outer edge, keep some dust to edge
+    rgb = np.zeros((h2, w2, 3), dtype=np.float32)
+    rgb[:, :, 0] = 118 + grain * 38 + fine_s * 12
+    rgb[:, :, 1] = 90 + grain * 28 + fine_s * 9
+    rgb[:, :, 2] = 58 + grain * 18 + fine_s * 6
+    save_rgba(rgb, np.clip(alpha, 0, 0.72), "shoulder_dust_accumulation_round13.png", 0.6)
+
+    # ------------------------------------------------------------------
+    # Embedded asphalt wear overlay: wheel-path polish bands, occasional soft tar
+    # snakes and center dust.  Alpha is low and edge-feathered; the overlay is
+    # designed to be conformed within millimetres of the asphalt so the detail
+    # reads as part of the surface.  Tar lines are irregular with broken edges,
+    # deliberately NOT hard black squiggles.
+    # ------------------------------------------------------------------
+    w2 = h2 = size
+    yy, xx = np.mgrid[0:h2, 0:w2].astype(np.float32)
+    xn, yn = xx / w2, yy / h2
+    grain = rect_noise(w2, h2, 13031)
+    fine_s = rect_noise(w2, h2, 13032, [(47, 0.6), (131, 0.4)])
+    alpha = np.zeros((h2, w2), dtype=np.float32)
+    rgb = np.zeros((h2, w2, 3), dtype=np.float32)
+    # Two wheel paths at ~0.32 and ~0.68 across a lane-width tile, wandering slightly.
+    wander = rect_noise(w2, h2, 13033, [(5, 0.7), (13, 0.3)])
+    for center in (0.32, 0.68):
+        cxn = center + (wander - 0.5) * 0.06
+        band = np.exp(-((xn - cxn) / 0.055) ** 2)
+        wear = band * (0.30 + grain * 0.28)
+        alpha += wear * 0.30
+        # Polished binder: slightly darker, warmer, smoother — not glossy black.
+        mix = np.clip(wear, 0, 1)[:, :, None]
+        rgb = rgb * (1 - mix * 0.0) + np.array([33.0, 32.0, 30.0])[None, None, :] * 1.0
+        alpha += band * np.clip((fine_s - 0.55) * 1.4, 0, 1) * 0.10
+    rgb[:, :, 0] = 34 + grain * 14
+    rgb[:, :, 1] = 33 + grain * 13
+    rgb[:, :, 2] = 31 + grain * 11
+    # Soft tar snakes: wandering near-vertical curves with broken width and feathering.
+    snake = np.zeros((h2, w2), dtype=np.float32)
+    rng2 = np.random.default_rng(13034)
+    for si in range(5):
+        x0 = float(rng2.uniform(0.1, 0.9))
+        amp = float(rng2.uniform(0.02, 0.07))
+        ph = float(rng2.uniform(0, math.tau))
+        width = float(rng2.uniform(0.006, 0.012))
+        cxn = x0 + np.sin(yn * math.tau * float(rng2.uniform(0.6, 1.4)) + ph) * amp
+        line = np.exp(-((xn - cxn) / width) ** 2)
+        broken = np.clip((rect_noise(w2, h2, 13035 + si, [(19, 0.6), (59, 0.4)]) - 0.42) * 2.2, 0.0, 1.0)
+        snake += line * broken
+    snake = np.clip(snake, 0, 1)
+    alpha += snake * 0.42
+    rgb = rgb * (1 - snake[:, :, None] * 0.45) + np.array([22.0, 21.0, 20.0])[None, None, :] * snake[:, :, None] * 0.45
+    # Center/inter-band dust film.
+    dustfilm = np.clip((rect_noise(w2, h2, 13040, [(9, 0.55), (37, 0.45)]) - 0.58) * 1.8, 0.0, 1.0)
+    alpha += dustfilm * 0.10
+    rgb = rgb * (1 - dustfilm[:, :, None] * 0.3) + np.array([110.0, 84.0, 55.0])[None, None, :] * dustfilm[:, :, None] * 0.3
+    # Feather tile borders so conforming overlays never hard-clip at module seams.
+    edge_x = np.clip(np.minimum(xx, w2 - 1 - xx) / (w2 * 0.06), 0.0, 1.0)
+    edge_y = np.clip(np.minimum(yy, h2 - 1 - yy) / (h2 * 0.06), 0.0, 1.0)
+    alpha *= edge_x * edge_y
+    save_rgba(rgb, np.clip(alpha, 0, 0.66), "embedded_asphalt_wear_round13.png", 0.5)
+
+    # ------------------------------------------------------------------
+    # Oily rail trackbed tile: ballast-toned granular base with a dark oily center
+    # band, petroleum iridescence-free warm brown staining, tileable along X.
+    # ------------------------------------------------------------------
+    w2, h2 = size, size // 2
+    yy, xx = np.mgrid[0:h2, 0:w2].astype(np.float32)
+    xn, yn = xx / w2, yy / h2
+    base = rect_noise(w2, h2, 13051, [(23, 0.55), (71, 0.3), (151, 0.15)])
+    stones = rect_noise(w2, h2, 13052, [(61, 0.6), (151, 0.4)])
+    rgb = np.zeros((h2, w2, 3), dtype=np.float32)
+    rgb[:, :, 0] = 64 + base * 34 + stones * 18
+    rgb[:, :, 1] = 60 + base * 30 + stones * 16
+    rgb[:, :, 2] = 55 + base * 26 + stones * 13
+    # Oily center band with irregular edge lobes along the rail direction.
+    lobes = rect_noise(w2, h2, 13053, [(7, 0.65), (29, 0.35)])
+    half = 0.16 + (lobes - 0.5) * 0.09
+    band = np.clip(1.0 - np.abs(yn - 0.5) / np.maximum(half, 0.02), 0.0, 1.0) ** 1.4
+    band *= 0.45 + rect_noise(w2, h2, 13054, [(11, 0.6), (47, 0.4)]) * 0.55
+    oilc = np.array([24.0, 20.0, 16.0], dtype=np.float32)
+    rgb = rgb * (1 - band[:, :, None] * 0.72) + oilc[None, None, :] * band[:, :, None] * 0.72
+    # Drips/drips tails along X.
+    drip = np.clip((rect_noise(w2, h2, 13055, [(3, 0.5), (89, 0.5)]) - 0.66) * 3.0, 0.0, 1.0) * band
+    rgb *= (1 - drip[:, :, None] * 0.25)
+    save_rgb_arr(rgb, "trackbed_oily_round13_albedo.png")
+    height = (base * 0.55 + stones * 0.45) * (1.0 - band * 0.55) * 255.0
+    Image.fromarray(height_to_normal(height / 255.0, strength=2.6), mode="RGB").save(
+        OUT_DIR / "trackbed_oily_round13_normal.png", format="PNG", optimize=True)
+    rough = np.clip(235 - band * 70 + (stones - 0.5) * 18, 0, 255).astype(np.uint8)
+    Image.fromarray(rough, mode="L").save(OUT_DIR / "trackbed_oily_round13_roughness.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------------
+    # Eroded contact occlusion: irregular soft shadow mass with noise-eroded edge,
+    # asymmetrical lobes and interior grain.  Replaces hard ellipse/blob shadows.
+    # ------------------------------------------------------------------
+    w2 = h2 = 512
+    yy, xx = np.mgrid[0:h2, 0:w2].astype(np.float32)
+    xn = (xx / w2 - 0.5) * 2.0
+    yn = (yy / h2 - 0.5) * 2.0
+    r = np.sqrt(xn ** 2 + yn ** 2)
+    ero = rect_noise(w2, h2, 13061, [(5, 0.5), (17, 0.32), (53, 0.18)])
+    fine_s = rect_noise(w2, h2, 13062, [(31, 0.6), (97, 0.4)])
+    radius = 0.62 + (ero - 0.5) * 0.34
+    alpha = np.clip((radius - r) / 0.30, 0.0, 1.0) ** 1.35
+    alpha *= 0.55 + fine_s * 0.45
+    alpha *= np.clip((ero - 0.24) * 1.9, 0.30, 1.0)
+    rgb = np.zeros((h2, w2, 3), dtype=np.float32) + 12.0
+    save_rgba(rgb, np.clip(alpha, 0, 0.62), "eroded_contact_shadow_round13.png", 0.7)
+
+    # ------------------------------------------------------------------
+    # Veranda undercroft: warm-dark shaded ceiling/underside strip with beam bays
+    # and staining.  Never pure black; keeps readable warm detail in deep shade.
+    # ------------------------------------------------------------------
+    w2, h2 = size, size // 2
+    yy, xx = np.mgrid[0:h2, 0:w2].astype(np.float32)
+    xn, yn = xx / w2, yy / h2
+    grain = rect_noise(w2, h2, 13071)
+    rgb = np.zeros((h2, w2, 3), dtype=np.float32)
+    rgb[:, :, 0] = 58 + grain * 20
+    rgb[:, :, 1] = 46 + grain * 15
+    rgb[:, :, 2] = 35 + grain * 11
+    # Beam bays: repeating darker joists along X with warm edge bounce.
+    bays = np.abs((xn * 6.0) % 1.0 - 0.5) * 2.0
+    joist = np.clip((bays - 0.78) * 5.0, 0.0, 1.0)
+    rgb *= (1 - joist[:, :, None] * 0.42)
+    # Depth gradient: darker toward the back (v=0), warmer bounce near the front lip.
+    depth = np.clip(yn, 0.0, 1.0)
+    rgb *= (0.62 + depth * 0.55)[:, :, None]
+    stain = np.clip((rect_noise(w2, h2, 13072, [(9, 0.6), (41, 0.4)]) - 0.62) * 2.4, 0.0, 1.0)
+    rgb *= (1 - stain[:, :, None] * 0.22)
+    save_rgb_arr(rgb, "veranda_undercroft_round13.png")
+
+    # ------------------------------------------------------------------
+    # Weathered zinc roofing/awning: exposure-safe blue-grey corrugated metal with
+    # warm rust streaks running down the ribs.  Much lighter than the near-black
+    # round-10 source when lit, so sunset light can actually model it.
+    # ------------------------------------------------------------------
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    xn, yn = xx / size, yy / size
+    ribs = 0.5 + 0.5 * np.sin(xn * math.tau * 24.0)
+    grain = tileable_fbm(size, [(6, 0.5), (23, 0.32), (67, 0.18)], seed=13081)
+    rgb = np.zeros((size, size, 3), dtype=np.float32)
+    rgb[:, :, 0] = 128 + ribs * 26 + (grain - 0.5) * 22
+    rgb[:, :, 1] = 134 + ribs * 27 + (grain - 0.5) * 22
+    rgb[:, :, 2] = 138 + ribs * 26 + (grain - 0.5) * 20
+    # Rust streaks: vertical interrupted runs, tileable in X.
+    streak_src = tileable_fbm(size, [(4, 0.55), (13, 0.45)], seed=13082)
+    vertical = tileable_fbm(size, [(29, 0.6), (83, 0.4)], seed=13083)
+    rust = np.clip((streak_src - 0.60) * 3.2, 0.0, 1.0) * np.clip(vertical * 0.9 + yn * 0.35 - 0.18, 0.0, 1.0)
+    rustc = np.array([122.0, 68.0, 38.0], dtype=np.float32)
+    rgb = rgb * (1 - rust[:, :, None] * 0.55) + rustc[None, None, :] * rust[:, :, None] * 0.55
+    save_rgb_arr(rgb, "weathered_zinc_round13.png")
+    height = (ribs * 0.72 + grain * 0.28) * 255.0
+    Image.fromarray(height_to_normal(height / 255.0, strength=2.3), mode="RGB").save(
+        OUT_DIR / "weathered_zinc_round13_normal.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------------
+    # Small stone/leaf litter ground decal for foreground edge detail.
+    # ------------------------------------------------------------------
+    w2 = h2 = 512
+    rgb = np.zeros((h2, w2, 3), dtype=np.float32) + 70.0
+    alpha = np.zeros((h2, w2), dtype=np.float32)
+    rng3 = np.random.default_rng(13091)
+    img = Image.new("RGBA", (w2, h2), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(img)
+    for i in range(340):
+        px = float(rng3.uniform(8, w2 - 8))
+        py = float(rng3.uniform(8, h2 - 8))
+        s = float(rng3.uniform(1.5, 5.5))
+        kind = rng3.random()
+        if kind < 0.55:  # mineral chips
+            col = (int(86 + rng3.uniform(-18, 30)), int(78 + rng3.uniform(-16, 24)), int(66 + rng3.uniform(-14, 18)), 255)
+        elif kind < 0.85:  # dry leaf fragments
+            col = (int(112 + rng3.uniform(-20, 26)), int(88 + rng3.uniform(-16, 18)), int(48 + rng3.uniform(-12, 14)), 255)
+        else:  # green leaf bits
+            col = (int(52 + rng3.uniform(-12, 16)), int(76 + rng3.uniform(-14, 20)), int(30 + rng3.uniform(-8, 10)), 255)
+        a = float(rng3.uniform(0, math.pi))
+        dr.ellipse([px - s, py - s * 0.55, px + s, py + s * 0.55], fill=col)
+    arr_i = np.asarray(img, dtype=np.float32)
+    alpha = arr_i[:, :, 3] / 255.0 * 0.92
+    edge = np.clip((rect_noise(w2, h2, 13092, [(3, 0.7), (9, 0.3)]) - 0.30) * 2.0, 0.0, 1.0)
+    alpha *= edge
+    yy2, xx2 = np.mgrid[0:h2, 0:w2].astype(np.float32)
+    edge_x = np.clip(np.minimum(xx2, w2 - 1 - xx2) / (w2 * 0.10), 0.0, 1.0)
+    edge_y = np.clip(np.minimum(yy2, h2 - 1 - yy2) / (h2 * 0.10), 0.0, 1.0)
+    alpha *= edge_x * edge_y
+    save_rgba(arr_i[:, :, :3], alpha, "stone_litter_ground_round13.png", 0.4)
+
+    # ------------------------------------------------------------------
+    # Subtle warm luminous haze card: very low alpha horizontal gradient, warm
+    # near horizon and fading upward.  For distant layered aerial perspective that
+    # keeps mid/background detail readable rather than black murk.  Restrained by
+    # design; integration must keep opacity low.
+    # ------------------------------------------------------------------
+    w2, h2 = 512, 256
+    yy, xx = np.mgrid[0:h2, 0:w2].astype(np.float32)
+    yn = yy / h2
+    grain = rect_noise(w2, h2, 13101, [(4, 0.6), (15, 0.4)])
+    alpha = np.exp(-((yn - 0.86) / 0.34) ** 2) * 0.30
+    alpha *= 0.8 + grain * 0.2
+    alpha *= np.clip((0.995 - yn) / 0.02, 0.0, 1.0) * 0.7 + 0.3
+    rgb = np.zeros((h2, w2, 3), dtype=np.float32)
+    rgb[:, :, 0] = 233
+    rgb[:, :, 1] = 178
+    rgb[:, :, 2] = 128
+    # Slightly cooler/lighter higher up.
+    cool = np.clip((0.75 - yn) * 1.2, 0.0, 1.0)
+    rgb[:, :, 0] -= cool * 26
+    rgb[:, :, 1] -= cool * 10
+    rgb[:, :, 2] += cool * 18
+    save_rgba(rgb, np.clip(alpha, 0, 0.32), "warm_haze_card_round13.png", 1.2)
+
+    # Register mipmap sidecars for the round-13 inputs.
+    configure_world_texture_imports()
+    print("[texture_gen] Round-13 verge/undergrowth/asphalt-wear/trackbed/architecture/contact inputs written.")
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"[texture_gen] Generating PBR world textures into {OUT_DIR} ...")
@@ -4820,6 +5201,7 @@ def main() -> None:
     generate_round10_environment_inputs(1024)
     generate_round11_environment_inputs(1024)
     generate_round12_environment_inputs(1024)
+    generate_round13_environment_inputs(1024)
     generate_road_sign_a3(1024, 512)
     generate_bus_stop_sign(512, 1024)
     configure_world_texture_imports()

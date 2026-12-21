@@ -342,10 +342,10 @@ def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Imag
     # Round-10: increase coherent low-frequency wash contrast enough to survive
     # the railway-camera viewing distance.  The previous values were correct in
     # the atlas but mipmapped back into an almost uniform green/silver wall.
-    weather = np.clip(1.0 + broad * .068 + wash * .046 + fine * .016, .82, 1.16)
+    weather = np.clip(1.0 + broad * .108 + wash * .072 + fine * .020, .78, 1.22)
     # Dust is sparse and tonal rather than a uniform black overlay.  Negative
     # broad-noise areas become slightly dirtier, imitating rain/wash accumulation.
-    dust_alpha = np.clip((-broad - .13) * .125 + np.clip(wash, 0.0, None) * .060, 0.0, .36)
+    dust_alpha = np.clip((-broad - .11) * .170 + np.clip(wash, 0.0, None) * .085, 0.0, .44)
 
     if locomotive:
         # Mint/teal locomotive paint in the corrected atlas.  Exclude yellow
@@ -411,9 +411,9 @@ def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Imag
     high_pass = final_luma - smooth_luma
     detail_mask = ((final_luma > 28.0) & (chroma < 92.0)).astype(np.float32)
     if locomotive:
-        detail_mask *= .80
+        detail_mask *= 1.05
     else:
-        detail_mask *= .68
+        detail_mask *= .88
     # Positive edge/scratch response can stay crisp; negative single-pixel
     # response is attenuated because it is what created black speckle rather
     # than readable grime in the road-level GL probe.
@@ -497,12 +497,12 @@ def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool, sour
                 # Passenger-car seams need slightly stronger albedo occlusion to
                 # avoid clean extruded-box sidewalls; locomotive crevices use a
                 # little less because its base paint is already dark.
-                strength = .13 if locomotive else .17
+                strength = .20 if locomotive else .25
                 arr_img *= (1.0 - mask * occupied * strength)[:, :, None]
                 # Warm oily residue in the deepest seams breaks the perfectly
                 # neutral dark-line look without inventing new artwork.
                 oily = np.array((45.0, 35.0, 24.0), dtype=np.float32)
-                oil_alpha = mask * occupied * (.035 if locomotive else .026)
+                oil_alpha = mask * occupied * (.055 if locomotive else .042)
                 arr_img = arr_img * (1.0 - oil_alpha[:, :, None]) + oily[None, None, :] * oil_alpha[:, :, None]
                 img = Image.fromarray(np.clip(arr_img, 0, 255).astype(np.uint8), "RGB")
         elif image_name == "rough0":

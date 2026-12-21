@@ -24,7 +24,7 @@
         "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
       },
       "verification": {
-        "bytes": 10051152,
+        "bytes": 10265232,
         "extents_xyz": [
           3.3791,
           4.6602,
@@ -63,7 +63,7 @@
         "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
       },
       "verification": {
-        "bytes": 9673032,
+        "bytes": 9798240,
         "extents_xyz": [
           2.8387,
           3.88,

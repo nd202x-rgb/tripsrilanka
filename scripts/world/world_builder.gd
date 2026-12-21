@@ -112,17 +112,18 @@ func _setup_environment_and_lighting() -> void:
 
 		env.background_mode = Environment.BG_SKY
 		env.sky = sky
-		# Use a neutral cool-shadow ambient rather than letting the purple/orange
-		# sunset sky stain every shaded surface.  The sky still provides the warm
-		# backdrop and the sun provides golden-hour direction, but asphalt,
-		# concrete and vehicle paint keep their natural gray/white/material colors
-		# in shade — a key part of the reference image's photographic read.
+		# Round-13 validated lighting system (side-by-side hero-scene probe winner):
+		# lower neutral ambient + stronger warm key sun + tighter shadows give the
+		# reference image's warm-highlight/cool-shadow separation and visibly
+		# grounded vehicles, replacing the flatter front-lit round-12 balance.
+		# The sky still provides the warm backdrop while asphalt, concrete and
+		# vehicle paint keep their natural material colors in shade.
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		env.ambient_light_color = Color(0.58, 0.61, 0.66)
-		env.ambient_light_energy = float(OS.get_environment("R12_AMBIENT")) if OS.get_environment("R12_AMBIENT") != "" else 0.78
+		env.ambient_light_energy = float(OS.get_environment("R12_AMBIENT")) if OS.get_environment("R12_AMBIENT") != "" else 0.55
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = float(OS.get_environment("R12_EXPOSURE")) if OS.get_environment("R12_EXPOSURE") != "" else 0.69
+		env.tonemap_exposure = float(OS.get_environment("R12_EXPOSURE")) if OS.get_environment("R12_EXPOSURE") != "" else 0.72
 		env.tonemap_white = float(OS.get_environment("R12_TONE_WHITE")) if OS.get_environment("R12_TONE_WHITE") != "" else 2.85
 		# Rotation -0.35 places the golden horizon and enough broken cloud in the
 		# north-facing opening composition.  The round-6 probe set showed +0.55
@@ -193,18 +194,18 @@ func _setup_environment_and_lighting() -> void:
 		var sun := DirectionalLight3D.new()
 		sun.name = "SunLight"
 		sun.light_color = Color(1.0, 0.82, 0.62)
-		sun.light_energy = float(OS.get_environment("R12_SUN_ENERGY")) if OS.get_environment("R12_SUN_ENERGY") != "" else 0.98
+		sun.light_energy = float(OS.get_environment("R12_SUN_ENERGY")) if OS.get_environment("R12_SUN_ENERGY") != "" else 1.25
 		sun.shadow_enabled = true
 		sun.shadow_bias = float(OS.get_environment("R12_SHADOW_BIAS")) if OS.get_environment("R12_SHADOW_BIAS") != "" else 0.34
 		sun.shadow_normal_bias = float(OS.get_environment("R12_SHADOW_NORMAL_BIAS")) if OS.get_environment("R12_SHADOW_NORMAL_BIAS") != "" else 2.55
-		sun.shadow_blur = float(OS.get_environment("R12_SHADOW_BLUR")) if OS.get_environment("R12_SHADOW_BLUR") != "" else 2.40
+		sun.shadow_blur = float(OS.get_environment("R12_SHADOW_BLUR")) if OS.get_environment("R12_SHADOW_BLUR") != "" else 1.40
 		sun.directional_shadow_max_distance = 64.0
 		# One tight orthographic shadow frustum is the practical GL Compatibility
 		# choice: all cinematic evidence subjects are inside 64m, while avoiding a
 		# second full-scene cascade pass that multiplied xvfb/llvmpipe capture cost.
 		# The shorter range also improves close contact-shadow texel density.
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		sun.shadow_opacity = float(OS.get_environment("R12_SHADOW_OPACITY")) if OS.get_environment("R12_SHADOW_OPACITY") != "" else 0.60
+		sun.shadow_opacity = float(OS.get_environment("R12_SHADOW_OPACITY")) if OS.get_environment("R12_SHADOW_OPACITY") != "" else 0.78
 		sun.rotation_degrees = Vector3(-13.0, -55.0, 0.0)
 		add_child(sun)
 
@@ -216,7 +217,7 @@ func _setup_environment_and_lighting() -> void:
 		var fill := DirectionalLight3D.new()
 		fill.name = "CounterFillLight"
 		fill.light_color = Color(0.88, 0.92, 1.0)
-		fill.light_energy = float(OS.get_environment("R12_FILL_ENERGY")) if OS.get_environment("R12_FILL_ENERGY") != "" else 0.40
+		fill.light_energy = float(OS.get_environment("R12_FILL_ENERGY")) if OS.get_environment("R12_FILL_ENERGY") != "" else 0.25
 		fill.shadow_enabled = false
 		# Keep the counter-fill out of the procedural sky: without this Godot
 		# renders it as a second soft dark/light sun disk in the camera backdrop.
@@ -2354,6 +2355,7 @@ func _build_tropical_vegetation() -> void:
 	_build_round10_environment_integration(rng)
 	_build_round11_environment_integration(rng)
 	_build_round12_environment_integration(rng)
+	_build_round13_environment_integration(rng)
 
 
 func _build_fort_hero_landscaping(rng: RandomNumberGenerator) -> void:
@@ -3314,6 +3316,303 @@ func _build_round12_environment_integration(rng: RandomNumberGenerator) -> void:
 				verge_inst.scale = Vector3.ONE * rng.randf_range(0.92, 1.03)
 				add_child(verge_inst)
 
+func _build_round13_environment_integration(rng: RandomNumberGenerator) -> void:
+	# Round-13 integration: continuous opaque verge/undergrowth/trackbed/haze
+	# systems that replace the remaining spiky alpha-tuft, clean-lane-edge,
+	# blank-trackbed and dark-murk-horizon reads.  Everything is visual-only,
+	# outside collision lanes and millimetrically conformed; traffic count,
+	# gameplay curves, collision and train logic are untouched.  The procedural
+	# broadleaf thickets are used strictly as low/base occlusion BEHIND detailed
+	# scan vegetation per the validated asset guidance, never as closest hero
+	# foliage.
+	if not ResourceLoader.exists("res://assets/models/environment/grass_verge_run_round13_a.glb"):
+		return
+	var half_w: float = ColomboNegomboData.ROAD_WIDTH * 0.5
+	var length: float = road_curve.get_baked_length()
+	var rail_off: float = road_curve.get_closest_offset(ColomboNegomboData.get_railway_crossing_pos())
+
+	# 1. Continuous grass verge runs chained end-to-end in the camera-visible
+	#    road corridors.  They sit just outside the round-11 verge mats as the
+	#    continuous backing skin, alternating A/B with overlap and yaw jitter so
+	#    no 8m modular cadence reads.  Local X follows the road via the shared
+	#    longitudinal helper; the modules are fully opaque geometry (no cards).
+	var verge_zones13: Array[Array] = [
+		[80.0, 128.0],
+		[rail_off - 42.0, rail_off + 40.0],
+	]
+	for zone13: Array in verge_zones13:
+		var run_count13: int = int(ceil((float(zone13[1]) - float(zone13[0])) / 7.6))
+		for vr13: int in range(run_count13):
+			var voff13: float = clampf(float(zone13[0]) + float(vr13) * 7.6 + rng.randf_range(-0.30, 0.30), 5.0, length - 5.0)
+			for vside13: float in [-1.0, 1.0]:
+				# Skip alternating outer-edge modules irregularly so the chain is
+				# continuous but not a perfectly mirrored pair of printed edges.
+				if (vr13 + int(vside13)) % 5 == 4:
+					continue
+				# The verge skin is directionally asymmetric (local -Z must face
+				# the asphalt, +Z the outer shoulder), so build the basis
+				# explicitly rather than using the symmetric longitudinal helper.
+				_place_round13_edge_skin(
+					"grass_verge_run_round13_%s.glb" % ("a" if (vr13 + (0 if vside13 < 0.0 else 1)) % 2 == 0 else "b"),
+					voff13 + (3.4 if vside13 > 0.0 else 0.0),
+					vside13,
+					half_w + 5.05 + rng.randf_range(-0.14, 0.16),
+					-0.030,
+					rng.randf_range(0.94, 1.05),
+					(vr13 + int(vside13)) % 2 == 0,
+					rng.randf_range(-0.045, 0.045)
+				)
+
+	# 2. The railway verge is the critic's worst spiky-alpha-tuft read.  Chain
+	#    the same continuous opaque verge runs parallel to the track on both
+	#    outer shoulders, layered behind the round-12 macro mats (which keep the
+	#    inner ballast-edge detail).  Basis is built explicitly like round 12:
+	#    local X along rails, local +Z facing the outer vegetated shoulder.
+	var xc_xf13: Transform3D = road_curve.sample_baked_with_rotation(clampf(rail_off, 5.0, length - 5.0), true)
+	var road_fwd13: Vector3 = (-xc_xf13.basis.z).normalized()
+	var rail_dir13: Vector3 = Vector3(road_fwd13.z, 0.0, -road_fwd13.x).normalized()
+	var xc_pos13: Vector3 = xc_xf13.origin
+	for rside13: float in [-1.0, 1.0]:
+		for rvr13: int in range(7):
+			var ralong13: float = -11.5 + float(rvr13) * 7.35 + rng.randf_range(-0.28, 0.28)
+			var rvpos13: Vector3 = xc_pos13 + rail_dir13 * ralong13 + road_fwd13 * (rside13 * 11.35)
+			rvpos13.y = maxf(xc_xf13.origin.y - 0.045, -0.11)
+			var rvpath13: String = "res://assets/models/environment/grass_verge_run_round13_%s.glb" % ("a" if (rvr13 + int(rside13)) % 2 == 0 else "b")
+			var rvpacked: PackedScene = load(rvpath13) as PackedScene
+			if rvpacked == null:
+				continue
+			var rvinst: Node3D = rvpacked.instantiate() as Node3D
+			if rvinst == null:
+				continue
+			rvinst.name = "Round13RailVergeRun"
+			var rvz_outer: Vector3 = road_fwd13 * rside13
+			# Handedness: scale the rail axis by the side sign so x cross up
+			# equals z_outer exactly; a left-handed basis would render the dense
+			# blade geometry inside-out under backface culling.
+			rvinst.basis = Basis((rail_dir13 * rside13).normalized(), Vector3.UP, rvz_outer.normalized()).orthonormalized()
+			rvinst.position = rvpos13
+			rvinst.rotate_y(rng.randf_range(-0.03, 0.03))
+			rvinst.scale = Vector3.ONE * rng.randf_range(0.93, 1.04)
+			add_child(rvinst)
+
+	# 3. Oily granular trackbed strip directly on the rail line at the crossing,
+	#    chained end-to-end within millimetres of the ballast top.  This breaks
+	#    the clean monolithic rail-corridor slab the critic flagged without any
+	#    floating decal.  Local X follows the rails; the center band is oily.
+	for trk13: int in range(7):
+		var talong13: float = -12.0 + float(trk13) * 7.85 + rng.randf_range(-0.12, 0.12)
+		var tpos13: Vector3 = xc_pos13 + rail_dir13 * talong13
+		tpos13.y = xc_xf13.origin.y + 0.012
+		var tpacked: PackedScene = load("res://assets/models/environment/trackbed_oil_strip_round13.glb") as PackedScene
+		if tpacked == null:
+			continue
+		var tinst: Node3D = tpacked.instantiate() as Node3D
+		if tinst == null:
+			continue
+		tinst.name = "Round13TrackbedOilStrip"
+		# rail_dir cross up equals road_fwd exactly, so this basis is already
+		# right-handed; the optional PI yaw flip below preserves handedness.
+		tinst.basis = Basis(rail_dir13.normalized(), Vector3.UP, road_fwd13).orthonormalized()
+		tinst.position = tpos13
+		if trk13 % 2 == 1:
+			tinst.rotate_y(PI)
+		add_child(tinst)
+
+	# 4. Shoulder dust strips kill the over-clean lane edge in the exact hero
+	#    bands.  They float only millimetres above the asphalt at the engineered
+	#    edge, chained with overlaps and irregular A/B flips (tapered edges, so
+	#    no decal borders read).
+	for dust_zone13: Array in [[82.0, 128.0], [496.0, 600.0], [rail_off - 36.0, rail_off + 34.0]]:
+		var dust_count13: int = int(ceil((float(dust_zone13[1]) - float(dust_zone13[0])) / 7.8))
+		for d13: int in range(dust_count13):
+			var doff13: float = clampf(float(dust_zone13[0]) + float(d13) * 7.8 + rng.randf_range(-0.35, 0.35), 5.0, length - 5.0)
+			for dside13: float in [-1.0, 1.0]:
+				if (d13 + int(dside13)) % 4 == 3:
+					continue
+				_place_round7_longitudinal_asset(
+					"shoulder_dust_strip_round13_%s.glb" % ("a" if (d13 + (0 if dside13 < 0.0 else 1)) % 2 == 0 else "b"),
+					doff13 + (3.1 if dside13 > 0.0 else 0.0),
+					dside13 * (half_w + 0.30 + rng.randf_range(-0.05, 0.06)),
+					0.004,
+					rng.randf_range(0.95, 1.04),
+					(PI if dside13 > 0.0 else 0.0) + rng.randf_range(-0.02, 0.02)
+				)
+
+	# 5. Embedded wheel-track polish overlays on the closest hero asphalt ONLY
+	#    in segments where no round-12 repair overlay exists (never stacked).
+	#    Local X spans the lane so the wheel bands land on the real wheel paths.
+	for wear_zone13: Array in [[128.0, 152.0], [452.0, 490.0]]:
+		var wear_count13: int = int(ceil((float(wear_zone13[1]) - float(wear_zone13[0])) / 3.9))
+		for w13: int in range(wear_count13):
+			var woff13: float = clampf(float(wear_zone13[0]) + float(w13) * 3.9 + rng.randf_range(-0.18, 0.18), 5.0, length - 5.0)
+			var wlane13: float = -ColomboNegomboData.LANE_OFFSET if w13 % 2 == 0 else ColomboNegomboData.LANE_OFFSET
+			_place_round7_longitudinal_asset(
+				"embedded_wear_overlay_round13_%s.glb" % ("a" if w13 % 2 == 0 else "b"),
+				woff13,
+				wlane13 + rng.randf_range(-0.08, 0.08),
+				0.004,
+				rng.randf_range(0.96, 1.03),
+				(PI * 0.5) + rng.randf_range(-0.015, 0.015)
+			)
+
+	# 6. Veranda arcade street composition: one deep-parallax scan-dominant
+	#    veranda piece per hero street composition, aligned to the corrected
+	#    scan bays near the Pettah approach and the Ja-Ela station edge.  Never
+	#    tiled, never on procedural rows.
+	for ver13: Array in [
+		# curve offset, side, lateral, tangent shift, yaw jitter, scale
+		# NOTE: only the Pettah hero-street composition is used.  A second piece
+		# near the crossing was validated in the round-13 probe and rejected: the
+		# fixed oblique crossing camera sits inside that volume, so it filled the
+		# frame with a close scan rear mass instead of adding parallax.
+		[538.0, 1.0, 12.30, -0.5, 0.015, 0.92],
+	]:
+		_place_round11_edge_wrapper_on_curve(
+			"res://assets/models/environment/scan_veranda_street_round13.tscn",
+			float(ver13[0]), float(ver13[1]), float(ver13[2]), float(ver13[3]), float(ver13[4]), float(ver13[5])
+		)
+
+	# 7. Palm-base organic skirts centered on every close scan palm so smooth
+	#    cylindrical trunk bottoms never meet bare ground.  Positions match the
+	#    validated round-12 hero palm scheme (small jitter differences are fine:
+	#    the 1.6m skirt still covers the trunk intersection).
+	for skirt13: Array in [
+		[-11.55, -407.5], [12.15, -430.5], [-11.85, -462.0], [12.35, -493.5], [-11.35, -525.5],
+		[13.8, -436.0], [-11.8, -529.0], [-11.15, -431.5], [-10.85, -424.0],
+	]:
+		_place_environment_asset(
+			"res://assets/models/environment/palm_base_skirt_round13.glb",
+			Vector3(float(skirt13[0]) + rng.randf_range(-0.10, 0.10), -0.115, float(skirt13[1]) + rng.randf_range(-0.16, 0.16)),
+			rng.randf_range(0.0, TAU),
+			rng.randf_range(0.88, 1.08)
+		)
+
+	# 8. Undergrowth thicket belts used ONLY as low continuous base occlusion:
+	#    behind the verge runs at palm-cluster backs and along the scan
+	#    architecture ground lines, never as the closest hero foliage.  Chained
+	#    with overlap so they read as masses rather than isolated oval clumps.
+	for thicket_zone13: Array in [[88.0, 124.0]]:
+		var th_count13: int = int(ceil((float(thicket_zone13[1]) - float(thicket_zone13[0])) / 3.4))
+		for th13: int in range(th_count13):
+			var thoff13: float = clampf(float(thicket_zone13[0]) + float(th13) * 3.4 + rng.randf_range(-0.25, 0.25), 5.0, length - 5.0)
+			var thside13: float = -1.0 if th13 % 2 == 0 else 1.0
+			if th13 % 3 == 2:
+				continue
+			_place_round7_longitudinal_asset(
+				"undergrowth_thicket_round13_%s.glb" % ("a" if th13 % 2 == 0 else "b"),
+				thoff13,
+				thside13 * (half_w + 6.55 + rng.randf_range(-0.18, 0.20)),
+				-0.020,
+				rng.randf_range(0.92, 1.10),
+				rng.randf_range(-0.35, 0.35) + (PI if th13 % 4 == 1 else 0.0)
+			)
+
+	# 9. Eroded irregular contact occlusion at remaining exposed static bases in
+	#    the crossing/showcase hero bands (replaces hard ellipse/blob shadows);
+	#    stone litter breaks empty foreground asphalt/verge texture.  Both float
+	#    millimetres above the receiver with irregular noise-eroded alpha.
+	for ec13: Array in [
+		[rail_off - 24.0, 1.0, 4.4], [rail_off + 19.0, -1.0, 4.6], [104.0, -1.0, 5.2], [521.0, 1.0, 5.0],
+	]:
+		_place_round7_longitudinal_asset(
+			"eroded_contact_card_large_round13.glb",
+			float(ec13[0]),
+			float(ec13[1]) * (half_w + float(ec13[2])),
+			0.006,
+			rng.randf_range(0.92, 1.15),
+			rng.randf_range(0.0, TAU)
+		)
+	for sl13: Array in [
+		[96.0, -1.0, 1.1], [116.0, 1.0, 1.4], [rail_off - 9.0, 1.0, 1.2], [rail_off + 12.0, -1.0, 1.0], [508.0, -1.0, 1.3], [556.0, 1.0, 1.1],
+	]:
+		_place_round7_longitudinal_asset(
+			"stone_litter_decal_round13.glb",
+			float(sl13[0]),
+			float(sl13[1]) * (half_w + float(sl13[2])),
+			0.007,
+			rng.randf_range(0.85, 1.20),
+			rng.randf_range(0.0, TAU)
+		)
+
+	# 10. Warm luminous haze cards far down the road corridor ends only, behind
+	#     real geometry — never in front of any hero subject and never stacked
+	#     in one sightline.  They replace the dark purple-brown murk horizon
+	#     with restrained warm aerial perspective while mid detail stays readable.
+	for hz13: Array in [
+		# curve offset, lateral, yaw facing back down the corridor
+		[length - 60.0, 0.0],
+		[42.0, 0.0],
+	]:
+		var hxf13: Transform3D = road_curve.sample_baked_with_rotation(clampf(float(hz13[0]), 5.0, length - 5.0), true)
+		var hpos13: Vector3 = hxf13.origin + hxf13.basis.x.normalized() * float(hz13[1])
+		hpos13.y = maxf(hxf13.origin.y, 0.0)
+		var hfwd13: Vector3 = (-hxf13.basis.z).normalized()
+		var hpacked: PackedScene = load("res://assets/models/environment/warm_haze_card_round13.glb") as PackedScene
+		if hpacked != null:
+			var hinst: Node3D = hpacked.instantiate() as Node3D
+			if hinst != null:
+				hinst.name = "Round13WarmHazeCard"
+				# Card local X spans the corridor; face its normal along the road
+				# axis so it is a distant perpendicular depth layer.
+				hinst.basis = Basis(hxf13.basis.x.normalized(), Vector3.UP, hfwd13).orthonormalized()
+				hinst.position = hpos13
+				add_child(hinst)
+
+
+func _place_round13_edge_skin(asset_file: String, curve_off: float, side: float, lateral: float, y_pos: float, scale_v: float, x_flip: bool, yaw_jitter: float) -> void:
+	# Road-longitudinal placement for directionally asymmetric edge skins whose
+	# manifest fixes local -Z toward the carriageway and local +Z toward the
+	# outer shoulder.  The basis is built explicitly (like the round-12 rail
+	# verge) so alternating sides never expose the deep vegetated edge to the
+	# road; x_flip mirrors the module along its length for variety instead of
+	# rotating the road/shoulder orientation away.
+	if road_curve == null:
+		return
+	var length: float = road_curve.get_baked_length()
+	var xf: Transform3D = road_curve.sample_baked_with_rotation(clampf(curve_off, 4.0, length - 4.0), true)
+	var right: Vector3 = xf.basis.x.normalized()
+	var fwd: Vector3 = (-xf.basis.z).normalized()
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var pos: Vector3 = xf.origin + right * (side * lateral)
+	pos.y = maxf(xf.origin.y + y_pos, -0.12)
+	var path: String = "res://assets/models/environment/" + asset_file
+	if not ResourceLoader.exists(path):
+		return
+	var packed: PackedScene = load(path) as PackedScene
+	if packed == null:
+		return
+	var inst: Node3D = packed.instantiate() as Node3D
+	if inst == null:
+		return
+	inst.name = "Round13EdgeSkin_" + asset_file.get_basename()
+	# Handedness constraint: x cross up must equal z_outer for a proper
+	# right-handed basis (a mirrored/negative-determinant basis would invert
+	# face culling).  Since z_outer = right * side and fwd cross up = right,
+	# the longitudinal axis must be fwd * side; module variety therefore comes
+	# from the A/B asset variants, scale and yaw jitter rather than mirroring.
+	# NOTE: x_flip is deliberately NOT honoured as a mirror — mirroring would
+	# either invert face culling or rotate the skin's road edge away from the
+	# carriageway.  A/B variant alternation plus scale/yaw jitter carry variety.
+	var x_axis: Vector3 = fwd * (1.0 if side > 0.0 else -1.0)
+	var z_outer: Vector3 = right * side
+	inst.basis = Basis(x_axis, Vector3.UP, z_outer.normalized()).orthonormalized()
+	inst.position = pos
+	inst.rotate_y(yaw_jitter)
+	inst.scale = Vector3.ONE * scale_v
+	# Match the shared environment visibility-range policy: detailed close-verge
+	# geometry carries the cinematic band while procedural/scatter systems carry
+	# the deep corridor (renderer cost decision, not a density reduction).
+	var stack: Array[Node] = [inst]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			(n as MeshInstance3D).visibility_range_end = 82.0
+		for c: Node in n.get_children():
+			stack.push_back(c)
+	add_child(inst)
+
+
 func _place_round11_edge_wrapper_on_curve(scene_path: String, curve_off: float, side: float, lateral: float, tangent_shift: float = 0.0, yaw_jitter: float = 0.0, uniform_scale: float = 1.0) -> void:
 	# The scan payloads inside the round-11 wrappers keep the validated local +Z
 	# facade contract of the direct round-5/6 scan rows (their instances are not
@@ -3335,7 +3634,7 @@ func _place_round11_edge_wrapper_on_curve(scene_path: String, curve_off: float, 
 	# finished wrapper facade/depth-detail side is local -Z (unlike the round-11
 	# wrappers, whose scans still face local +Z).  Flip only that lineage or the
 	# road sees a large smooth scan rear mass instead of the storefront detail.
-	if scene_path.contains("round12"):
+	if scene_path.contains("round12") or scene_path.contains("round13"):
 		yaw += PI
 	_place_environment_asset(scene_path, pos, yaw, uniform_scale)
 

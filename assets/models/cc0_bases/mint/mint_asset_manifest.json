@@ -172,17 +172,17 @@
         }
       },
       "verification": {
-        "bytes": 1813908,
+        "bytes": 1848524,
         "extents_xyz": [
           1.76,
           1.48,
           4.48
         ],
         "min_y": -0.0,
-        "geometry_count": 9,
-        "normal_primitives": 9,
+        "geometry_count": 13,
+        "normal_primitives": 13,
         "tangent_primitives": 9,
-        "primitive_count": 9,
+        "primitive_count": 13,
         "image_count": 4
       }
     },
@@ -276,17 +276,17 @@
         }
       },
       "verification": {
-        "bytes": 1600416,
+        "bytes": 1635032,
         "extents_xyz": [
           1.48,
           1.47,
           3.4
         ],
         "min_y": 0.0,
-        "geometry_count": 9,
-        "normal_primitives": 9,
+        "geometry_count": 13,
+        "normal_primitives": 13,
         "tangent_primitives": 9,
-        "primitive_count": 9,
+        "primitive_count": 13,
         "image_count": 4
       }
     },
@@ -380,17 +380,17 @@
         }
       },
       "verification": {
-        "bytes": 1629940,
+        "bytes": 1664548,
         "extents_xyz": [
           1.7,
           1.98,
           4.7
         ],
         "min_y": -0.0,
-        "geometry_count": 9,
-        "normal_primitives": 9,
+        "geometry_count": 13,
+        "normal_primitives": 13,
         "tangent_primitives": 9,
-        "primitive_count": 9,
+        "primitive_count": 13,
         "image_count": 4
       }
     },
@@ -484,17 +484,17 @@
         }
       },
       "verification": {
-        "bytes": 3343236,
+        "bytes": 3377848,
         "extents_xyz": [
           2.15,
           2.95,
           6.2
         ],
         "min_y": 0.0,
-        "geometry_count": 9,
-        "normal_primitives": 9,
+        "geometry_count": 13,
+        "normal_primitives": 13,
         "tangent_primitives": 9,
-        "primitive_count": 9,
+        "primitive_count": 13,
         "image_count": 4
       }
     },
@@ -567,17 +567,17 @@
         }
       },
       "verification": {
-        "bytes": 2266316,
+        "bytes": 2299104,
         "extents_xyz": [
           0.72,
           1.15,
           2.05
         ],
         "min_y": 0.0,
-        "geometry_count": 5,
-        "normal_primitives": 5,
+        "geometry_count": 7,
+        "normal_primitives": 7,
         "tangent_primitives": 5,
-        "primitive_count": 5,
+        "primitive_count": 7,
         "image_count": 4
       }
     },
@@ -671,17 +671,17 @@
         }
       },
       "verification": {
-        "bytes": 1590308,
+        "bytes": 1624912,
         "extents_xyz": [
           2.38,
           3.05,
           9.75
         ],
         "min_y": 0.0,
-        "geometry_count": 9,
-        "normal_primitives": 9,
+        "geometry_count": 13,
+        "normal_primitives": 13,
         "tangent_primitives": 9,
-        "primitive_count": 9,
+        "primitive_count": 13,
         "image_count": 4
       }
     },
@@ -775,17 +775,17 @@
         }
       },
       "verification": {
-        "bytes": 1683984,
+        "bytes": 1718612,
         "extents_xyz": [
           1.7,
           1.58,
           4.35
         ],
         "min_y": 0.0,
-        "geometry_count": 9,
-        "normal_primitives": 9,
+        "geometry_count": 13,
+        "normal_primitives": 13,
         "tangent_primitives": 9,
-        "primitive_count": 9,
+        "primitive_count": 13,
         "image_count": 4
       }
     },
@@ -864,17 +864,17 @@
         }
       },
       "verification": {
-        "bytes": 1688272,
+        "bytes": 1721964,
         "extents_xyz": [
           1.38,
           1.74,
           2.54
         ],
         "min_y": 0.0,
-        "geometry_count": 7,
-        "normal_primitives": 7,
+        "geometry_count": 10,
+        "normal_primitives": 10,
         "tangent_primitives": 7,
-        "primitive_count": 7,
+        "primitive_count": 10,
         "image_count": 4
       }
     },
@@ -1216,5 +1216,6 @@
       ],
       "license": "CC0/public domain derivative of tevy.dev casual-walker"
     }
-  }
+  },
+  "round13_vehicle_work": "crisp authored alloy rim/spoke/hub geometry parented under exact Wheel_* pivot nodes so genuine runtime wheel spin is perceptible instead of smeared scan wheels reading as static/gliding; rim detail kept flush inside the tire sidewall envelope"
 }

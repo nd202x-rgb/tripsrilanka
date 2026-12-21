@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import shutil
 import subprocess
 import tempfile
@@ -361,6 +362,123 @@ def _tire_contact_shadow_material(seed_name: str) -> trimesh.visual.material.PBR
     )
 
 
+def _crisp_wheel_detail_mesh(tire_radius: float, tire_width: float, xsign: int, seed_name: str) -> trimesh.Trimesh:
+    """Authored crisp alloy rim/spokes in wheel-local coordinates.
+
+    The fused Mint scan wheels are photogrammetrically smeared: tire, rim and
+    hub blend into one rotationally symmetric dark mass, so even correctly
+    spinning pivots read as static/gliding in close 720p evidence.  These
+    original procedural bright spokes/lip/hub sit slightly inside the outer
+    tire sidewall plane and are parented under the exact Wheel_* pivot nodes,
+    making genuine rotation plainly visible while adding strong tire-vs-alloy
+    material contrast even at rest.  Geometry is authored around the origin so
+    it can be reparented under the pivot with an identity local transform.
+    """
+    rim_r = tire_radius * 0.575
+    hub_r = tire_radius * 0.155
+    thick = min(0.014, max(0.007, tire_width * 0.13))
+    inset = max(0.018, tire_width * 0.10)
+    seed = int(hashlib.sha256(("rim" + seed_name).encode("utf-8")).hexdigest()[:8], 16)
+    rng = np.random.default_rng(seed)
+    phase = float(rng.uniform(0.0, math.pi * 2.0))
+
+    def along_x(mesh_part: trimesh.Trimesh) -> trimesh.Trimesh:
+        # trimesh cylinders/annuli are authored along +Z; rotate onto the axle (X).
+        mesh_part.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2.0, [0, 1, 0]))
+        return mesh_part
+
+    spoke_len = rim_r * 0.86
+    spoke_w = rim_r * 0.30
+    parts: list[trimesh.Trimesh] = []
+    faces_x: list[float]
+    if xsign:
+        faces_x = [float(xsign) * (tire_width * 0.5 - inset)]
+    else:
+        # Narrow two/three-wheeler tires are visible from both sides.
+        faces_x = [-(tire_width * 0.5 - inset), (tire_width * 0.5 - inset)]
+    for face_x in faces_x:
+        outward = 1.0 if face_x >= 0.0 else -1.0
+        # Rim lip ring: crisp bright annulus at the outer rim edge.
+        lip = trimesh.creation.annulus(r_min=rim_r * 0.86, r_max=rim_r, height=thick * 1.25)
+        along_x(lip)
+        lip.apply_translation([face_x, 0.0, 0.0])
+        parts.append(lip)
+        # Hub cap.
+        hub = trimesh.creation.cylinder(radius=hub_r, height=thick * 1.25, sections=20)
+        along_x(hub)
+        hub.apply_translation([face_x + outward * thick * 0.18, 0.0, 0.0])
+        parts.append(hub)
+        # Five tapered-look spokes rotated around the axle.  An uneven spoke
+        # count plus per-wheel random phase makes rotation speed/direction
+        # unambiguous even on a dark scan tire underneath.
+        for k in range(5):
+            ang = phase + k * (math.pi * 2.0 / 5.0)
+            spoke = trimesh.creation.box(extents=(thick, spoke_len, spoke_w))
+            spoke.apply_translation([0.0, hub_r * 0.35 + spoke_len * 0.5, 0.0])
+            spoke.apply_transform(trimesh.transformations.rotation_matrix(ang, [1, 0, 0]))
+            spoke.apply_translation([face_x, 0.0, 0.0])
+            parts.append(spoke)
+        # Small bright valve-stem dot breaking rotational symmetry at close range.
+        valve = trimesh.creation.box(extents=(thick * 0.8, tire_radius * 0.075, tire_radius * 0.045))
+        valve_ang = phase + 0.9
+        valve.apply_translation([0.0, rim_r * 0.72, 0.0])
+        valve.apply_transform(trimesh.transformations.rotation_matrix(valve_ang, [1, 0, 0]))
+        valve.apply_translation([face_x + outward * thick * 0.22, 0.0, 0.0])
+        parts.append(valve)
+
+    detail = trimesh.util.concatenate(parts)
+    mat = trimesh.visual.material.PBRMaterial(
+        name="WheelRimAlloyDetail",
+        # Linear-light bright aluminum.  The runtime tuner does not keyword-match
+        # this name, so the authored satin dielectric/metal blend survives.
+        baseColorFactor=[0.545, 0.565, 0.605, 1.0],
+        metallicFactor=0.42,
+        roughnessFactor=0.34,
+    )
+    uv = np.zeros((len(detail.vertices), 2), dtype=np.float32)
+    detail.visual = trimesh.visual.texture.TextureVisuals(uv=uv, material=mat)
+    return detail
+
+
+def _reparent_rim_details(glb_path: Path) -> int:
+    """Move exported ``*_RimDetail`` nodes under their ``Wheel_*`` pivot nodes.
+
+    trimesh exports a flat node list, so the crisp rim detail is initially a
+    sibling sharing the pivot's world transform.  Reparenting with an identity
+    local transform makes the detail genuinely spin with the runtime wheel
+    pivot without touching dimensions, mesh data or any other node.
+    """
+    gltf = pygltflib.GLTF2().load(str(glb_path))
+    name_to_idx = {n.name: i for i, n in enumerate(gltf.nodes) if n.name}
+    moved = 0
+    for i, node in enumerate(gltf.nodes):
+        if not node.name or not node.name.endswith("_RimDetail"):
+            continue
+        pivot_name = node.name[: -len("_RimDetail")]
+        pidx = name_to_idx.get(pivot_name)
+        if pidx is None:
+            continue
+        for scene in gltf.scenes:
+            if scene.nodes and i in scene.nodes:
+                scene.nodes.remove(i)
+        for parent in gltf.nodes:
+            if parent.children and i in parent.children:
+                parent.children.remove(i)
+        pivot = gltf.nodes[pidx]
+        if pivot.children is None:
+            pivot.children = []
+        if i not in pivot.children:
+            pivot.children.append(i)
+        node.translation = [0.0, 0.0, 0.0]
+        node.rotation = None
+        node.scale = None
+        node.matrix = None
+        moved += 1
+    if moved:
+        gltf.save(str(glb_path))
+    return moved
+
+
 def _export_vehicle_with_wheel_pivots(mesh: trimesh.Trimesh, raw_out: Path, output_name: str, width: float, length: float) -> dict[str, object]:
     """Split disconnected Mint wheel components into exact runtime pivot nodes.
 
@@ -514,6 +632,7 @@ def _export_vehicle_with_wheel_pivots(mesh: trimesh.Trimesh, raw_out: Path, outp
     if z_max < half_length - 0.001:
         shift_end_axle(False, half_length - z_max)
 
+    xsign_by_wheel = {c[0]: int(c[1]) for c in captures}
     for entry in wheel_entries:
         wheel_mesh = entry["mesh"]  # type: ignore[assignment]
         center = entry["center"]  # type: ignore[assignment]
@@ -522,6 +641,23 @@ def _export_vehicle_with_wheel_pivots(mesh: trimesh.Trimesh, raw_out: Path, outp
             wheel_mesh,
             node_name=wheel_name,
             geom_name=f"{wheel_name}_mesh",
+            transform=trimesh.transformations.translation_matrix(center),
+        )
+        # Round-13: crisp authored alloy spokes/lip/hub so genuine pivot rotation
+        # is perceptible at 720p instead of a smeared rotationally symmetric scan
+        # blob reading as a gliding/static wheel.  Exported as a sibling sharing
+        # the pivot transform, then reparented under the pivot post-export.
+        extents_for_detail = wheel_mesh.bounds[1] - wheel_mesh.bounds[0]
+        detail = _crisp_wheel_detail_mesh(
+            float(extents_for_detail[1]) * 0.5,
+            float(extents_for_detail[0]),
+            xsign_by_wheel.get(wheel_name, 0),
+            output_name + wheel_name,
+        )
+        scene.add_geometry(
+            detail,
+            node_name=f"{wheel_name}_RimDetail",
+            geom_name=f"{wheel_name}_rim_detail",
             transform=trimesh.transformations.translation_matrix(center),
         )
         extents = wheel_mesh.bounds[1] - wheel_mesh.bounds[0]
@@ -574,6 +710,9 @@ def _export_vehicle_with_wheel_pivots(mesh: trimesh.Trimesh, raw_out: Path, outp
     for exported_mesh in scene.geometry.values():
         _ = exported_mesh.vertex_normals
     scene.export(str(raw_out))
+    moved = _reparent_rim_details(raw_out)
+    if moved != len(wheel_entries):
+        print(f"  warning: reparented {moved}/{len(wheel_entries)} rim detail nodes in {raw_out.name}")
     return {
         "wheel_nodes": wheel_info,
         "axle_adjustments": axle_adjustments,

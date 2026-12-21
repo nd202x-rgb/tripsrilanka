@@ -347,8 +347,8 @@
   },
   "outputs": {
     "assets/models/vehicles/silver_arrow_bus.glb": {
-      "sha256": "0934d87abc39e36925f0d90058c60dd29940d4a5906391958e9274c205eecc19",
-      "bytes": 5949576,
+      "sha256": "62ccf11f03401896f439c4312a2398299241e71b9aa5088898c2027d2ba43ea1",
+      "bytes": 5957664,
       "theme": "silver_arrow_bus",
       "forward_plus_validation": {
         "normal_primitives": 160,
@@ -361,8 +361,8 @@
       }
     },
     "assets/models/vehicles/emerald_express_bus.glb": {
-      "sha256": "ae2b75c6c9880bfc4f15d776982c6d51972f20c1b1e109e75f6d714c3864319a",
-      "bytes": 6088040,
+      "sha256": "e2a823be4827b01d5ff0c8be3c60d66cc174dd4b0fb799a8e8ab25d87eadf27b",
+      "bytes": 6095080,
       "theme": "emerald_express_bus",
       "forward_plus_validation": {
         "normal_primitives": 187,
@@ -375,8 +375,8 @@
       }
     },
     "assets/models/vehicles/crimson_royal_bus.glb": {
-      "sha256": "96f6a9ed8f97deffd998cb4f4de854f995af0afeb0a385891fc1e4f8cf42840a",
-      "bytes": 5849976,
+      "sha256": "a5fc100a37476aa9f06960606a1cc9ff62235f3a5659cee116a93e0f1d8f34ea",
+      "bytes": 5857752,
       "theme": "crimson_royal_bus",
       "forward_plus_validation": {
         "normal_primitives": 160,

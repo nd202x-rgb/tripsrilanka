@@ -1,0 +1,24 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_corner_grocery_round10_corrected.glb" id="1_streetscape_corner_groce"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/veranda_occluder_round13.glb" id="2_veranda_occluder_round13"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/eroded_contact_card_large_round13.glb" id="3_eroded_contact_card_larg"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/stone_litter_decal_round13.glb" id="4_stone_litter_decal_round"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_asian_shophouse_row_round9_corrected.glb" id="5_streetscape_asian_shopho"]
+
+[node name="scan_veranda_street_round13" type="Node3D"]
+
+[node name="CornerGroceryScan" parent="." instance=ExtResource("1_streetscape_corner_groce")]
+transform = Transform3D(-0.999550, 0, -0.029996, 0, 1.000000, 0, 0.029996, 0, -0.999550, 0.050, 0.000, -0.020)
+
+[node name="VerandaOccluder" parent="." instance=ExtResource("2_veranda_occluder_round13")]
+transform = Transform3D(0.999800, 0, -0.019999, 0, 1.000000, 0, 0.019999, 0, 0.999800, 0.100, 0.000, -2.150)
+
+[node name="ThresholdContact" parent="." instance=ExtResource("3_eroded_contact_card_larg")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.006, -2.300)
+
+[node name="StreetLitter" parent="." instance=ExtResource("4_stone_litter_decal_round")]
+transform = Transform3D(0.688358, 0, -0.579796, 0, 0.900000, 0, 0.579796, 0, 0.688358, -1.100, 0.004, -2.500)
+
+[node name="ShophouseScan" parent="." instance=ExtResource("5_streetscape_asian_shopho")]
+transform = Transform3D(-0.999800, 0, 0.019999, 0, 1.000000, 0, -0.019999, 0, -0.999800, -6.100, 0.000, 0.250)

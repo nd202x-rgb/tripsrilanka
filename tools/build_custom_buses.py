@@ -267,7 +267,7 @@ def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
     xnoise = rng.normal(0.0, 0.14, (1, w)).astype(np.float32)
     low = np.clip((yfrac - 0.62) / 0.38, 0.0, 1.0) ** 1.45
     streak_columns = 0.72 + 0.28 * np.sin(xx * 0.021 + rng.normal(0, .3)) + xnoise
-    alpha = np.clip(low * streak_columns * 0.40, 0.0, 0.50)
+    alpha = np.clip(low * streak_columns * 0.50, 0.0, 0.58)
     dust = np.array((88, 72, 52), dtype=np.float32)
     arr = arr * (1.0 - alpha[:, :, None]) + dust[None, None, :] * alpha[:, :, None]
 
@@ -282,14 +282,14 @@ def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
             y0 = int(rng.integers(360, 590))
             length = int(rng.integers(90, 390))
             width = int(rng.integers(1, 3))
-            col = (30, 25, 20, int(rng.integers(7, 18)))
+            col = (30, 25, 20, int(rng.integers(13, 30)))
             draw.line([(x, y0), (x + int(rng.integers(-5, 6)), min(h, y0 + length))], fill=col, width=width)
             if k % 3 == 0:
                 draw.line([(x + 1, y0 + 12), (x + 1, min(h, y0 + length // 2))], fill=(160, 132, 82, 15), width=1)
 
     # Paint chips and pin scratches concentrate along the lower panel edge and
     # vertical seams; tiny bright metal flecks keep them readable at 720p.
-    for _ in range(380):
+    for _ in range(520):
         x = int(rng.integers(8, w - 8))
         if rng.random() < 0.68:
             y = int(rng.integers(812, h - 12))
@@ -297,7 +297,7 @@ def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
             y = int(rng.integers(470, 930))
             x = int(round(x / 256.0) * 256 + rng.integers(-5, 6)) % w
         rw = float(rng.uniform(0.7, 2.7)); rh = float(rng.uniform(0.5, 1.8))
-        dark = (24, 22, 20, int(rng.integers(32, 82)))
+        dark = (24, 22, 20, int(rng.integers(44, 105)))
         draw.ellipse([x - rw, y - rh, x + rw, y + rh], fill=dark)
         if rng.random() < .34:
             draw.point((x + 1, y), fill=(210, 214, 214, 95))
@@ -525,9 +525,14 @@ def generate_livery(theme: BusTheme, out_dir: Path) -> Image.Image:
 
     # Fine original panel seams / rivet dots.
     for sx in range(256, w, 256):
-        draw.line([sx, 470, sx, 980], fill=(0, 0, 0, 30), width=1)
+        # Round-13: at 720p the round-12 hairline seams disappeared entirely,
+        # leaving large flat vinyl planes.  Double the seam width and raise both
+        # the shadow alpha and the bright rivet/pressed-metal catch-light while
+        # keeping them physically narrow manufactured breaks.
+        draw.line([sx, 470, sx, 980], fill=(0, 0, 0, 58), width=2)
+        draw.line([sx + 2, 470, sx + 2, 980], fill=(228, 224, 214, 30), width=1)
         for yy in range(520, 960, 54):
-            draw.ellipse([sx - 1, yy - 1, sx + 1, yy + 1], fill=(190, 184, 172, 34))
+            draw.ellipse([sx - 1, yy - 1, sx + 2, yy + 2], fill=(198, 192, 178, 62))
 
     img = apply_paint_weathering(img, theme)
     path = out_dir / "livery_albedo.png"
@@ -560,13 +565,13 @@ def generate_livery_pbr_maps(theme: BusTheme, out_dir: Path) -> tuple[Image.Imag
     medium = np.asarray(Image.fromarray(rng.normal(128, 30, (256, 512)).clip(0, 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32) - 128.0
     fine = rng.normal(0.0, 7.0, (h, w)).astype(np.float32)
     rough01 = np.full((h, w), theme.roughness, dtype=np.float32)
-    rough01 += coarse / 255.0 * .11 + medium / 255.0 * .07 + fine / 255.0 * .055
+    rough01 += coarse / 255.0 * .155 + medium / 255.0 * .095 + fine / 255.0 * .06
     # Road dust and rubbed lower edges are rougher and less metallic; upper
     # pressed panels retain a clearer coat.  This follows the same vertical UV
     # layout as the albedo rather than object-space height.
     vfrac = yy / float(h - 1)
     lower = np.clip((vfrac - .60) / .40, 0.0, 1.0)
-    rough01 += lower * (.16 + .05 * np.sin(xx * .017))
+    rough01 += lower * (.21 + .06 * np.sin(xx * .017))
     rough01 -= (1.0 - lower) * .035
     metal01 = np.full((h, w), theme.metallic, dtype=np.float32)
     metal01 *= (1.0 - lower * .62)
@@ -590,12 +595,12 @@ def generate_livery_pbr_maps(theme: BusTheme, out_dir: Path) -> tuple[Image.Imag
     ny = rng.normal(0.0, 2.1, (h, w)).astype(np.float32)
     for sx in range(128, w, 128):
         dist = np.abs(xx - sx)
-        groove = np.exp(-(dist / 1.7) ** 2) * (7.0 + 1.4 * math.sin(sx))
+        groove = np.exp(-(dist / 2.1) ** 2) * (11.5 + 2.2 * math.sin(sx))
         nx -= groove
         # Slight raised lip beside each pressed seam.
-        nx += np.exp(-((dist - 5.0) / 1.8) ** 2) * 2.8
+        nx += np.exp(-((dist - 5.5) / 2.1) ** 2) * 4.6
     # Horizontal press lines around the roof cap and lower skirt.
-    for sy, strength in ((86, 8.5), (97, 6.0), (451, 10.0), (457, 7.0)):
+    for sy, strength in ((86, 12.5), (97, 9.0), (451, 15.0), (457, 10.5)):
         disty = np.abs(yy - sy)
         ny -= np.exp(-(disty / 2.4) ** 2) * strength
     normal = np.zeros((h, w, 3), dtype=np.uint8)
@@ -695,14 +700,14 @@ def generate_side_window_reflection(theme: BusTheme, out_dir: Path) -> Image.Ima
     # glass does not become a poster or opaque white sheet.
     diag = np.sin((xx * 1.7 + (1.0 - yy) * 2.4) * math.pi * 2.0 + .45)
     diag2 = np.sin((xx * 3.1 + (1.0 - yy) * 1.1) * math.pi * 2.0 - .8)
-    sheen = np.clip(diag, 0.0, 1.0) ** 5.0 * 34.0 + np.clip(diag2, 0.0, 1.0) ** 8.0 * 18.0
+    sheen = np.clip(diag, 0.0, 1.0) ** 5.0 * 46.0 + np.clip(diag2, 0.0, 1.0) ** 8.0 * 26.0
     sheen *= np.clip((1.0 - yy - .18) / .82, 0.0, 1.0)
     arr[:, :, 0] += sheen * 1.15
     arr[:, :, 1] += sheen * .72
     arr[:, :, 2] += sheen * .34
     # Vertical edge rubber shadow and slight lower road grime.
     edge = np.minimum(xx, 1.0 - xx)
-    arr *= (.78 + .22 * np.clip(edge / .055, 0.0, 1.0))[:, :, None]
+    arr *= (.70 + .30 * np.clip(edge / .075, 0.0, 1.0))[:, :, None]
     arr *= (1.0 - .10 * np.clip((yy - .72) / .28, 0.0, 1.0))[:, :, None]
     rng = np.random.default_rng(theme.seed + 7331)
     arr += rng.normal(0.0, 1.2, (h, w, 1))

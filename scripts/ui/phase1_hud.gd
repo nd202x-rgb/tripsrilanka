@@ -356,11 +356,12 @@ func set_evidence_compact(enabled: bool) -> void:
 		_cam_label.visible = not enabled
 	# Scale the necessary evidence telemetry around each panel centre.  At 720p
 	# it remains legible but no longer consumes the cinematic composition.
-	for spec: Array in [[_top_panel, Vector2(290.0, 30.0), 0.68], [_route_panel, Vector2(330.0, 35.0), 0.70], [_instrument_panel, Vector2(161.0, 67.0), 0.82]]:
+	for spec: Array in [[_top_panel, Vector2(290.0, 30.0), 0.48, 0.68], [_route_panel, Vector2(330.0, 35.0), 0.52, 0.72], [_instrument_panel, Vector2(161.0, 67.0), 0.64, 0.78], [_camera_panel, Vector2(213.0, 28.0), 0.62, 0.72]]:
 		var panel: PanelContainer = spec[0] as PanelContainer
 		if panel != null:
 			panel.pivot_offset = spec[1] as Vector2
 			panel.scale = Vector2.ONE * (float(spec[2]) if enabled else 1.0)
+			panel.modulate = Color(1.0, 1.0, 1.0, float(spec[3]) if enabled else 1.0)
 
 
 func update_telemetry(data: Dictionary) -> void:

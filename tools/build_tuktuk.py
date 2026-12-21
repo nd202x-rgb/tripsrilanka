@@ -83,6 +83,73 @@ def draw_centered_text(
 # =============================================================================
 
 
+def _apply_tuktuk_paint_weathering(img: Image.Image) -> Image.Image:
+    """Bake restrained real-world aging into the tuk-tuk livery atlas.
+
+    Round-13 critic: the metered-taxi fibreglass still read as clean matte
+    plastic because the texture was perfectly flat vector colour.  This
+    deterministic pass adds orange-peel paint grain, broad tonal/clearcoat
+    variation, vertical wash streaks, chipped/scuffed edges, warm road dust
+    concentrated in the lower kick-panel, and slight vinyl desaturation — the
+    same physical treatment the custom buses received, scaled to the small body.
+    """
+    rng = np.random.default_rng(11713)
+    w, h = img.size
+    arr = np.asarray(img).astype(np.float32)
+    yy = np.arange(h, dtype=np.float32)[:, None]
+    xx = np.arange(w, dtype=np.float32)[None, :]
+
+    # Multi-scale orange-peel/fibreglass grain.
+    coarse = rng.normal(0.0, 1.0, (48, 48)).astype(np.float32)
+    coarse_img = Image.fromarray(np.clip(coarse * 26 + 128, 0, 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR)
+    coarse_n = (np.asarray(coarse_img).astype(np.float32) - 128.0) / 26.0
+    fine = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
+    arr += coarse_n[:, :, None] * 6.2 + fine[:, :, None] * 2.1
+
+    # Broad clearcoat tonal variation and a slight vertical lighting response.
+    brush = np.sin(yy * 0.09 + rng.normal(0, 0.02, (h, 1))) * 3.4
+    brush = brush + np.sin((xx / w) * math.pi * 2.0 + yy * 0.011) * 2.4
+    arr += brush[:, :, None]
+
+    # Warm dust/grime concentrated in the lower kick-panel and trailing edges.
+    yfrac = yy / float(h - 1)
+    xnoise = rng.normal(0.0, 0.16, (1, w)).astype(np.float32)
+    low = np.clip((yfrac - 0.55) / 0.45, 0.0, 1.0) ** 1.35
+    streak_columns = 0.72 + 0.28 * np.sin(xx * 0.026 + rng.normal(0, .3)) + xnoise
+    alpha = np.clip(low * streak_columns * 0.44, 0.0, 0.52)
+    dust = np.array((86, 70, 50), dtype=np.float32)
+    arr = arr * (1.0 - alpha[:, :, None]) + dust[None, None, :] * alpha[:, :, None]
+
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    draw = ImageDraw.Draw(img, "RGBA")
+
+    # Narrow uneven rain/wash streaks below the stripe band and panel edges.
+    for sx in range(64, w, 128):
+        for k in range(2):
+            x = sx + int(rng.integers(-22, 23))
+            y0 = int(rng.integers(380, 600))
+            length = int(rng.integers(70, 220))
+            col = (28, 22, 16, int(rng.integers(6, 15)))
+            draw.line([(x, y0), (x + int(rng.integers(-4, 5)), min(h, y0 + length))], fill=col, width=1)
+
+    # Paint chips/scuffs along the lower panel edge; tiny bright primer flecks.
+    for _ in range(240):
+        x = int(rng.integers(6, w - 6))
+        if rng.random() < 0.72:
+            y = int(rng.integers(820, h - 8))
+        else:
+            y = int(rng.integers(380, 840))
+        rw = float(rng.uniform(0.6, 2.2)); rh = float(rng.uniform(0.5, 1.5))
+        draw.ellipse([x - rw, y - rh, x + rw, y + rh], fill=(22, 20, 18, int(rng.integers(36, 92))))
+        if rng.random() < .3:
+            draw.point((x + 1, y), fill=(214, 216, 214, 100))
+
+    # Slight vinyl desaturation binds the saturated stripes into the paint film.
+    arr = np.asarray(img).astype(np.float32)
+    luma = arr[:, :, 0] * 0.2126 + arr[:, :, 1] * 0.7152 + arr[:, :, 2] * 0.0722
+    arr = arr * 0.90 + luma[:, :, None] * 0.10
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+
 def generate_tuktuk_livery_texture() -> Image.Image:
     """1024x1024 vibrant Sri Lankan red/emerald/gold metered-taxi tuk-tuk body livery."""
     w, h = 1024, 1024
@@ -120,6 +187,7 @@ def generate_tuktuk_livery_texture() -> Image.Image:
     draw_centered_text(draw, 512, 320, "BAJAJ RE  •  COLOMBO TAXI", load_font(FONT_SANS_BOLD, 42), (255, 244, 200), 3, (110, 12, 18))
     draw_centered_text(draw, 512, 680, "METER TAXI  •  HIRE", load_font(FONT_SANS_BOLD, 48), (245, 196, 30), 3, (90, 10, 14))
 
+    img = _apply_tuktuk_paint_weathering(img)
     img.save(TEX_DIR / "tuktuk_livery_albedo.png", format="PNG", optimize=True)
     return img
 
