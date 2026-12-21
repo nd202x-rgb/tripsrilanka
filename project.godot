@@ -151,6 +151,8 @@ bell_ding={
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/screen_space_aa=1
+anti_aliasing/quality/use_debanding=true
 environment/ssao/quality=1
 environment/ssao/half_size=true
 environment/ssao/blur_passes=1

@@ -42,10 +42,12 @@ static func add_contact_shadow_card(parent: Node3D, length_m: float, width_m: fl
 	if parent == null or parent.get_node_or_null("VehicleContactShadow") != null:
 		return
 	var bus_like: bool = length_m > 7.0
-	var path: String = "res://assets/models/environment/tire_pressure_contact_card_round12.glb"
+	var path: String = "res://assets/models/environment/vehicle_tire_pressure_contact_round14.glb" if bus_like else "res://assets/models/environment/tire_pressure_contact_card_round12.glb"
+	if bus_like and not ResourceLoader.exists(path):
+		path = "res://assets/models/environment/tire_pressure_contact_card_round12.glb"
 	if not ResourceLoader.exists(path):
 		path = "res://assets/models/environment/%s_round8.glb" % ("bus_contact_shadow_card" if bus_like else "vehicle_contact_shadow_card")
-	if not bus_like and not path.contains("round12") and ResourceLoader.exists("res://assets/models/environment/vehicle_contact_shadow_card_round11.glb"):
+	if not bus_like and not path.contains("round12") and not path.contains("round14") and ResourceLoader.exists("res://assets/models/environment/vehicle_contact_shadow_card_round11.glb"):
 		path = "res://assets/models/environment/vehicle_contact_shadow_card_round11.glb"
 	if not ResourceLoader.exists(path):
 		return
@@ -59,9 +61,10 @@ static func add_contact_shadow_card(parent: Node3D, length_m: float, width_m: fl
 	card.rotation.y = PI * 0.5
 	card.position.y = 0.043
 	var round10_car_card: bool = path.contains("round10") or path.contains("round11") or path.contains("round12")
-	var pressure_card: bool = path.contains("round12")
-	var nominal_len: float = 2.85 if pressure_card else (11.85 if bus_like else (2.8 if round10_car_card else 4.7))
-	var nominal_width: float = 1.48 if pressure_card else (2.58 if bus_like else (1.45 if round10_car_card else 2.02))
+	var pressure_card: bool = path.contains("round12") or path.contains("round14")
+	var round14_bus_card: bool = path.contains("round14")
+	var nominal_len: float = (11.8 if round14_bus_card else 2.85) if pressure_card else (11.85 if bus_like else (2.8 if round10_car_card else 4.7))
+	var nominal_width: float = (2.65 if round14_bus_card else 1.48) if pressure_card else (2.58 if bus_like else (1.45 if round10_car_card else 2.02))
 	# Keep the alpha footprint slightly inside the body outline so it reads as
 	# wheel/underbody occlusion rather than a dark rectangular halo around paint.
 	card.scale = Vector3(maxf(0.25, length_m / nominal_len * 0.94), 1.0, maxf(0.25, width_m / nominal_width * 0.92))

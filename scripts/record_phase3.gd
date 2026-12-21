@@ -84,7 +84,7 @@ func _ready() -> void:
 		# running speed rather than an unrealistic 108 km/h blur.  Starting just
 		# behind the crossing keeps the detailed locomotive prominent through the
 		# final cut instead of letting clean passenger cars sweep the frame away.
-		traffic_manager.railway.train_start_offset = -16.0
+		traffic_manager.railway.train_start_offset = -21.5
 		traffic_manager.railway.train_speed = 9.0
 
 	# Fort traffic light choreography: green as the bus crosses the stop line at
@@ -165,6 +165,18 @@ func _ready() -> void:
 		_setup_custom_bus_showcase()
 		if _frame_idx >= 296 and traffic_manager.railway != null:
 			traffic_manager.railway.force_warning_sequence()
+			# Optional composition-probe fast-forward only.  Normal evidence never
+			# sets this variable; it exists because RECORD_START_FRAME alone does not
+			# integrate train physics and therefore cannot review crossing framing.
+			var probe_train_progress := OS.get_environment("RECORD_PROBE_TRAIN_PROGRESS")
+			if probe_train_progress != "":
+				traffic_manager.railway.state = RailwayCrossing.XState.CLOSED
+				traffic_manager.railway._timer = 0.0
+				traffic_manager.railway._set_barrier_angle(1.0)
+				traffic_manager.railway._train_active = true
+				traffic_manager.railway._train.visible = true
+				traffic_manager.railway._train_progress = float(probe_train_progress)
+				traffic_manager.railway._update_train(0.0)
 			_queue_ai_at_railway()
 			_cut_to_railway_crossing()
 
@@ -387,11 +399,11 @@ func _process(delta: float) -> void:
 		# _setup_custom_bus_showcase().  Round 9 changed that setup pan but this
 		# hard-coded older start point immediately overwrote it one frame later,
 		# throwing away the intended green-bus front-corner composition.
-		var cam_start := Vector3(6.05, 1.38, -69.4)
-		var cam_end := Vector3(-2.60, 1.48, -67.4)
+		var cam_start := Vector3(7.00, 1.16, -71.15)
+		var cam_end := Vector3(4.40, 1.24, -68.55)
 		var cam_pos: Vector3 = cam_start.lerp(cam_end, t)
-		var look_target := Vector3(-0.85, 1.30, -50.2)
-		_set_free_cam(cam_pos, look_target, 44.0)
+		var look_target := Vector3(-0.25, 1.34, -50.9)
+		_set_free_cam(cam_pos, look_target, 42.0)
 		if _frame_idx == 282 and not _saved_buses:
 			_saved_buses = true
 			_save_screenshot("phase3_custom_buses.png")
@@ -405,8 +417,11 @@ func _process(delta: float) -> void:
 			# behind the compact queue keeps four mixed vehicles, both striped booms
 			# and the crossing locomotive in one frame; the slight lateral offset
 			# prevents the queued vehicles from perfectly occluding one another.
-			var cam_pos2: Vector3 = xc_pos + Vector3(-8.90 + t2 * 0.42, 1.72, 18.15 - t2 * 0.58)
-			_set_free_cam(cam_pos2, xc_pos + Vector3(-0.85, 1.38, -0.85), 41.0)
+			var rail_dir2: Vector3 = traffic_manager.railway._rail_dir.normalized()
+			var train_lead2: Vector3 = -rail_dir2
+			var cam_pos2: Vector3 = xc_pos + Vector3(-17.85 + t2 * 0.72, 2.02, 13.35 - t2 * 0.46) + train_lead2 * (0.42 + t2 * 0.38)
+			var look_target2: Vector3 = xc_pos + Vector3(-0.35, 1.46, -0.55) + train_lead2 * (1.15 + t2 * 0.65)
+			_set_free_cam(cam_pos2, look_target2, 40.5)
 		# Capture once the locomotive is actually entering the crossing rather than
 		# during the approach: the compressed warning/closing sequence finishes
 		# around frame 297, and at the slower evidence speed the detailed LOD0
@@ -443,7 +458,7 @@ func _queue_ai_at_railway() -> void:
 	# Put the colored compact/tuk-tuk nearest the lens and push the pale Prius
 	# behind the Hiace.  This preserves the same real 28-vehicle AI population
 	# while avoiding a giant featureless white foreground panel in the crossing shot.
-	var nb_keys: Array[String] = ["alto", "tuktuk", "hiace", "prius"]
+	var nb_keys: Array[String] = ["tuktuk", "alto", "hiace", "prius"]
 	var sb_keys: Array[String] = ["motorcycle", "lorry"]
 	var nb_cursor: float = 9.0
 	var used: Dictionary = {}
@@ -641,11 +656,11 @@ func _setup_custom_bus_showcase() -> void:
 	# liveries readable against the warm low sun while preserving contact shadows.
 	var showcase_fill := OmniLight3D.new()
 	showcase_fill.name = "ShowcaseSoftFill"
-	showcase_fill.position = Vector3(0.0, 4.6, -61.0)
-	showcase_fill.light_color = Color(0.92, 0.95, 1.0)
-	showcase_fill.light_energy = 0.68
-	showcase_fill.omni_range = 19.0
-	showcase_fill.omni_attenuation = 1.35
+	showcase_fill.position = Vector3(4.35, 2.65, -61.5)
+	showcase_fill.light_color = Color(1.0, 0.84, 0.64)
+	showcase_fill.light_energy = 0.30
+	showcase_fill.omni_range = 16.5
+	showcase_fill.omni_attenuation = 1.55
 	showcase_fill.shadow_enabled = false
 	showcase_group.add_child(showcase_fill)
 
@@ -655,23 +670,23 @@ func _setup_custom_bus_showcase() -> void:
 	# front corner/destination board inside the oblique frame instead of edge-cropped.
 	_spawn_showcase_glb(
 		"res://assets/models/vehicles/emerald_express_bus.glb",
-		Vector3(5.65, 0.02, -44.6),
-		deg_to_rad(-19.0)
+		Vector3(5.35, 0.02, -43.7),
+		deg_to_rad(-24.0)
 	)
 	_spawn_showcase_glb(
 		"res://assets/models/vehicles/silver_arrow_bus.glb",
-		Vector3(-5.70, 0.02, -48.1),
-		deg_to_rad(-16.0)
+		Vector3(-5.10, 0.02, -50.75),
+		deg_to_rad(-25.0)
 	)
 
 	# Close roadside tropical planting breaks up the otherwise empty asphalt
 	# foreground and partially occludes the cardboard procedural palm backdrop
 	# with real alpha-textured LOD0 leaves.  These sit on the verge, outside the
 	# drivable carriageway and collision footprints.
-	_spawn_showcase_glb("res://assets/models/environment/coconut_palm_realistic_b_round12_varied.glb", Vector3(-10.4, 0.0, -58.4), deg_to_rad(34.0), 0.96)
-	_spawn_showcase_glb("res://assets/models/environment/tree_fern.glb", Vector3(8.35, 0.0, -64.6), deg_to_rad(-18.0))
+	_spawn_showcase_glb("res://assets/models/environment/coconut_palm_realistic_b_round14_olive.glb", Vector3(-10.4, 0.0, -58.4), deg_to_rad(34.0), 0.96)
+	_spawn_showcase_glb("res://assets/models/environment/tree_fern.glb", Vector3(11.75, 0.0, -61.6), deg_to_rad(-18.0), 0.62)
 	_spawn_showcase_glb("res://assets/models/environment/banana_plant_round9_matte.glb", Vector3(-9.6, 0.0, -52.8), deg_to_rad(24.0), 1.1)
-	_spawn_showcase_glb("res://assets/models/environment/coconut_palm_realistic_a_round12_varied.glb", Vector3(11.3, 0.0, -59.6), deg_to_rad(51.0), 0.94)
+	_spawn_showcase_glb("res://assets/models/environment/coconut_palm_realistic_a_round14_olive.glb", Vector3(11.3, 0.0, -59.6), deg_to_rad(51.0), 0.94)
 	_spawn_showcase_glb("res://assets/models/environment/meadow_grass_patch.glb", Vector3(-6.9, 0.0, -56.8), deg_to_rad(12.0))
 	_spawn_showcase_glb("res://assets/models/environment/granite_boulder.glb", Vector3(6.8, 0.0, -57.2), deg_to_rad(-31.0))
 	# Terminal-edge clutter and a close low foreground occluder keep the fleet
@@ -691,15 +706,28 @@ func _setup_custom_bus_showcase() -> void:
 	# foreground occlusion/leading line to avoid a sterile apron, but not a bright
 	# artificial barrier competing with the red Ashok Leyland fascia.
 	_spawn_showcase_glb("res://assets/models/environment/guardrail_foreground_detail_round11.glb", Vector3(4.35, -0.065, -62.45), deg_to_rad(91.0), 0.42)
+	# Round-14 reference-style physical foreground: a subtly curved guardrail,
+	# eroded shoulder skin, rock toe and continuous photometric weed/fern mass.
+	# They sit low in the lower-right frame so the terminal no longer reads as a
+	# clean parking apron, while remaining below grille/destination-board height.
+	_spawn_showcase_glb("res://assets/models/environment/shoulder_erosion_apron_round14_a.glb", Vector3(4.15, -0.050, -64.20), deg_to_rad(82.0), 0.82)
+	_spawn_showcase_glb("res://assets/models/environment/guardrail_curved_leading_line_round14.glb", Vector3(3.85, -0.055, -64.00), deg_to_rad(79.0), 0.86)
+	_spawn_showcase_glb("res://assets/models/environment/rock_cutting_embankment_round14_a.glb", Vector3(7.15, -0.070, -61.15), deg_to_rad(82.0), 0.70)
+	_spawn_showcase_glb("res://assets/models/environment/polyhaven_undergrowth_round14_a.glb", Vector3(4.75, -0.025, -63.30), deg_to_rad(84.0), 0.76)
+	_spawn_showcase_glb("res://assets/models/environment/polyhaven_undergrowth_round14_b.glb", Vector3(5.48, -0.025, -62.48), deg_to_rad(78.0), 0.68)
 	# Round-9 weathered terminal clutter at the lower camera frame edges: tire
 	# stacks/drums/crates and dry bunchgrass break the broad blank concrete apron
 	# without hiding the authentic grilles, lamps or destination boards.
-	_spawn_showcase_glb("res://assets/models/environment/terminal_clutter_cluster_round9.glb", Vector3(5.35, 0.0, -63.9), deg_to_rad(-24.0), 1.05)
+	_spawn_showcase_glb("res://assets/models/environment/terminal_clutter_cluster_round9.glb", Vector3(7.85, 0.0, -62.15), deg_to_rad(-24.0), 0.74)
 	_spawn_showcase_glb("res://assets/models/environment/terminal_clutter_cluster_round9.glb", Vector3(-4.65, 0.0, -64.8), deg_to_rad(41.0), 0.92)
 	# A scan-edge wrapper behind each bus row keeps the terminal architecture
 	# photogrammetric at road level; the older heritage boxes remain only as depth.
 	_spawn_showcase_glb("res://assets/models/environment/scan_architecture_hero_terrace_round12.tscn", Vector3(11.15, 0.0, -51.0), deg_to_rad(91.0), 1.02)
-	_spawn_showcase_glb("res://assets/models/environment/scan_market_station_edge_round11.tscn", Vector3(-11.15, 0.0, -55.5), deg_to_rad(90.0), 0.96)
+	_spawn_showcase_glb("res://assets/models/environment/scan_market_station_edge_round11.tscn", Vector3(-11.15, 0.0, -55.5), deg_to_rad(-90.0), 0.96)
+	# The round-14 scan-depth wrapper faces +X from the left verge; its layered
+	# grocery/storefront facade, balcony and service cables occlude much of the
+	# broad flat procedural block while leaving the hero buses unobstructed.
+	_spawn_showcase_glb("res://assets/models/environment/scan_streetfront_depth_round14.tscn", Vector3(-10.65, 0.0, -48.2), deg_to_rad(-90.0), 1.08)
 	_spawn_showcase_glb("res://assets/models/environment/verge_foreground_mat_round11_a.glb", Vector3(-11.40, 0.0, -65.6), deg_to_rad(87.0), 0.58)
 	_spawn_showcase_glb("res://assets/models/environment/foreground_weed_stone_cluster_round8.glb", Vector3(-10.20, 0.0, -62.4), deg_to_rad(-33.0), 1.05)
 	# Terminal asphalt wear is flat and physical rather than another isolated
@@ -714,13 +742,13 @@ func _setup_custom_bus_showcase() -> void:
 	# lineup: a tea seller/commuters stand at the stall edge while one animated
 	# conductor idles near the Emerald door.  They remain midground and never
 	# occlude the three Lanka Ashok front fascias/destination boards.
-	_spawn_showcase_person("res://assets/models/passengers/casual_walker_animated_warm.glb", Vector3(2.65, 0.02, -48.4), deg_to_rad(154.0), 0.95, "idle")
-	_spawn_showcase_person("res://assets/models/passengers/casual_walker_animated_cool.glb", Vector3(7.35, 0.02, -52.8), deg_to_rad(-118.0), 0.93, "look_around")
-	_spawn_showcase_person("res://assets/models/passengers/waiting_young_woman.glb", Vector3(8.85, 0.02, -52.2), deg_to_rad(-96.0), 0.95)
-	_spawn_showcase_person("res://assets/models/passengers/waiting_old_man_dhoti.glb", Vector3(-8.55, 0.02, -52.0), deg_to_rad(78.0), 0.92)
+	_spawn_showcase_person("res://assets/models/passengers/casual_walker_animated_warm.glb", Vector3(4.18, 0.02, -47.75), deg_to_rad(142.0), 0.95, "idle")
+	_spawn_showcase_person("res://assets/models/passengers/casual_walker_animated_cool.glb", Vector3(-5.80, 0.02, -51.80), deg_to_rad(-118.0), 0.93, "look_around")
+	_spawn_showcase_person("res://assets/models/passengers/waiting_young_woman.glb", Vector3(-3.55, 0.02, -53.45), deg_to_rad(-122.0), 0.95)
+	_spawn_showcase_person("res://assets/models/passengers/waiting_old_man_dhoti.glb", Vector3(7.80, 0.02, -52.25), deg_to_rad(78.0), 0.92)
 
 	camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
-	_set_free_cam(Vector3(6.05, 1.38, -69.4), Vector3(-0.85, 1.30, -50.2), 44.0)
+	_set_free_cam(Vector3(7.00, 1.16, -71.15), Vector3(-0.25, 1.34, -50.9), 42.0)
 
 
 func _cut_to_railway_crossing() -> void:
@@ -735,13 +763,15 @@ func _cut_to_railway_crossing() -> void:
 		rail_fill.name = "RailwaySoftFill"
 		rail_fill.position = xc_pos + Vector3(-4.5, 4.4, 8.0)
 		rail_fill.light_color = Color(0.96, 0.89, 0.76)
-		rail_fill.light_energy = 0.92
-		rail_fill.omni_range = 29.0
-		rail_fill.omni_attenuation = 1.25
+		rail_fill.light_energy = 0.42
+		rail_fill.omni_range = 23.0
+		rail_fill.omni_attenuation = 1.55
 		rail_fill.shadow_enabled = false
 		add_child(rail_fill)
-	var rail_cam_pos: Vector3 = xc_pos + Vector3(-8.90, 1.72, 18.15)
-	_set_free_cam(rail_cam_pos, xc_pos + Vector3(-0.85, 1.38, -0.85), 41.0)
+	var rail_dir_cut: Vector3 = traffic_manager.railway._rail_dir.normalized()
+	var train_lead_cut: Vector3 = -rail_dir_cut
+	var rail_cam_pos: Vector3 = xc_pos + Vector3(-17.85, 2.02, 13.35) + train_lead_cut * 0.42
+	_set_free_cam(rail_cam_pos, xc_pos + Vector3(-0.35, 1.46, -0.55) + train_lead_cut * 1.15, 40.5)
 
 
 func _find_showcase_animation_player(node: Node) -> AnimationPlayer:
@@ -772,7 +802,9 @@ func _spawn_showcase_person(model_path: String, pos: Vector3, yaw_rad: float, un
 	showcase_group.add_child(person)
 	# Millimetric two-foot contact occlusion, shared with the gameplay passenger
 	# system but explicitly local to this cinematic terminal dressing.
-	var contact_path := "res://assets/models/environment/pedestrian_pressure_contact_card_round12.glb"
+	var contact_path := "res://assets/models/environment/pedestrian_foot_contact_round14.glb"
+	if not ResourceLoader.exists(contact_path):
+		contact_path = "res://assets/models/environment/pedestrian_pressure_contact_card_round12.glb"
 	if ResourceLoader.exists(contact_path):
 		var contact_packed: PackedScene = load(contact_path) as PackedScene
 		if contact_packed != null:
@@ -813,7 +845,7 @@ func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float, unifo
 		var n: Node = stack.pop_back()
 		if n is MeshInstance3D:
 			var mi: MeshInstance3D = n as MeshInstance3D
-			if model_path.contains("/environment/") and (model_path.contains("round11") or model_path.contains("round12")) and model_path.contains("palm"):
+			if model_path.contains("/environment/") and (model_path.contains("round11") or model_path.contains("round12") or model_path.contains("round14")) and model_path.contains("palm"):
 				# Round-11 scan palms carry leaf-only transmission in their embedded
 				# material.  Disable fused-leaflet self-shadowing, but do not reapply the
 				# round-10 emissive olive boost: in dusk evidence that boost read as neon

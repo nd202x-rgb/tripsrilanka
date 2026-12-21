@@ -219,7 +219,19 @@ def _weather_and_theme_shell_material(mesh: trimesh.Trimesh, theme_key: str) -> 
     broad = (np.asarray(coarse_img).astype(np.float32) - 128.0) / 30.0
     fine = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
     original_mean = arr.mean(axis=(0, 1), keepdims=True)
-    arr += broad[:, :, None] * 4.8 + fine[:, :, None] * 1.35
+    arr += broad[:, :, None] * 5.8 + fine[:, :, None] * 1.35
+    # Coherent rain-wash and horizontal clearcoat brushing belong to painted
+    # sheet metal, not upholstery/glazing.  Unlike pixel noise, this survives
+    # 720p mipmapping as the restrained orange-peel/edge-wear variation the
+    # critic still reads as missing from the upright Lanka service shells.
+    yy_img = np.arange(h, dtype=np.float32)[:, None]
+    xx_img = np.arange(w, dtype=np.float32)[None, :]
+    paint_union = (red_paint | yellow_paint).astype(np.float32)
+    rain_columns = np.sin(xx_img * .031 + broad * .8) * .5 + np.sin(xx_img * .011 - .7) * .5
+    vertical_weight = np.clip((yy_img / max(1.0, h - 1.0) - .18) / .82, 0.0, 1.0)
+    brushed = np.sin(yy_img * .17 + broad * .55) * .5
+    paint_wash = (rain_columns * vertical_weight * 4.2 + brushed * 2.2) * paint_union
+    arr += paint_wash[:, :, None]
     arr -= arr.mean(axis=(0, 1), keepdims=True) - original_mean
     # Exposure-safe scan albedo: the photogrammetry stores several window/glass
     # reflections as nearly paper-white neutral rectangles, which otherwise read
@@ -240,8 +252,8 @@ def _weather_and_theme_shell_material(mesh: trimesh.Trimesh, theme_key: str) -> 
         ni = nrm.convert("RGB")
         na = np.asarray(ni).astype(np.float32)
         noise = rng.normal(0.0, 1.0, na.shape[:2]).astype(np.float32)
-        na[:, :, 0] += noise * 1.1
-        na[:, :, 1] += noise * .9
+        na[:, :, 0] += noise * 1.45
+        na[:, :, 1] += noise * 1.15
         material.normalTexture = Image.fromarray(np.clip(na, 0, 255).astype(np.uint8), "RGB")
 
     # Round-8 material integration: break the scan's broad uniformly smooth

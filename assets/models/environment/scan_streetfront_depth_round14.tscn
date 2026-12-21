@@ -1,0 +1,24 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_corner_grocery_round14_varied.glb" id="1_streetscape_corner_groce"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetfront_balcony_occluder_round14.glb" id="2_streetfront_balcony_occl"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/service_cable_span_round14.glb" id="3_service_cable_span_round"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/architecture_drip_contact_round14.glb" id="4_architecture_drip_contac"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/polyhaven_undergrowth_round14_b.glb" id="5_polyhaven_undergrowth_ro"]
+
+[node name="scan_streetfront_depth_round14" type="Node3D"]
+
+[node name="CornerGroceryScan" parent="." instance=ExtResource("1_streetscape_corner_groce")]
+transform = Transform3D(-0.999800, 0, -0.019999, 0, 1.000000, 0, 0.019999, 0, -0.999800, 0.000, 0.000, 0.150)
+
+[node name="BalconyOccluder" parent="." instance=ExtResource("2_streetfront_balcony_occl")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.000, -1.780)
+
+[node name="ServiceCables" parent="." instance=ExtResource("3_service_cable_span_round")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.000, -1.920)
+
+[node name="ThresholdContact" parent="." instance=ExtResource("4_architecture_drip_contac")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.008, -2.100)
+
+[node name="Undergrowth" parent="." instance=ExtResource("5_polyhaven_undergrowth_ro")]
+transform = Transform3D(0.776103, 0, -0.077870, 0, 0.780000, 0, 0.077870, 0, 0.776103, -2.600, 0.000, -1.840)

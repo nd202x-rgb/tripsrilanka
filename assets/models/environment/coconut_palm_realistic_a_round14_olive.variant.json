@@ -1,0 +1,26 @@
+{
+  "output": "assets/models/environment/coconut_palm_realistic_a_round14_olive.glb",
+  "source_asset": "assets/models/environment/coconut_palm_realistic_a.glb",
+  "use": "close/mid hero corridor coconut palm replacement with independent olive crown hierarchy",
+  "recommended_range": "close to mid hero corridors",
+  "family": "coconut",
+  "crown_center_y_m": 9.3,
+  "dimensions_m": [
+    5.709,
+    11.0,
+    5.679
+  ],
+  "embedded_images": 3,
+  "materials": 1,
+  "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+  "validation": {
+    "tangent_attributes_preserved": true,
+    "ground_min_y_m": 0.0,
+    "leaf_scatter_floor": [
+      0.0045,
+      0.0072,
+      0.0025
+    ],
+    "runtime_albedo_multiplier": "forbidden; correction is baked once in this independent CC0 derivative"
+  }
+}

@@ -94,261 +94,11 @@
     "coach mirrors are corrected from deep sideways slabs into shallow black vertical pods with rear-facing split mirror glass, matching how a right-hand-drive Sri Lankan driver actually uses them",
     "painted sheet metal uses stronger standards-based clearcoat metadata with restrained roughness, keeping dielectric paint physically plausible under warm-sky illumination"
   ],
-  "upright_lanka_shells": {
-    "silver_arrow_bus": {
-      "source_file": "indian-state-transport-bus.glb",
-      "source_url": "https://mint.gg/free-3d-models/indian-state-transport-bus",
-      "license": "CC0 1.0/public domain (Mint.gg)",
-      "source_sha256_expected": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
-      "source_sha256": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
-      "source_extents_xyz": [
-        1.00829,
-        1.32988,
-        1.87847
-      ],
-      "independent_scale_xyz": [
-        2.41994,
-        2.87409,
-        5.48319
-      ],
-      "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest donor wheel vertex grounded before wheel removal",
-      "axle_alignment": {
-        "measured_front_z": -2.72,
-        "target_front_z": -3.15,
-        "measured_rear_z": 2.42,
-        "target_rear_z": 2.45,
-        "front_correction_m": -0.4299999999999997,
-        "rear_correction_m": 0.03000000000000025
-      },
-      "openings": {
-        "wheel_faces_removed_at_contract_axles": true,
-        "left_door_apertures": [
-          [
-            -4.6,
-            -3.7
-          ],
-          [
-            0.52,
-            1.45
-          ]
-        ],
-        "windscreen_opening_for_cockpit": true,
-        "side_window_openings_for_interior_parallax": [
-          [
-            -3.62,
-            -2.72
-          ],
-          [
-            -2.42,
-            -1.52
-          ],
-          [
-            -1.22,
-            -0.32
-          ],
-          [
-            0.02,
-            0.92
-          ],
-          [
-            1.55,
-            2.48
-          ],
-          [
-            2.82,
-            4.34
-          ]
-        ],
-        "side_window_faces_removed": 2189,
-        "front_left_crumpled_scan_scar_faces_removed": 573,
-        "upper_cant_rail_crumpled_scan_faces_removed": 413,
-        "front_cap_crumpled_scan_faces_removed": 444,
-        "removed_face_count": 12508,
-        "wheel_component_face_removals": 1875,
-        "roof_cargo_faces_removed_for_lanka_service_silhouette": 8528
-      },
-      "verification": {
-        "upper_sidewall_pale_texels_rethemed": 0,
-        "extents_xyz": [
-          2.3553,
-          2.6343,
-          9.9826
-        ],
-        "min_y": 0.0644,
-        "faces": 2960
-      }
-    },
-    "emerald_express_bus": {
-      "source_file": "indian-state-transport-bus.glb",
-      "source_url": "https://mint.gg/free-3d-models/indian-state-transport-bus",
-      "license": "CC0 1.0/public domain (Mint.gg)",
-      "source_sha256_expected": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
-      "source_sha256": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
-      "source_extents_xyz": [
-        1.00829,
-        1.32988,
-        1.87847
-      ],
-      "independent_scale_xyz": [
-        2.41994,
-        2.87409,
-        5.48319
-      ],
-      "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest donor wheel vertex grounded before wheel removal",
-      "axle_alignment": {
-        "measured_front_z": -2.72,
-        "target_front_z": -3.15,
-        "measured_rear_z": 2.42,
-        "target_rear_z": 2.45,
-        "front_correction_m": -0.4299999999999997,
-        "rear_correction_m": 0.03000000000000025
-      },
-      "openings": {
-        "wheel_faces_removed_at_contract_axles": true,
-        "left_door_apertures": [
-          [
-            -4.6,
-            -3.7
-          ],
-          [
-            0.52,
-            1.45
-          ]
-        ],
-        "windscreen_opening_for_cockpit": true,
-        "side_window_openings_for_interior_parallax": [
-          [
-            -3.62,
-            -2.72
-          ],
-          [
-            -2.42,
-            -1.52
-          ],
-          [
-            -1.22,
-            -0.32
-          ],
-          [
-            0.02,
-            0.92
-          ],
-          [
-            1.55,
-            2.48
-          ],
-          [
-            2.82,
-            4.34
-          ]
-        ],
-        "side_window_faces_removed": 2189,
-        "front_left_crumpled_scan_scar_faces_removed": 573,
-        "upper_cant_rail_crumpled_scan_faces_removed": 413,
-        "front_cap_crumpled_scan_faces_removed": 444,
-        "removed_face_count": 12508,
-        "wheel_component_face_removals": 1875,
-        "roof_cargo_faces_removed_for_lanka_service_silhouette": 8528
-      },
-      "verification": {
-        "upper_sidewall_pale_texels_rethemed": 0,
-        "extents_xyz": [
-          2.3553,
-          2.6343,
-          9.9826
-        ],
-        "min_y": 0.0644,
-        "faces": 2960
-      }
-    },
-    "crimson_royal_bus": {
-      "source_file": "indian-state-transport-bus.glb",
-      "source_url": "https://mint.gg/free-3d-models/indian-state-transport-bus",
-      "license": "CC0 1.0/public domain (Mint.gg)",
-      "source_sha256_expected": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
-      "source_sha256": "bbc9a83ee9ee33d3ecbdf89524f6b01e3b0a2c17a6e121539a594f8d226be884",
-      "source_extents_xyz": [
-        1.00829,
-        1.32988,
-        1.87847
-      ],
-      "independent_scale_xyz": [
-        2.41994,
-        2.87409,
-        5.48319
-      ],
-      "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest donor wheel vertex grounded before wheel removal",
-      "axle_alignment": {
-        "measured_front_z": -2.72,
-        "target_front_z": -3.15,
-        "measured_rear_z": 2.42,
-        "target_rear_z": 2.45,
-        "front_correction_m": -0.4299999999999997,
-        "rear_correction_m": 0.03000000000000025
-      },
-      "openings": {
-        "wheel_faces_removed_at_contract_axles": true,
-        "left_door_apertures": [
-          [
-            -4.6,
-            -3.7
-          ],
-          [
-            0.52,
-            1.45
-          ]
-        ],
-        "windscreen_opening_for_cockpit": true,
-        "side_window_openings_for_interior_parallax": [
-          [
-            -3.62,
-            -2.72
-          ],
-          [
-            -2.42,
-            -1.52
-          ],
-          [
-            -1.22,
-            -0.32
-          ],
-          [
-            0.02,
-            0.92
-          ],
-          [
-            1.55,
-            2.48
-          ],
-          [
-            2.82,
-            4.34
-          ]
-        ],
-        "side_window_faces_removed": 2189,
-        "front_left_crumpled_scan_scar_faces_removed": 573,
-        "upper_cant_rail_crumpled_scan_faces_removed": 413,
-        "front_cap_crumpled_scan_faces_removed": 444,
-        "removed_face_count": 12508,
-        "wheel_component_face_removals": 1875,
-        "roof_cargo_faces_removed_for_lanka_service_silhouette": 8528
-      },
-      "verification": {
-        "upper_sidewall_pale_texels_rethemed": 0,
-        "extents_xyz": [
-          2.3553,
-          2.6343,
-          9.9826
-        ],
-        "min_y": 0.0644,
-        "faces": 2960
-      }
-    }
-  },
+  "upright_lanka_shells": {},
   "outputs": {
     "assets/models/vehicles/silver_arrow_bus.glb": {
-      "sha256": "62ccf11f03401896f439c4312a2398299241e71b9aa5088898c2027d2ba43ea1",
-      "bytes": 5957664,
+      "sha256": "b2bdf94cdf650c4be42effc9161ac4553640c2c98aab7f7e3580a9de64a539d4",
+      "bytes": 5978592,
       "theme": "silver_arrow_bus",
       "forward_plus_validation": {
         "normal_primitives": 160,
@@ -361,8 +111,8 @@
       }
     },
     "assets/models/vehicles/emerald_express_bus.glb": {
-      "sha256": "e2a823be4827b01d5ff0c8be3c60d66cc174dd4b0fb799a8e8ab25d87eadf27b",
-      "bytes": 6095080,
+      "sha256": "4056e8b9756c6334c3451b271d80ab3c49a6d7c4ea519c96bf386ce998123b36",
+      "bytes": 6127336,
       "theme": "emerald_express_bus",
       "forward_plus_validation": {
         "normal_primitives": 187,
@@ -375,8 +125,8 @@
       }
     },
     "assets/models/vehicles/crimson_royal_bus.glb": {
-      "sha256": "a5fc100a37476aa9f06960606a1cc9ff62235f3a5659cee116a93e0f1d8f34ea",
-      "bytes": 5857752,
+      "sha256": "72c8f408af292cd34f78ed2f0e02c890939c39fb493625f2f226df80e9881fa3",
+      "bytes": 5877608,
       "theme": "crimson_royal_bus",
       "forward_plus_validation": {
         "normal_primitives": 160,

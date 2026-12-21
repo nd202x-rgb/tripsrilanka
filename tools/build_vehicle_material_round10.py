@@ -218,8 +218,8 @@ def _patch_materials(path: Path) -> None:
                 pbr.metallicFactor = 1.0
                 pbr.roughnessFactor = 1.0
             else:
-                pbr.metallicFactor = .07 if name == "TukTukLivery" else .12
-                pbr.roughnessFactor = .43 if name == "TukTukLivery" else .38
+                pbr.metallicFactor = .045 if name == "TukTukLivery" else .075
+                pbr.roughnessFactor = .48 if name == "TukTukLivery" else .42
             if name == "TukTukRedPaint":
                 pbr.baseColorFactor = linear_rgb255((154, 18, 22))
             # A thin physically separate clearcoat is appropriate for polished
@@ -350,6 +350,12 @@ def main() -> None:
         scene.export(str(raw), file_type="glb")
         _patch_materials(raw)
         _optimize_and_tangent(raw, MODEL)
+        # Round-14: gltf-transform's palette/prune path can discard or flatten
+        # intermediate solid-material corrections.  Reapply the semantic paint,
+        # laminated-glass, rubber, cloth and restrained lamp response to the
+        # final optimized GLB.  This is an asset material patch only; the rig
+        # hierarchy and all node names are already final and are not touched.
+        _patch_materials(MODEL)
 
     gltf = pygltflib.GLTF2().load(str(MODEL))
     primitives = [prim for mesh in gltf.meshes for prim in mesh.primitives]

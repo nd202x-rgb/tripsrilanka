@@ -1,6 +1,6 @@
 [gd_scene load_steps=5 format=3]
 
-[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_palm_realistic_a_round12_varied.glb" id="1_coconut_palm_realistic_a"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_palm_realistic_a_round14_olive.glb" id="1_coconut_palm_realistic_a"]
 [ext_resource type="PackedScene" path="res://assets/models/environment/palm_base_skirt_round13.glb" id="2_palm_base_skirt_round13"]
 [ext_resource type="PackedScene" path="res://assets/models/environment/undergrowth_thicket_round13_b.glb" id="3_undergrowth_thicket_roun"]
 [ext_resource type="PackedScene" path="res://assets/models/environment/grass_verge_run_round13_a.glb" id="4_grass_verge_run_round13_"]

@@ -267,7 +267,7 @@ def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
     xnoise = rng.normal(0.0, 0.14, (1, w)).astype(np.float32)
     low = np.clip((yfrac - 0.62) / 0.38, 0.0, 1.0) ** 1.45
     streak_columns = 0.72 + 0.28 * np.sin(xx * 0.021 + rng.normal(0, .3)) + xnoise
-    alpha = np.clip(low * streak_columns * 0.50, 0.0, 0.58)
+    alpha = np.clip(low * streak_columns * 0.38, 0.0, 0.46)
     dust = np.array((88, 72, 52), dtype=np.float32)
     arr = arr * (1.0 - alpha[:, :, None]) + dust[None, None, :] * alpha[:, :, None]
 
@@ -289,15 +289,15 @@ def apply_paint_weathering(img: Image.Image, theme: BusTheme) -> Image.Image:
 
     # Paint chips and pin scratches concentrate along the lower panel edge and
     # vertical seams; tiny bright metal flecks keep them readable at 720p.
-    for _ in range(520):
+    for _ in range(285):
         x = int(rng.integers(8, w - 8))
         if rng.random() < 0.68:
             y = int(rng.integers(812, h - 12))
         else:
             y = int(rng.integers(470, 930))
             x = int(round(x / 256.0) * 256 + rng.integers(-5, 6)) % w
-        rw = float(rng.uniform(0.7, 2.7)); rh = float(rng.uniform(0.5, 1.8))
-        dark = (24, 22, 20, int(rng.integers(44, 105)))
+        rw = float(rng.uniform(0.55, 1.85)); rh = float(rng.uniform(0.38, 1.25))
+        dark = (35, 30, 24, int(rng.integers(24, 66)))
         draw.ellipse([x - rw, y - rh, x + rw, y + rh], fill=dark)
         if rng.random() < .34:
             draw.point((x + 1, y), fill=(210, 214, 214, 95))
@@ -622,21 +622,21 @@ def generate_led(theme: BusTheme, out_dir: Path) -> Image.Image:
     c0, c1 = theme.led_colors
     draw.rounded_rectangle([4, 4, w - 4, h - 4], radius=12, fill=(4, 8, 12), outline=(42, 48, 56), width=8)
     number = "187" if "silver" in theme.key else ("240" if "emerald" in theme.key else "01")
-    draw.rounded_rectangle([16, 14, 262, h - 14], radius=14, fill=(5, 12, 18), outline=c0, width=7)
-    draw_centered_text(draw, 139, h // 2, number, load_font(FONT_SANS_BOLD, 102), c0, 3, tuple(max(0, v // 2) for v in c0))
-    draw_centered_text(draw, 900, 72, theme.route_text, load_font(FONT_SANS_BOLD, 58), c1, 3, tuple(max(0, v // 3) for v in c1))
+    draw.rounded_rectangle([16, 12, 316, h - 12], radius=14, fill=(5, 12, 18), outline=c0, width=8)
+    draw_centered_text(draw, 166, h // 2, number, load_font(FONT_SANS_BOLD, 132), c0, 4, tuple(max(0, v // 2) for v in c0))
+    draw_centered_text(draw, 930, 70, theme.route_text, load_font(FONT_SANS_BOLD, 70), c1, 4, tuple(max(0, v // 3) for v in c1))
     # Genuine trilingual board: Sinhala glyphs via the Indic font plus real
     # Tamil Unicode glyphs via Noto Sans Tamil — never placeholder words.
     draw_trilingual_centered(
-        draw, 900, 174,
+        draw, 930, 178,
         theme.sinhala_sub or "කොළඹ - මීගමුව",
         theme.tamil_sub or "கொழும்பு - நீர்கொழும்பு",
         c0, 2, (8, 8, 8), 36,
     )
     arr = np.asarray(img, dtype=np.float32)
     yy, xx = np.mgrid[0:h, 0:w]
-    dot = (((xx % 6) < 4) & ((yy % 6) < 4)).astype(np.float32)[:, :, None]
-    arr *= 0.74 + 0.26 * dot
+    dot = (((xx % 5) < 4) & ((yy % 5) < 4)).astype(np.float32)[:, :, None]
+    arr *= 0.84 + 0.16 * dot
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
     img.save(out_dir / "led_board_emissive.png", optimize=True)
     return img
@@ -700,11 +700,11 @@ def generate_side_window_reflection(theme: BusTheme, out_dir: Path) -> Image.Ima
     # glass does not become a poster or opaque white sheet.
     diag = np.sin((xx * 1.7 + (1.0 - yy) * 2.4) * math.pi * 2.0 + .45)
     diag2 = np.sin((xx * 3.1 + (1.0 - yy) * 1.1) * math.pi * 2.0 - .8)
-    sheen = np.clip(diag, 0.0, 1.0) ** 5.0 * 46.0 + np.clip(diag2, 0.0, 1.0) ** 8.0 * 26.0
+    sheen = np.clip(diag, 0.0, 1.0) ** 5.0 * 34.0 + np.clip(diag2, 0.0, 1.0) ** 8.0 * 18.0
     sheen *= np.clip((1.0 - yy - .18) / .82, 0.0, 1.0)
-    arr[:, :, 0] += sheen * 1.15
-    arr[:, :, 1] += sheen * .72
-    arr[:, :, 2] += sheen * .34
+    arr[:, :, 0] += sheen * .92
+    arr[:, :, 1] += sheen * .76
+    arr[:, :, 2] += sheen * .52
     # Vertical edge rubber shadow and slight lower road grime.
     edge = np.minimum(xx, 1.0 - xx)
     arr *= (.70 + .30 * np.clip(edge / .075, 0.0, 1.0))[:, :, None]
@@ -905,7 +905,7 @@ def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, 
     if "side_window_reflection" in tex:
         m["side_window_glass"] = make_pbr_mat(
             "IndividualSashDuskGlass",
-            rgba=(255, 255, 255, 48),
+            rgba=(255, 255, 255, 40),
             image=tex["side_window_reflection"],
             metallic=0.0,
             roughness=0.035,
@@ -3432,6 +3432,242 @@ def _optimize_and_bake_tangents(path: Path) -> None:
         path.write_bytes(tangented.read_bytes())
 
 
+def _patch_round14_node_materials(path: Path, theme: BusTheme) -> None:
+    """Restore semantic material response after trimesh/gltf-transform palette packing.
+
+    The assembled scene contains many deliberately untextured manufactured parts
+    (rubber seals, lamp buckets, metal beads, donor interior/glass and wheel
+    hardware).  trimesh's scene exporter packs those solid-color materials into
+    shared palette textures.  Because several procedural meshes already carry
+    cylindrical/object-space UVs, that packing can sample unrelated palette
+    texels: black grille slats become bright metal, roof paint becomes black,
+    and warm lamp lenses become red plastic.  The geometry and rig hierarchy are
+    correct, so this post-optimization pass does not touch meshes.  It assigns
+    small standards-compliant solid PBR materials by semantic node name, with
+    exposure-safe linear colors, dielectric glazing and restrained lamp emission.
+    """
+    gltf = pygltflib.GLTF2().load(str(path))
+    palette_ids = {
+        i for i, mat in enumerate(gltf.materials)
+        if (mat.name or "").startswith("PaletteMaterial")
+    }
+    if not palette_ids and not any((mat.name or "").startswith("Round14") for mat in gltf.materials):
+        return
+
+    def lin(rgb: tuple[int, int, int], alpha: float = 1.0) -> list[float]:
+        return linear_rgb255(rgb, alpha)
+
+    # name, base colour, metallic, roughness, alpha mode, emissive, double-sided
+    specs: dict[str, tuple[str, list[float], float, float, str, list[float], bool]] = {
+        "paint": ("Round14BodyPaint", lin(theme.base_a), .035, .28, "OPAQUE", [0, 0, 0], False),
+        "roof": ("Round14RoofPaint", lin(theme.roof), .025, .34, "OPAQUE", [0, 0, 0], False),
+        "dark": ("Round14CharcoalRubber", lin((18, 20, 23)), 0.0, .90, "OPAQUE", [0, 0, 0], True),
+        "rubber": ("Round14TireRubberSolid", lin((24, 26, 29)), 0.0, .91, "OPAQUE", [0, 0, 0], False),
+        "darkmetal": ("Round14OilyDarkMetal", lin((31, 34, 38)), .42, .56, "OPAQUE", [0, 0, 0], False),
+        "metal": ("Round14BrushedMetal", lin((164, 174, 182)), .66, .30, "OPAQUE", [0, 0, 0], False),
+        "chrome": ("Round14ChromeTrim", lin((198, 207, 214)), .82, .18, "OPAQUE", [0, 0, 0], False),
+        "glass": ("Round14SolarGlass", lin((22, 58, 74), .24), 0.0, .042, "BLEND", [0, 0, 0], True),
+        "lens": ("Round14ClearLampLens", lin((184, 205, 216), .18), 0.0, .032, "BLEND", [0, 0, 0], True),
+        "mirror": ("Round14MirrorGlass", lin((126, 142, 151)), .76, .16, "OPAQUE", [0, 0, 0], False),
+        "warm_lamp": ("Round14WarmLampCore", lin((188, 165, 112)), .04, .16, "OPAQUE", [.44, .36, .19], False),
+        "amber": ("Round14AmberIndicator", lin((218, 105, 8)), .02, .19, "OPAQUE", [.44, .13, .006], False),
+        "red_lamp": ("Round14RedTailLamp", lin((168, 14, 18)), .02, .20, "OPAQUE", [.38, .008, .006], False),
+        "interior": ("Round14InteriorTrim", lin((111, 119, 126)), 0.0, .72, "OPAQUE", [0, 0, 0], False),
+        "seat": ("Round14SeatVinyl", lin((48, 56, 76)), 0.0, .79, "OPAQUE", [0, 0, 0], False),
+        "yellow_step": ("Round14YellowStepNosing", lin((218, 166, 32)), .04, .43, "OPAQUE", [0, 0, 0], False),
+        "accent": ("Round14ThemeAccent", lin(theme.accent), .10, .32, "OPAQUE", [0, 0, 0], False),
+        "accent2": ("Round14ThemeAccentSecondary", lin(theme.accent2), .08, .34, "OPAQUE", [0, 0, 0], False),
+        "hair": ("Round14OccupantHair", lin((28, 20, 16)), 0.0, .82, "OPAQUE", [0, 0, 0], False),
+    }
+
+    def category(node_name: str) -> str | None:
+        n = node_name.lower()
+        # Exact manufactured pass ordering: the rear optical cluster merge order
+        # is black bucket, chrome reflector, clear lens, amber/red satellite.
+        exact = {
+            "round4_lamp_optics_0": "dark", "round4_lamp_optics_1": "chrome",
+            "round4_lamp_optics_2": "lens", "round4_lamp_optics_3": "red_lamp",
+            "round5_crowned_roof_cap": "roof",
+            "lanka_quad_round_warm_bulbs": "warm_lamp",
+            "lanka_quad_round_fluted_clear_lenses": "lens",
+            "lanka_orange_front_indicators": "amber",
+            "roof_marker_lamps_front": "amber", "roof_marker_lamps_rear": "red_lamp",
+            "rear_taillights": "red_lamp", "headlights": "warm_lamp",
+            "lanka_split_flat_windshield_glass": "glass",
+            "round12_destination_board_clear_lens": "lens",
+            "rear_smoked_glass": "glass",
+            "lanka_circular_emblem": "accent",
+            # tevy donor body split-node semantics.  These names survive as
+            # CC0_body_* in the assembled scene even though trimesh palette
+            # packing destroys their original material names.
+            "cc0_body": "paint", "cc0_body_1": "dark", "cc0_body_2": "glass",
+            "cc0_body_3": "roof", "cc0_body_5": "chrome", "cc0_body_6": "warm_lamp",
+            "cc0_body_7": "amber", "cc0_body_8": "red_lamp", "cc0_body_9": "warm_lamp",
+            "cc0_body_10": "dark", "cc0_body_11": "dark",
+            "cc0_interior": "seat", "cc0_interior_1": "interior", "cc0_interior_2": "metal",
+            "cc0_interior_3": "dark", "cc0_interior_4": "interior", "cc0_interior_5": "seat",
+        }
+        if n in exact:
+            return exact[n]
+        if "private_brow_jewel" in n or "private_original_brow_decor" in n:
+            try:
+                ornament_index = int(n.rsplit("_", 1)[1])
+            except (ValueError, IndexError):
+                ornament_index = 0
+            return ("accent", "accent2", "chrome")[ornament_index % 3]
+        if "private_bumper_diamonds" in n:
+            try:
+                diamond_index = int(n.rsplit("_", 1)[1])
+            except (ValueError, IndexError):
+                diamond_index = 0
+            return ("accent", "accent2", "chrome")[diamond_index % 3]
+        if "private_original_brow_scallop" in n or "private_original_angular_bumper_decor" in n or "roof_neon_light_bar" in n or "neon_strip_secondary" in n:
+            return "accent2"
+        if "roof_air_horns" in n:
+            return "chrome"
+        if "roof_speaker_pods" in n or "sltb_black_rub_rails" in n:
+            return "dark"
+        if "sltb_red_brow_service_rail" in n:
+            return "paint"
+        if "dark_interior_backing" in n:
+            return "dark"
+        if "yellow_step_nosing" in n:
+            return "yellow_step"
+        if "mirror_glass" in n or (n.startswith("cc0_mirror") and n.endswith("_2")):
+            return "mirror"
+        if n.startswith("cc0_mirror"):
+            return "darkmetal"
+        if "door_front_steps" in n or "door_rear_steps" in n:
+            return "darkmetal"
+        if "glass" in n or "lens" in n:
+            return "glass"
+        if "windscreen" in n and "glass" in n:
+            return "glass"
+        if "indicator" in n:
+            return "amber"
+        if any(k in n for k in ("tire",)) or (n.startswith("wheel_") and "detail" not in n and "overlay" not in n):
+            return "rubber"
+        if any(k in n for k in ("rubber", "gasket", "mudflap", "wiper", "blackened", "window_top_shadow", "door_frames", "panel_seams", "grille_recess", "horizontal_slat", "lamp_buckets", "split_windshield_rubber", "bumper_rubber", "roof_destination_pod", "destination_pod_bezel", "led_board_housing")):
+            return "dark"
+        if any(k in n for k in ("chrome", "stainless", "bezel", "rim", "grab_handle", "rivet", "bolt", "fastener", "rain_gutter", "fuel_filler", "circular_emblem_ring", "mirror_split_bar", "sash_metal", "sash_vertical", "meeting_rails", "windshield_inner_metal", "lip_trim")):
+            return "chrome" if "stainless" in n or "chrome" in n or "bezel" in n or "emblem_ring" in n else "metal"
+        if any(k in n for k in ("chassis", "exhaust", "underbody", "grille_mesh", "mirror_arm", "mirror_housing", "steeringwheel", "dashboard", "roof_vent", "swage_ribs")):
+            return "darkmetal"
+        if n.startswith("cc0_body") or "body_panel" in n:
+            return "paint"
+        if n.startswith("cc0_interior"):
+            return "interior"
+        if "seat" in n:
+            return "seat"
+        if "occupants_hair" in n:
+            return "hair"
+        if n.startswith("cc0_glass"):
+            return "glass"
+        # Donor wheel detail nodes are concentric metal rim/hub/brake parts.
+        if n.startswith("wheel_") and ("detail" in n or "overlay" in n):
+            return "metal"
+        return None
+
+    cache: dict[str, int] = {}
+    changed = 0
+    for node in gltf.nodes:
+        if node.mesh is None:
+            continue
+        cat = category(node.name or "")
+        if cat is None:
+            continue
+        if cat not in cache:
+            label, base, metallic, roughness, alpha_mode, emissive, double_sided = specs[cat]
+            desired_name = f"{label}_{theme.key}"
+            existing_index = next((i for i, existing in enumerate(gltf.materials) if (existing.name or "") == desired_name), None)
+            if existing_index is not None:
+                cache[cat] = existing_index
+                continue
+            src = gltf.materials[next(iter(palette_ids), 0)]
+            import copy
+            mat = copy.deepcopy(src)
+            mat.name = desired_name
+            mat.alphaMode = alpha_mode
+            mat.doubleSided = double_sided
+            mat.emissiveTexture = None
+            mat.emissiveFactor = [float(v) for v in emissive]
+            mat.extensions = {}
+            if mat.pbrMetallicRoughness is None:
+                mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
+            pbr = mat.pbrMetallicRoughness
+            pbr.baseColorTexture = None
+            pbr.metallicRoughnessTexture = None
+            pbr.baseColorFactor = [float(v) for v in base]
+            pbr.metallicFactor = float(metallic)
+            pbr.roughnessFactor = float(roughness)
+            mat.normalTexture = None
+            mat.occlusionTexture = None
+            gltf.materials.append(mat)
+            cache[cat] = len(gltf.materials) - 1
+        replacement = cache[cat]
+        for prim in gltf.meshes[node.mesh].primitives:
+            current_name = ""
+            if prim.material is not None and 0 <= int(prim.material) < len(gltf.materials):
+                current_name = gltf.materials[int(prim.material)].name or ""
+            if prim.material in palette_ids or current_name.startswith("Round14"):
+                prim.material = replacement
+                changed += 1
+    # The upright Lanka shell is the largest visible painted surface and uses
+    # the scan's unnamed textured PBR material rather than a semantic solid.
+    # Its ORM/normal textures already provide orange-peel and grime response;
+    # add a restrained standards-based clearcoat layer so sky/key reflections
+    # separate sheet-metal panels without making the scan metallic/plastic.
+    shell_patched = False
+    for node in gltf.nodes:
+        if node.mesh is None or (node.name or "") != "CC0_Upright_Lanka_Ashok_Base_Shell":
+            continue
+        for prim in gltf.meshes[node.mesh].primitives:
+            if prim.material is None or not (0 <= int(prim.material) < len(gltf.materials)):
+                continue
+            mat = gltf.materials[int(prim.material)]
+            if not (mat.name or ""):
+                mat.name = f"Round14UprightScanPaint_{theme.key}"
+            ext = dict(mat.extensions or {})
+            ext["KHR_materials_clearcoat"] = {
+                "clearcoatFactor": .24,
+                "clearcoatRoughnessFactor": .17,
+            }
+            mat.extensions = ext
+            shell_patched = True
+    if shell_patched:
+        gltf.extensionsUsed = sorted(set((gltf.extensionsUsed or []) + ["KHR_materials_clearcoat"]))
+
+    # Compact the material table every time.  Earlier one-off repair passes could
+    # leave duplicate semantic materials after palette replacement.  Canonicalize
+    # same-named Round14 materials first so both visual response and file size stay clean.
+    canonical_round14: dict[str, int] = {}
+    for mesh in gltf.meshes:
+        for prim in mesh.primitives:
+            if prim.material is None or not (0 <= int(prim.material) < len(gltf.materials)):
+                continue
+            material_name = gltf.materials[int(prim.material)].name or ""
+            if not material_name.startswith("Round14"):
+                continue
+            if material_name in canonical_round14:
+                prim.material = canonical_round14[material_name]
+            else:
+                canonical_round14[material_name] = int(prim.material)
+    used = sorted({
+        int(prim.material)
+        for mesh in gltf.meshes for prim in mesh.primitives
+        if prim.material is not None
+    })
+    remap = {old_index: new_index for new_index, old_index in enumerate(used)}
+    gltf.materials = [gltf.materials[i] for i in used]
+    for mesh in gltf.meshes:
+        for prim in mesh.primitives:
+            if prim.material is not None:
+                prim.material = remap[int(prim.material)]
+    if changed or shell_patched or len(used):
+        gltf.save(str(path))
+        print(f"[custom buses] round14 semantic node materials patched for {theme.key}: {changed} primitives; shell_clearcoat={shell_patched}")
+
+
 def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
     gltf = pygltflib.GLTF2().load(str(path))
     base_rgb = linear_rgb255(theme.base_a)
@@ -3644,6 +3880,7 @@ def build_bus(theme: BusTheme) -> Path:
     scene.export(str(model_path), file_type="glb")
     _patch_cc0_bus_materials(model_path, theme)
     _optimize_and_bake_tangents(model_path)
+    _patch_round14_node_materials(model_path, theme)
     print(f"[custom buses] exported upright Lanka Ashok-style CC0/procedural derivative {model_path}")
     return model_path
 

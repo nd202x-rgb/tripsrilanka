@@ -1,6 +1,6 @@
 [gd_scene load_steps=9 format=3]
 
-[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_palm_realistic_a_round12_varied.glb" id="1_coconut_palm_realistic_a"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_palm_realistic_a_round14_olive.glb" id="1_coconut_palm_realistic_a"]
 [ext_resource type="PackedScene" path="res://assets/models/environment/scan_palm_crown_reinforcement_round12_a.glb" id="2_scan_palm_crown_reinforc"]
 [ext_resource type="PackedScene" path="res://assets/models/environment/palm_base_contact_card_round10.glb" id="3_palm_base_contact_card_r"]
 [ext_resource type="PackedScene" path="res://assets/models/environment/coconut_litter_cluster_round12.glb" id="4_coconut_litter_cluster_r"]

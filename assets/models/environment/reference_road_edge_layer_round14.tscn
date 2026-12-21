@@ -1,0 +1,28 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/guardrail_curved_leading_line_round14.glb" id="1_guardrail_curved_leading"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/shoulder_erosion_apron_round14_a.glb" id="2_shoulder_erosion_apron_r"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/rock_cutting_embankment_round14_a.glb" id="3_rock_cutting_embankment_"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/polyhaven_undergrowth_round14_a.glb" id="4_polyhaven_undergrowth_ro"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/polyhaven_undergrowth_round14_b.glb" id="5_polyhaven_undergrowth_ro"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_palm_realistic_a_round14_olive.glb" id="6_coconut_palm_realistic_a"]
+
+[node name="reference_road_edge_layer_round14" type="Node3D"]
+
+[node name="CurvedGuardrail" parent="." instance=ExtResource("1_guardrail_curved_leading")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.000, 0.000)
+
+[node name="ShoulderApron" parent="." instance=ExtResource("2_shoulder_erosion_apron_r")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.000, 0.720)
+
+[node name="RockCutting" parent="." instance=ExtResource("3_rock_cutting_embankment_")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.000, 1.860)
+
+[node name="UndergrowthA" parent="." instance=ExtResource("4_polyhaven_undergrowth_ro")]
+transform = Transform3D(0.996802, 0, -0.079915, 0, 1.000000, 0, 0.079915, 0, 0.996802, -2.700, 0.000, 1.180)
+
+[node name="UndergrowthB" parent="." instance=ExtResource("5_polyhaven_undergrowth_ro")]
+transform = Transform3D(0.998750, 0, 0.049979, 0, 1.000000, 0, -0.049979, 0, 0.998750, 1.500, 0.000, 1.220)
+
+[node name="ScanCoconut" parent="." instance=ExtResource("6_coconut_palm_realistic_a")]
+transform = Transform3D(0.864223, 0, -0.315466, 0, 0.920000, 0, 0.315466, 0, 0.864223, 2.750, 0.000, 3.850)

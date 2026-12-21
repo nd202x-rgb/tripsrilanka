@@ -1,0 +1,26 @@
+{
+  "output": "assets/models/environment/fan_palm_realistic_round14_olive.glb",
+  "source_asset": "assets/models/environment/fan_palm_realistic.glb",
+  "use": "low fan palm species variation for verge/midground layering",
+  "recommended_range": "close verge to midground",
+  "family": "fan",
+  "crown_center_y_m": 4.65,
+  "dimensions_m": [
+    3.323,
+    7.5,
+    3.414
+  ],
+  "embedded_images": 3,
+  "materials": 1,
+  "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+  "validation": {
+    "tangent_attributes_preserved": true,
+    "ground_min_y_m": 0.0,
+    "leaf_scatter_floor": [
+      0.0034,
+      0.0052,
+      0.002
+    ],
+    "runtime_albedo_multiplier": "forbidden; correction is baked once in this independent CC0 derivative"
+  }
+}

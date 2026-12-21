@@ -382,7 +382,9 @@ func _add_passenger_contact_card(root: Node3D) -> void:
 	# scanned pedestrians grounded on the bright concrete/asphalt in GL mode.
 	if root == null or root.get_node_or_null("PassengerContactShadow") != null:
 		return
-	var path := "res://assets/models/environment/pedestrian_pressure_contact_card_round12.glb"
+	var path := "res://assets/models/environment/pedestrian_foot_contact_round14.glb"
+	if not ResourceLoader.exists(path):
+		path = "res://assets/models/environment/pedestrian_pressure_contact_card_round12.glb"
 	if not ResourceLoader.exists(path):
 		path = "res://assets/models/environment/pedestrian_contact_shadow_card_round10.glb"
 	if not ResourceLoader.exists(path):

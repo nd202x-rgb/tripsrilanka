@@ -172,7 +172,7 @@
         }
       },
       "verification": {
-        "bytes": 1848524,
+        "bytes": 1868900,
         "extents_xyz": [
           1.76,
           1.48,
@@ -276,7 +276,7 @@
         }
       },
       "verification": {
-        "bytes": 1635032,
+        "bytes": 1650136,
         "extents_xyz": [
           1.48,
           1.47,
@@ -380,7 +380,7 @@
         }
       },
       "verification": {
-        "bytes": 1664548,
+        "bytes": 1680216,
         "extents_xyz": [
           1.7,
           1.98,
@@ -484,7 +484,7 @@
         }
       },
       "verification": {
-        "bytes": 3377848,
+        "bytes": 3404464,
         "extents_xyz": [
           2.15,
           2.95,
@@ -567,7 +567,7 @@
         }
       },
       "verification": {
-        "bytes": 2299104,
+        "bytes": 2314980,
         "extents_xyz": [
           0.72,
           1.15,
@@ -671,7 +671,7 @@
         }
       },
       "verification": {
-        "bytes": 1624912,
+        "bytes": 1637188,
         "extents_xyz": [
           2.38,
           3.05,
@@ -775,7 +775,7 @@
         }
       },
       "verification": {
-        "bytes": 1718612,
+        "bytes": 1734036,
         "extents_xyz": [
           1.7,
           1.58,
@@ -864,7 +864,7 @@
         }
       },
       "verification": {
-        "bytes": 1721964,
+        "bytes": 1734480,
         "extents_xyz": [
           1.38,
           1.74,
@@ -901,7 +901,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1702080,
+        "bytes": 1708832,
         "extents_xyz": [
           0.6891,
           1.83,
@@ -938,7 +938,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1335448,
+        "bytes": 1330632,
         "extents_xyz": [
           0.7588,
           1.75,
@@ -975,7 +975,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 2378072,
+        "bytes": 2364484,
         "extents_xyz": [
           0.9268,
           1.72,
@@ -1012,7 +1012,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1536216,
+        "bytes": 1527544,
         "extents_xyz": [
           0.5795,
           1.68,
@@ -1049,7 +1049,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1270420,
+        "bytes": 1258960,
         "extents_xyz": [
           0.5031,
           1.7,
@@ -1086,7 +1086,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 2187916,
+        "bytes": 2189420,
         "extents_xyz": [
           0.6574,
           1.6,
@@ -1123,7 +1123,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1917344,
+        "bytes": 1918968,
         "extents_xyz": [
           0.6632,
           1.68,
@@ -1216,6 +1216,5 @@
       ],
       "license": "CC0/public domain derivative of tevy.dev casual-walker"
     }
-  },
-  "round13_vehicle_work": "crisp authored alloy rim/spoke/hub geometry parented under exact Wheel_* pivot nodes so genuine runtime wheel spin is perceptible instead of smeared scan wheels reading as static/gliding; rim detail kept flush inside the tire sidewall envelope"
+  }
 }

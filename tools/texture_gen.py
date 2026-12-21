@@ -292,6 +292,7 @@ def configure_world_texture_imports() -> None:
         "trackbed_oily_round13", "eroded_contact_shadow_round13",
         "veranda_undercroft_round13", "weathered_zinc_round13",
         "stone_litter_ground_round13", "warm_haze_card_round13",
+        "round14_",
     ]
     for path in OUT_DIR.glob("*.png.import"):
         if not any(path.name.startswith(prefix) for prefix in patterns):
@@ -5170,6 +5171,252 @@ def generate_round13_environment_inputs(size: int = 1024) -> None:
     print("[texture_gen] Round-13 verge/undergrowth/asphalt-wear/trackbed/architecture/contact inputs written.")
 
 
+def generate_round14_environment_inputs(size: int = 1024) -> None:
+    """Round-14 environment texture inputs for foreground occlusion and material realism.
+
+    These inputs target the post-cap critic's remaining environment gaps rather than
+    redoing prior rounds: scan-derived rocky embankments, eroded shoulder transitions,
+    physically shaped contact pressure decals, weathered balcony/occluder materials,
+    hanging plant alpha and high-contrast delineator posts.  Rock/soil bases derive
+    from ambientCG CC0 photogrammetry; painted contact/foliage/signage inputs are
+    original procedural generation.  No reference-image pixels or copyrighted artwork
+    are used.
+    """
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    def rect_noise(width: int, height: int, seed: int,
+                   octaves: list[tuple[int, float]] | None = None) -> np.ndarray:
+        octaves = octaves or [(5, 0.46), (19, 0.34), (71, 0.20)]
+        return reshape_tileable_noise(tileable_fbm(max(width, height), octaves, seed=seed), width, height)
+
+    def save_rgba(rgb: np.ndarray, alpha: np.ndarray, filename: str, blur: float = 0.0) -> None:
+        rgba = np.dstack([np.clip(rgb, 0, 255), np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
+        img = Image.fromarray(rgba, mode="RGBA")
+        if blur > 0.0:
+            img = img.filter(ImageFilter.GaussianBlur(blur))
+        img.save(OUT_DIR / filename, format="PNG", optimize=True)
+
+    def save_rgb_arr(rgb: np.ndarray, filename: str) -> None:
+        Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").save(OUT_DIR / filename, format="PNG", optimize=True)
+
+    # ------------------------------------------------------------------
+    # Rocky roadside cutting / embankment PBR set.  Rock035 supplies real mineral
+    # granularity; procedural strata shading, iron staining and lower moss/damp are
+    # restrained and tileable.  The result is intentionally matte and earth-warm,
+    # avoiding both black cliff silhouettes and washed chalk clipping at sunset.
+    # ------------------------------------------------------------------
+    rock_col = load_ambientcg_map("Rock035", "Color").resize((size, size), Image.Resampling.LANCZOS)
+    rock_norm = load_ambientcg_map("Rock035", "NormalGL").resize((size, size), Image.Resampling.LANCZOS)
+    rock_rough = load_ambientcg_map("Rock035", "Roughness").resize((size, size), Image.Resampling.LANCZOS)
+    rock_disp = normalized_array(load_ambientcg_map("Rock035", "Displacement").resize((size, size), Image.Resampling.LANCZOS))
+    arr = np.asarray(rock_col, dtype=np.float32)
+    # Rock035's Color map is stored in a very dark linear-looking range.  Convert it
+    # to a useful albedo range before grading so the embankment holds warm mineral
+    # detail at sunset instead of becoming the black silhouette the critic rejected.
+    arr = 255.0 * np.power(np.clip(arr / 255.0, 0.0, 1.0), 0.42)
+    arr[:, :, 0] *= 1.24
+    arr[:, :, 1] *= 0.98
+    arr[:, :, 2] *= 0.83
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    xn, yn = xx / size, yy / size
+    strata_phase = tileable_noise(size, 5, 14101) * 1.7
+    strata = 0.5 + 0.5 * np.sin((yn * 8.0 + strata_phase + rock_disp * 0.55) * math.tau)
+    strata_line = np.clip((strata - 0.72) * 3.4, 0.0, 1.0)
+    warm = tileable_fbm(size, [(4, 0.55), (17, 0.3), (53, 0.15)], seed=14102)
+    arr = arr * (0.82 + warm * 0.24)[:, :, None]
+    arr = arr * (1.0 - strata_line[:, :, None] * 0.20) + np.array([91.0, 66.0, 43.0])[None, None, :] * strata_line[:, :, None] * 0.20
+    # Damp/moss accumulation rises irregularly from the lower quarter of the tile.
+    moss_src = tileable_fbm(size, [(6, 0.5), (29, 0.32), (83, 0.18)], seed=14103)
+    rise = np.clip((0.34 - yn) * 2.2, 0.0, 1.0)
+    moss = rise * np.clip((moss_src - 0.48) * 2.3, 0.0, 1.0)
+    arr = arr * (1.0 - moss[:, :, None] * 0.40) + np.array([48.0, 68.0, 34.0])[None, None, :] * moss[:, :, None] * 0.40
+    # Iron oxide seeps follow broad vertical runs but remain mineral, not orange paint.
+    seep_src = tileable_fbm(size, [(3, 0.58), (11, 0.42)], seed=14104)
+    seep = np.clip((seep_src - 0.61) * 3.1, 0.0, 1.0) * (0.35 + yn * 0.65)
+    arr = arr * (1.0 - seep[:, :, None] * 0.24) + np.array([116.0, 70.0, 42.0])[None, None, :] * seep[:, :, None] * 0.24
+    arr, _ = enhance_scan_grain(arr, strength=0.46, sigma_px=0.75)
+    save_rgb_arr(arr, "round14_rock_cutting_albedo.png")
+    rock_norm.save(OUT_DIR / "round14_rock_cutting_normal.png", format="PNG", optimize=True)
+    rough_arr = np.asarray(rock_rough.convert("L"), dtype=np.float32)
+    rough_arr = np.clip(rough_arr * 0.78 + 52 + moss * 28 - seep * 8, 0, 255).astype(np.uint8)
+    Image.fromarray(rough_arr, mode="L").save(OUT_DIR / "round14_rock_cutting_roughness.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------------
+    # Eroded granular shoulder transition.  Ground054 real soil/clods supply close
+    # texture, while a procedural asphalt-edge band and wheel/rain ruts make the tile
+    # useful as a continuous physical shoulder skin rather than a flat decal.
+    # ------------------------------------------------------------------
+    soil_col = load_ambientcg_map("Ground054", "Color").resize((size, size), Image.Resampling.LANCZOS)
+    soil_disp = normalized_array(load_ambientcg_map("Ground054", "Displacement").resize((size, size), Image.Resampling.LANCZOS))
+    soil = np.asarray(soil_col, dtype=np.float32)
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    xn, yn = xx / size, yy / size
+    grain = tileable_fbm(size, [(7, 0.46), (31, 0.34), (97, 0.20)], seed=14110)
+    # v=0 is the asphalt-side edge.  Blend dusty binder there and vegetated soil beyond.
+    edge_asphalt = np.clip((0.24 - yn) / 0.24, 0.0, 1.0) ** 1.25
+    rut_noise = tileable_fbm(size, [(5, 0.55), (19, 0.45)], seed=14111)
+    ruts = np.zeros((size, size), dtype=np.float32)
+    for center in (0.36, 0.62):
+        c = center + (rut_noise - 0.5) * 0.07
+        ruts += np.exp(-((yn - c) / 0.055) ** 2) * (0.35 + grain * 0.35)
+    ruts = np.clip(ruts, 0, 1)
+    soil = soil * (0.82 + grain * 0.26)[:, :, None]
+    soil = soil * (1.0 - edge_asphalt[:, :, None] * 0.48) + np.array([70.0, 67.0, 59.0])[None, None, :] * edge_asphalt[:, :, None] * 0.48
+    soil *= (1.0 - ruts[:, :, None] * 0.24)
+    # Sparse dry grass/thatch flecks toward the outer shoulder.
+    fleck = np.clip((tileable_fbm(size, [(41, 0.58), (131, 0.42)], seed=14112) - 0.64) * 3.0, 0.0, 1.0) * np.clip(yn * 1.25 - 0.22, 0.0, 1.0)
+    soil = soil * (1.0 - fleck[:, :, None] * 0.34) + np.array([125.0, 105.0, 59.0])[None, None, :] * fleck[:, :, None] * 0.34
+    # Ground054 is naturally pale; pull it into a damp tropical-shoulder albedo range
+    # while preserving scan aggregate contrast.  Vegetation/rocks supply the lighter accents.
+    soil *= 0.80
+    soil, _ = enhance_scan_grain(soil, strength=0.42, sigma_px=0.7)
+    save_rgb_arr(soil, "round14_shoulder_erosion_albedo.png")
+    height = np.clip(soil_disp * 0.62 + grain * 0.18 + ruts * 0.20 + edge_asphalt * 0.08, 0.0, 1.0)
+    Image.fromarray(height_to_normal(height, strength=2.7), mode="RGB").save(OUT_DIR / "round14_shoulder_erosion_normal.png", format="PNG", optimize=True)
+    rough = np.clip(236 - ruts * 24 + fleck * 8 - edge_asphalt * 15, 0, 255).astype(np.uint8)
+    Image.fromarray(rough, mode="L").save(OUT_DIR / "round14_shoulder_erosion_roughness.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------------
+    # Pressure-shaped contact occlusion.  These are low-alpha local receiver details,
+    # not broad blob shadows: dominant darkening sits only at wheel/foot/rail contact,
+    # with irregular granular erosion and a much weaker underside film.
+    # ------------------------------------------------------------------
+    def soft_ellipse(alpha: np.ndarray, cx: float, cy: float, rx: float, ry: float, power: float = 1.4) -> np.ndarray:
+        h, w = alpha.shape
+        yy2, xx2 = np.mgrid[0:h, 0:w].astype(np.float32)
+        xn2, yn2 = xx2 / w, yy2 / h
+        r2 = ((xn2 - cx) / rx) ** 2 + ((yn2 - cy) / ry) ** 2
+        return alpha + np.clip(1.0 - r2, 0.0, 1.0) ** power
+
+    w2, h2 = size, size // 4
+    alpha = np.zeros((h2, w2), dtype=np.float32)
+    # Four physically located tire contact patches: front/rear along the vehicle and
+    # left/right across the axle.  The underside film remains broad but very weak.
+    for cx in (0.22, 0.72):
+        for cy in (0.20, 0.80):
+            alpha = soft_ellipse(alpha, cx, cy, 0.024, 0.115, 1.10)
+    film = rect_noise(w2, h2, 14120, [(5, 0.55), (23, 0.45)])
+    alpha += np.clip(film - 0.42, 0.0, 1.0) * 0.10
+    erosion = rect_noise(w2, h2, 14121, [(19, 0.62), (73, 0.38)])
+    alpha *= 0.58 + erosion * 0.42
+    edge_y = np.clip(np.minimum(np.arange(h2), h2 - 1 - np.arange(h2)) / (h2 * 0.10), 0.0, 1.0)[:, None]
+    alpha *= edge_y
+    rgb = np.zeros((h2, w2, 3), dtype=np.float32) + 10.0
+    save_rgba(rgb, np.clip(alpha, 0, 0.52), "round14_vehicle_tire_contact.png", 0.55)
+
+    w2 = h2 = 512
+    alpha = np.zeros((h2, w2), dtype=np.float32)
+    alpha = soft_ellipse(alpha, 0.41, 0.46, 0.11, 0.25, 1.1)
+    alpha = soft_ellipse(alpha, 0.60, 0.56, 0.11, 0.25, 1.1)
+    alpha *= 0.60 + rect_noise(w2, h2, 14122, [(17, 0.6), (61, 0.4)]) * 0.40
+    rgb = np.zeros((h2, w2, 3), dtype=np.float32) + 10.0
+    save_rgba(rgb, np.clip(alpha, 0, 0.58), "round14_pedestrian_foot_contact.png", 0.45)
+
+    w2, h2 = size, size // 4
+    alpha = np.zeros((h2, w2), dtype=np.float32)
+    for cx in (0.16, 0.30, 0.70, 0.84):
+        for cy in (0.25, 0.75):
+            alpha = soft_ellipse(alpha, cx, cy, 0.050, 0.105, 1.05)
+    yyb = np.arange(h2, dtype=np.float32) / h2
+    rail_band = (np.exp(-((yyb - 0.25) / 0.12) ** 2) + np.exp(-((yyb - 0.75) / 0.12) ** 2))[:, None] * 0.09
+    alpha += rail_band * rect_noise(w2, h2, 14123, [(7, 0.58), (31, 0.42)])
+    alpha *= 0.62 + rect_noise(w2, h2, 14124, [(23, 0.6), (83, 0.4)]) * 0.38
+    rgb = np.zeros((h2, w2, 3), dtype=np.float32) + 8.0
+    save_rgba(rgb, np.clip(alpha, 0, 0.56), "round14_train_bogie_contact.png", 0.5)
+
+    w2, h2 = size, size // 4
+    yy, xx = np.mgrid[0:h2, 0:w2].astype(np.float32)
+    yn = yy / h2
+    foundation = np.clip((0.60 - yn) / 0.42, 0.0, 1.0) ** 1.6
+    streak_src = rect_noise(w2, h2, 14125, [(5, 0.55), (23, 0.45)])
+    streaks = np.clip((streak_src - 0.52) * 2.7, 0.0, 1.0) * np.clip((0.95 - yn) * 1.2, 0.0, 1.0)
+    alpha = foundation * 0.34 + streaks * 0.30
+    alpha *= 0.56 + rect_noise(w2, h2, 14126, [(29, 0.6), (89, 0.4)]) * 0.44
+    rgb = np.zeros((h2, w2, 3), dtype=np.float32)
+    rgb[:, :, 0] = 31
+    rgb[:, :, 1] = 24
+    rgb[:, :, 2] = 17
+    save_rgba(rgb, np.clip(alpha, 0, 0.60), "round14_architecture_drip_contact.png", 0.55)
+
+    # ------------------------------------------------------------------
+    # Weathered balcony/veranda paint, hanging plant alpha atlas and delineator post.
+    # These support irregular physical streetfront occluders and right-edge detail at
+    # close range without copying any signage/artwork.
+    # ------------------------------------------------------------------
+    grain = tileable_fbm(size, [(5, 0.48), (21, 0.33), (73, 0.19)], seed=14130)
+    plaster = np.zeros((size, size, 3), dtype=np.float32)
+    plaster[:, :, 0] = 128 + grain * 28
+    plaster[:, :, 1] = 113 + grain * 23
+    plaster[:, :, 2] = 91 + grain * 18
+    yy_p, _xx_p = np.mgrid[0:size, 0:size].astype(np.float32)
+    yn_p = yy_p / size
+    stain = np.clip((tileable_fbm(size, [(3, 0.55), (13, 0.45)], seed=14131) - 0.58) * 2.8, 0.0, 1.0)
+    vertical = tileable_fbm(size, [(31, 0.62), (97, 0.38)], seed=14132)
+    stain *= np.clip(vertical * 0.8 + yn_p * 0.35 - 0.1, 0.0, 1.0)
+    plaster *= (1.0 - stain[:, :, None] * 0.32)
+    paint_chip = np.clip((tileable_fbm(size, [(19, 0.55), (61, 0.45)], seed=14133) - 0.68) * 4.0, 0.0, 1.0)
+    plaster = plaster * (1.0 - paint_chip[:, :, None] * 0.22) + np.array([92.0, 77.0, 58.0])[None, None, :] * paint_chip[:, :, None] * 0.22
+    save_rgb_arr(plaster, "round14_balcony_grime_paint.png")
+    Image.fromarray(height_to_normal(np.clip(grain * 0.7 + stain * 0.3, 0, 1), strength=1.7), mode="RGB").save(
+        OUT_DIR / "round14_balcony_grime_paint_normal.png", format="PNG", optimize=True)
+
+    # Procedural trailing broadleaf/vine cluster.  Large leaves and overlapping stems
+    # reduce alpha shimmer compared with grass-card-like thin isolated blades.
+    rng = np.random.default_rng(14134)
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(img)
+    for vine in range(13):
+        x0 = size * (0.12 + vine * 0.062 + float(rng.uniform(-0.025, 0.025)))
+        length = size * float(rng.uniform(0.32, 0.72))
+        phase = float(rng.uniform(0, math.tau))
+        pts = []
+        for k in range(24):
+            t = k / 23
+            x = x0 + math.sin(t * math.tau * 0.7 + phase) * size * 0.025 + t * size * float(rng.uniform(-0.018, 0.018))
+            y = size * 0.05 + t * length
+            pts.append((x, y))
+        stem_col = (52, 72, 34, 230)
+        dr.line(pts, fill=stem_col, width=max(2, size // 256))
+        for k in range(5, 23, 3):
+            x, y = pts[k]
+            side = -1 if (k + vine) % 2 else 1
+            lw = size * float(rng.uniform(0.028, 0.052))
+            lh = lw * float(rng.uniform(1.45, 2.15))
+            angle = float(rng.uniform(-0.45, 0.45)) + side * 0.55
+            leaf = Image.new("RGBA", (int(lw * 2.4), int(lh * 1.5)), (0, 0, 0, 0))
+            ld = ImageDraw.Draw(leaf)
+            green = (
+                int(54 + rng.uniform(-10, 22)), int(82 + rng.uniform(-12, 24)), int(34 + rng.uniform(-8, 14)), 245)
+            ld.ellipse([lw * 0.18, lh * 0.12, lw * 2.15, lh * 1.30], fill=green)
+            ld.line([lw * 1.16, lh * 0.15, lw * 1.16, lh * 1.25], fill=(31, 52, 24, 190), width=max(1, size // 512))
+            leaf = leaf.rotate(math.degrees(angle), resample=Image.Resampling.BICUBIC, expand=True)
+            img.alpha_composite(leaf, (int(x - leaf.width / 2 + side * lw * 0.45), int(y - leaf.height / 2)))
+    arr_i = np.asarray(img, dtype=np.float32)
+    yy2, xx2 = np.mgrid[0:size, 0:size].astype(np.float32)
+    edge = np.clip(np.minimum.reduce([xx2, size - 1 - xx2, yy2]) / (size * 0.035), 0.0, 1.0)
+    arr_i[:, :, 3] *= edge
+    Image.fromarray(arr_i.astype(np.uint8), mode="RGBA").save(OUT_DIR / "round14_hanging_plants.png", format="PNG", optimize=True)
+
+    w3, h3 = 256, 512
+    post = np.zeros((h3, w3, 4), dtype=np.float32)
+    post[:, :, 3] = 255
+    yy3, xx3 = np.mgrid[0:h3, 0:w3].astype(np.float32)
+    stripe = ((yy3 / h3 * 5.0 + xx3 / w3 * 0.18) % 1.0) < 0.48
+    post[:, :, 0] = 210
+    post[:, :, 1] = 210
+    post[:, :, 2] = 202
+    post[stripe, 0] = 178
+    post[stripe, 1] = 28
+    post[stripe, 2] = 22
+    grime = reshape_tileable_noise(tileable_fbm(512, [(5, 0.55), (23, 0.45)], seed=14135), w3, h3)
+    post[:, :, :3] *= (0.80 + grime[:, :, None] * 0.24)
+    post[:, :, 3] = 255
+    Image.fromarray(np.clip(post, 0, 255).astype(np.uint8), mode="RGBA").save(OUT_DIR / "round14_delineator_stripes.png", format="PNG", optimize=True)
+
+    configure_world_texture_imports()
+    print("[texture_gen] Round-14 rock/shoulder/contact/architecture-edge inputs written.")
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"[texture_gen] Generating PBR world textures into {OUT_DIR} ...")
@@ -5202,6 +5449,7 @@ def main() -> None:
     generate_round11_environment_inputs(1024)
     generate_round12_environment_inputs(1024)
     generate_round13_environment_inputs(1024)
+    generate_round14_environment_inputs(1024)
     generate_road_sign_a3(1024, 512)
     generate_bus_stop_sign(512, 1024)
     configure_world_texture_imports()

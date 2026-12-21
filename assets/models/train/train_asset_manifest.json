@@ -6,6 +6,7 @@
   "round10_material_work": "mean-preserving side-panel weathering, stronger bogie/roof grime contrast, high-pass paint detail recovery, roughness variation and reinforced normal-map response baked for railway-camera readability",
   "round11_material_work": "scan-normal-derived panel/door/bogie crevice occlusion baked into albedo and ORM, warm oily seam residue, reinforced authored normal relief, restrained patchy clearcoat response and continued exposure-safe paint weathering",
   "round12_material_work": "stronger coherent rain-wash/dust variation, deeper scan-derived seam occlusion in albedo and ORM, reinforced authored normal relief, tighter dielectric paint clearcoat, and transparent glass with a restrained residual sky-reflection lift so windows retain interior depth instead of giant black rectangles",
+  "round14_material_work": "world-face-aware procedural Sri Lankan waist stripes, dark number panels, red/ivory lower-end warning chevrons, oily lower-frame and bogie shading, subtle roof-equipment value separation, stronger scan-derived crevice occlusion and satin dielectric locomotive clearcoat; no copied railway livery artwork",
   "outputs": {
     "assets/models/train/diesel_locomotive.glb": {
       "kind": "detailed grimy diesel locomotive LOD0",
@@ -24,7 +25,7 @@
         "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
       },
       "verification": {
-        "bytes": 10265232,
+        "bytes": 10193920,
         "extents_xyz": [
           3.3791,
           4.6602,
@@ -63,7 +64,7 @@
         "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
       },
       "verification": {
-        "bytes": 9798240,
+        "bytes": 9696508,
         "extents_xyz": [
           2.8387,
           3.88,

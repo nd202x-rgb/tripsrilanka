@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://d1vq05ttjy6lx"
+path="res://.godot/imported/rock_cutting_embankment_round14_b_2.png-5fbed0b8f89513f64fa3ac380a2d24df.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "464717542a2a4117426e294a89d53854"
+}
+
+[deps]
+
+source_file="res://assets/models/environment/rock_cutting_embankment_round14_b_2.png"
+dest_files=["res://.godot/imported/rock_cutting_embankment_round14_b_2.png-5fbed0b8f89513f64fa3ac380a2d24df.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

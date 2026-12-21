@@ -473,10 +473,25 @@ func _build_crossing_furniture() -> void:
 
 
 func _add_train_contact_strips(train_part: Node3D) -> void:
-	# Persistent wheel/rail local occlusion for the detailed consist.  Unlike a
-	# painted cast shadow these narrow procedural alpha strips stay centred on
-	# the two wheel lines and move with the train, grounding bogies in the GL
-	# renderer where screen-space AO is unavailable.
+	# Persistent wheel/rail local occlusion for the detailed consist.  Round-14
+	# uses discrete pressure-shaped bogie patches rather than a continuous dark
+	# rail strip: two patches per vehicle sit at the real truck/wheelset zones and
+	# move with the train, while the weak oily film still bridges the rail seat.
+	var round14_path := "res://assets/models/environment/train_bogie_pressure_contact_round14.glb"
+	if train_part != null and ResourceLoader.exists(round14_path):
+		var round14_packed: PackedScene = load(round14_path) as PackedScene
+		if round14_packed != null:
+			for bogie_z: float in [-6.35, 6.35]:
+				var bogie_contact: Node3D = round14_packed.instantiate() as Node3D
+				if bogie_contact == null:
+					continue
+				bogie_contact.name = "TrainBogiePressureContact"
+				bogie_contact.rotation.y = PI * 0.5
+				bogie_contact.position = Vector3(0.0, 0.392, bogie_z)
+				train_part.add_child(bogie_contact)
+			return
+	# Fallback continuous/narrow procedural alpha strips stay centred on the two
+	# wheel lines for older generated assets if the round-14 receiver is missing.
 	var path := "res://assets/models/environment/train_rail_pressure_contact_card_round12.glb"
 	if not ResourceLoader.exists(path):
 		path = "res://assets/models/environment/train_bogie_contact_shadow_strip_round8.glb"

@@ -812,6 +812,21 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
         cloth_detail = high_pass * 1.62
         cloth_detail -= float(cloth_detail[pale_cloth > 0].mean()) if np.any(pale_cloth > 0) else 0.0
         arr += (weave + cloth_detail)[:, :, None] * pale_cloth[:, :, None] * .88
+        # Round-14 asset-level crowd variety: shift only chromatic woven garment
+        # islands by a small deterministic amount per scan.  Skin-like warm
+        # texels are excluded, so faces/hands keep their CC0 scan complexion
+        # while shirts, saris and trousers no longer repeat as identical cloth
+        # colors across foreground pedestrians.  The shift is restrained and
+        # mean-preserving, not a costume recolor or copied artwork.
+        rr0, gg0, bb0 = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+        chroma0 = arr.max(axis=2) - arr.min(axis=2)
+        skin0 = (rr0 > gg0 * 1.04) & (gg0 > bb0 * 1.015) & (luma_before_detail > 48.0) & (luma_before_detail < 218.0)
+        garment0 = (chroma0 > 28.0) & (luma_before_detail > 34.0) & ~skin0
+        if np.any(garment0):
+            variant_phase = (seed % 17) / 16.0 - .5
+            shift = np.array((variant_phase * 10.0, -variant_phase * 5.0, -variant_phase * 8.0), dtype=np.float32)
+            arr[garment0] += shift[None, :]
+            arr[garment0] *= (.965 + .035 * ((seed % 5) / 4.0))
 
     # Bake scan-derived panel-gap occlusion into the albedo.  The Mint scans
     # carry authentic door/hood/window-panel breaks in their normal maps, but in
@@ -976,6 +991,15 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
             dust_alpha *= 1.45
         dust_col = np.array((96.0, 78.0, 55.0), dtype=np.float32)
         arr = arr * (1.0 - dust_alpha[:, :, None]) + dust_col[None, None, :] * dust_alpha[:, :, None]
+        # Tire sidewalls and black lower trim were excluded by the paintable
+        # luminance gate, leaving visually clean plastic/rubber meeting the road.
+        # Add a separate very restrained warm dust film only to dark low-chroma
+        # texels inside the object-space lower-body mask; contact patches stay
+        # geometric and this does not change albedo globally.
+        tire_or_trim = (luma_now > 16.0) & (luma_now < 72.0) & (chroma_now < 38.0)
+        rubber_alpha = lower_dust_mask * tire_or_trim.astype(np.float32) * np.clip(.085 + broad * .025, 0.0, .13)
+        rubber_dust = np.array((74.0, 61.0, 44.0), dtype=np.float32)
+        arr = arr * (1.0 - rubber_alpha[:, :, None]) + rubber_dust[None, None, :] * rubber_alpha[:, :, None]
     if geometry_edge_mask is not None:
         luma_edge = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
         chroma_edge = arr.max(axis=2) - arr.min(axis=2)
@@ -1041,9 +1065,9 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
         mid_neutral = (luma > 58.0) & (luma < 194.0) & (chroma_range < 62.0)
         if mid_neutral.shape != (mh, mw):
             mid_neutral = np.asarray(Image.fromarray(mid_neutral.astype(np.uint8) * 255, "L").resize((mw, mh), Image.Resampling.NEAREST)) > 0
-        ma[:, :, 1][mid_neutral] -= 18.0
+        ma[:, :, 1][mid_neutral] -= 23.0
         ma[:, :, 2][mid_neutral] = np.minimum(ma[:, :, 2][mid_neutral], 24.0)
-        ma[:, :, 0][mid_neutral] -= 3.0
+        ma[:, :, 0][mid_neutral] -= 5.0
         # Bright vehicle paint is a thin clearcoat over a diffuse base, not a
         # polished plastic mirror.  GL Compatibility cannot supply meaningful
         # environment reflections, so overly smooth bright paint collapses into
@@ -1206,9 +1230,19 @@ def enhance_vehicle_materials(path: Path, albedo: float = 0.94) -> None:
         if mat.pbrMetallicRoughness is None:
             mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
         pbr = mat.pbrMetallicRoughness
-        pbr.baseColorFactor = [albedo, albedo, albedo, 1.0]
-        pbr.metallicFactor = 1.0
-        pbr.roughnessFactor = 1.0
+        if (mat.name or "") == "WheelRimAlloyDetail":
+            # The split rim/lug detail is a solid procedural material rather
+            # than part of the fused scan atlas.  Inheriting the vehicle-wide
+            # neutral factors made it near-white, fully metallic and fully
+            # rough—simultaneously chalky and toy-like.  Give it actual satin
+            # alloy response while leaving the textured body scan untouched.
+            pbr.baseColorFactor = [0.34, 0.37, 0.41, 1.0]
+            pbr.metallicFactor = 0.68
+            pbr.roughnessFactor = 0.31
+        else:
+            pbr.baseColorFactor = [albedo, albedo, albedo, 1.0]
+            pbr.metallicFactor = 1.0
+            pbr.roughnessFactor = 1.0
         mat.emissiveTexture = None
         mat.emissiveFactor = [0.0, 0.0, 0.0]
     gltf.save(str(path))

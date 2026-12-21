@@ -27,7 +27,7 @@ import io
 import numpy as np
 import pygltflib
 import trimesh
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STAGING = Path("/home/ubuntu/cc0_graphics_staging/dequantized")
@@ -185,7 +185,7 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
                 # tighter clearcoat response so warm low-angle key light can
                 # separate panels, railings and roof equipment physically.
                 pbr.metallicFactor = 0.055
-                pbr.roughnessFactor = 0.45
+                pbr.roughnessFactor = 0.40
             if mat.normalTexture is not None:
                 # Strong enough for bogie ribs, access panels and roof gear to
                 # survive the distant railway framing, still within the scan's
@@ -201,23 +201,23 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
             # the consist read like clean extruded boxes.
             ext = dict(mat.extensions or {})
             ext["KHR_materials_clearcoat"] = {
-                "clearcoatFactor": .12 if "metro" in name else .16,
-                "clearcoatRoughnessFactor": .38 if "metro" in name else .30,
+                "clearcoatFactor": .12 if "metro" in name else .20,
+                "clearcoatRoughnessFactor": .38 if "metro" in name else .24,
             }
             mat.extensions = ext
         elif name == "glass":
             # Lift the nearly black window factors and use true transparency so
             # cab/interior structure and reflections remain visible instead of a
             # black slab in Compatibility mode.
-            pbr.baseColorFactor = [0.25, 0.36, 0.40, 0.30]
+            pbr.baseColorFactor = [0.16, 0.25, 0.29, 0.42]
             # Glazing is dielectric: Forward+ Fresnel/environment response supplies
             # reflections without metalness or opaque-black Compatibility tricks.
             # A very small blue-grey residual emission approximates the otherwise
             # missing GL sky reflection just enough to keep window edges separate
             # while alpha still reveals cab/interior structure.
             pbr.metallicFactor = 0.0
-            pbr.roughnessFactor = 0.042
-            mat.emissiveFactor = [0.010, 0.016, 0.020]
+            pbr.roughnessFactor = 0.11
+            mat.emissiveFactor = [0.004, 0.008, 0.010]
             mat.alphaMode = "BLEND"
             mat.doubleSided = True
             # GL Compatibility screen-space transmission can resolve to a
@@ -235,11 +235,13 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
         elif name == "lamp":
             # Lamps must read as small lens elements rather than blown white
             # orbs in 720p evidence.  Keep a warm filament core below clipping.
-            pbr.baseColorFactor = [0.58, 0.55, 0.43, 1.0]
-            pbr.roughnessFactor = 0.16
-            mat.emissiveFactor = [0.46, 0.40, 0.29]
+            pbr.baseColorFactor = [0.22, 0.20, 0.16, 1.0]
+            pbr.roughnessFactor = 0.24
+            mat.emissiveFactor = [0.075, 0.062, 0.038]
         elif name == "red":
-            mat.emissiveFactor = [0.24, 0.006, 0.004]
+            pbr.baseColorFactor = [0.18, 0.006, 0.006, 1.0]
+            pbr.roughnessFactor = 0.24
+            mat.emissiveFactor = [0.105, 0.004, 0.003]
         elif name in ("screen", "beacon"):
             mat.emissiveFactor = [v * 0.55 for v in (mat.emissiveFactor or [0.2, 0.2, 0.2])]
         elif name == "ceiling":
@@ -342,18 +344,18 @@ def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Imag
     # Round-10: increase coherent low-frequency wash contrast enough to survive
     # the railway-camera viewing distance.  The previous values were correct in
     # the atlas but mipmapped back into an almost uniform green/silver wall.
-    weather = np.clip(1.0 + broad * .108 + wash * .072 + fine * .020, .78, 1.22)
+    weather = np.clip(1.0 + broad * .034 + wash * .024 + fine * .006, .90, 1.10)
     # Dust is sparse and tonal rather than a uniform black overlay.  Negative
     # broad-noise areas become slightly dirtier, imitating rain/wash accumulation.
-    dust_alpha = np.clip((-broad - .11) * .170 + np.clip(wash, 0.0, None) * .085, 0.0, .44)
+    dust_alpha = np.clip((-broad - .11) * .052 + np.clip(wash, 0.0, None) * .026, 0.0, .18)
 
     if locomotive:
         # Mint/teal locomotive paint in the corrected atlas.  Exclude yellow
         # railings/stripes and very dark mechanical regions with tight ratios.
         mask = (g > r * 1.10) & (g > b * 1.035) & (g > 38.0) & (r < 135.0) & (b < 135.0)
-        target = np.array((43.0, 86.0, 61.0), dtype=np.float32)
+        target = np.array((32.0, 70.0, 49.0), dtype=np.float32)
         dust = np.array((54.0, 47.0, 33.0), dtype=np.float32)
-        shade_lo, shade_hi = .46, 1.40
+        shade_lo, shade_hi = .40, 1.50
     else:
         # Bright neutral passenger-car paint only; blue-grey glazing and black
         # window rectangles are below the luminance gate while yellow/blue trim
@@ -400,6 +402,20 @@ def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Imag
             alpha_flat_n = (dust_alpha * .48)[neutral][:, None]
             arr[neutral] = painted_n[neutral] * (1.0 - alpha_flat_n) + steel_dust[None, :] * alpha_flat_n
 
+    if locomotive:
+        # Original scan railings/warning paint are valid Sri Lankan yellow, but
+        # their extracted saturation is almost fluorescent under warm key light.
+        # Bind a modest portion toward aged ochre while preserving luminance;
+        # the procedural waist/end livery is added later and is not affected.
+        rr, gg, bb = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+        yellow_scan = (rr > 92.0) & (gg > 72.0) & (bb < 105.0) & (rr > gg * 1.015)
+        if np.count_nonzero(yellow_scan) > 64:
+            yellow_luma = rr[yellow_scan] * .2126 + gg[yellow_scan] * .7152 + bb[yellow_scan] * .0722
+            med_y = max(1.0, float(np.median(yellow_luma)))
+            shade_y = np.clip(yellow_luma / med_y, .58, 1.34)
+            ochre = np.array((166.0, 126.0, 35.0), dtype=np.float32)[None, :] * shade_y[:, None]
+            arr[yellow_scan] = arr[yellow_scan] * .70 + ochre * .30
+
     # Recover fine scan/panel edges after hue binding.  Besides ordinary
     # unsharp masking, amplify the existing high-pass luminance component inside
     # paint/metal regions.  This makes real rivet lines, hatch seams, vents,
@@ -445,6 +461,319 @@ def _scan_relief_occlusion_mask(img: Image.Image) -> np.ndarray:
     return np.asarray(Image.fromarray((mask * 255.0).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(.38)), dtype=np.float32) / 255.0
 
 
+def _rasterize_uv_faces(
+    overlay: Image.Image,
+    mesh: trimesh.Trimesh,
+    face_indices: np.ndarray,
+    color: tuple[int, int, int],
+    alpha: int,
+) -> int:
+    """Rasterize selected world-space mesh faces into the train's CC0 UV atlas.
+
+    Faces are small in the LOD0 body scan, so centroid-selected bands produce
+    physically aligned painted stripes/chevrons without copying any external
+    livery artwork.  UV-seam triangles that span half the atlas are skipped.
+    """
+    visual = getattr(mesh, "visual", None)
+    uv = getattr(visual, "uv", None)
+    if uv is None or len(uv) != len(mesh.vertices) or not len(face_indices):
+        return 0
+    w, h = overlay.size
+    draw = ImageDraw.Draw(overlay, "RGBA")
+    count = 0
+    fill = color + (int(alpha),)
+    for face in mesh.faces[face_indices]:
+        pts: list[tuple[float, float]] = []
+        for vertex_index in face:
+            u, v = uv[int(vertex_index)]
+            pts.append((float(u % 1.0) * (w - 1), float(1.0 - (v % 1.0)) * (h - 1)))
+        if max(p[0] for p in pts) - min(p[0] for p in pts) > w * .5:
+            continue
+        if max(p[1] for p in pts) - min(p[1] for p in pts) > h * .5:
+            continue
+        draw.polygon(pts, fill=fill)
+        count += 1
+    return count
+
+
+def _rasterize_uv_worldmask(
+    overlay_arr: np.ndarray,
+    mesh: trimesh.Trimesh,
+    face_indices: np.ndarray,
+    color: tuple[int, int, int],
+    alpha: int,
+    mask_func,
+) -> int:
+    """Rasterize a world-space predicate into UV space with barycentric clipping.
+
+    Centroid-only face fills can turn one large sidewall triangle into a solid
+    yellow slab even when only a narrow band of it crosses the waistline.  This
+    rasterizer interpolates the actual world position of every covered texel,
+    so stripe edges remain continuous at their intended physical heights across
+    both small scan triangles and large planar shell triangles.  It is still
+    wholly procedural paint masking; no external artwork is copied.
+    """
+    visual = getattr(mesh, "visual", None)
+    uv = getattr(visual, "uv", None)
+    if uv is None or len(uv) != len(mesh.vertices) or not len(face_indices):
+        return 0
+    h, w = overlay_arr.shape[:2]
+    touched = 0
+    for face in mesh.faces[face_indices]:
+        raw_pts: list[tuple[float, float]] = []
+        for vertex_index in face:
+            u, v = uv[int(vertex_index)]
+            raw_pts.append((float(u % 1.0) * (w - 1), float(1.0 - (v % 1.0)) * (h - 1)))
+        xs = [pt[0] for pt in raw_pts]
+        ys = [pt[1] for pt in raw_pts]
+        if max(xs) - min(xs) > w * .5 or max(ys) - min(ys) > h * .5:
+            continue
+        x1, y1 = raw_pts[0]
+        x2, y2 = raw_pts[1]
+        x3, y3 = raw_pts[2]
+        den = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3)
+        if abs(den) < 1e-7:
+            continue
+        min_x = max(0, int(np.floor(min(xs))))
+        max_x = min(w - 1, int(np.ceil(max(xs))))
+        min_y = max(0, int(np.floor(min(ys))))
+        max_y = min(h - 1, int(np.ceil(max(ys))))
+        if min_x > max_x or min_y > max_y:
+            continue
+        px, py = np.meshgrid(
+            np.arange(min_x, max_x + 1, dtype=np.float32) + .5,
+            np.arange(min_y, max_y + 1, dtype=np.float32) + .5,
+        )
+        l1 = ((y2 - y3) * (px - x3) + (x3 - x2) * (py - y3)) / den
+        l2 = ((y3 - y1) * (px - x3) + (x1 - x3) * (py - y3)) / den
+        l3 = 1.0 - l1 - l2
+        inside = (l1 >= -1e-4) & (l2 >= -1e-4) & (l3 >= -1e-4)
+        if not np.any(inside):
+            continue
+        wp = mesh.vertices[face]
+        wx = l1 * wp[0, 0] + l2 * wp[1, 0] + l3 * wp[2, 0]
+        wy = l1 * wp[0, 1] + l2 * wp[1, 1] + l3 * wp[2, 1]
+        wz = l1 * wp[0, 2] + l2 * wp[1, 2] + l3 * wp[2, 2]
+        valid = inside & mask_func(wx, wy, wz)
+        if not np.any(valid):
+            continue
+        xi = px[valid].astype(np.int32)
+        yi = py[valid].astype(np.int32)
+        overlay_arr[yi, xi, 0:3] = color
+        overlay_arr[yi, xi, 3] = int(alpha)
+        touched += 1
+    return touched
+
+
+def _apply_sri_lankan_livery_structure(img: Image.Image, glb_path: Path, locomotive: bool) -> Image.Image:
+    """Bake restrained Sri Lankan train livery structure into the CC0 atlas.
+
+    The tevy scan is geometrically detailed, but its broad locomotive sidewalls
+    still read as one washed green wall.  Rather than adding more noise, select
+    actual exterior side/end faces in world space and rasterize manufactured
+    livery features back into their own UV islands: a cream/gold waist band,
+    small dark number panels, red/ivory lower-end warning chevrons and oily
+    lower-frame/bogie darkening.  All shapes are procedural and blended at
+    limited alpha so scan-authored doors, seams, vents and grime remain visible.
+    """
+    try:
+        scene = trimesh.load(str(glb_path), force="scene")
+    except Exception as exc:  # pragma: no cover - defensive build logging
+        print(f"[train] livery-structure geometry load skipped: {exc}")
+        return img
+    base = img.convert("RGBA")
+    overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    painted = 0
+
+    def transformed_mesh(geometry_name: str) -> trimesh.Trimesh | None:
+        for graph_node in scene.graph.nodes_geometry:
+            xf, name = scene.graph[graph_node]
+            if name == geometry_name:
+                mesh = scene.geometry[name].copy()
+                mesh.apply_transform(np.asarray(xf))
+                return mesh
+        return None
+
+    def world_normals(mesh: trimesh.Trimesh, geometry_name: str) -> np.ndarray:
+        for graph_node in scene.graph.nodes_geometry:
+            xf, name = scene.graph[graph_node]
+            if name == geometry_name:
+                rot = np.asarray(xf)[:3, :3]
+                n = mesh.face_normals @ rot.T
+                return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
+        return mesh.face_normals
+
+    body = transformed_mesh("body")
+    if body is not None:
+        centers = body.triangles_center
+        normals = world_normals(body, "body")
+        side_faces = (np.abs(centers[:, 0]) > 1.24) & (np.abs(normals[:, 0]) > .42) & (np.abs(centers[:, 2]) < 9.18)
+        overlay_arr = np.asarray(overlay).copy()
+        body_tri_y = body.vertices[body.faces][:, :, 1]
+        tri_min_y = body_tri_y.min(axis=1)
+        tri_max_y = body_tri_y.max(axis=1)
+
+        def overlap_faces(lo: float, hi: float) -> np.ndarray:
+            return np.flatnonzero(side_faces & (tri_min_y < hi) & (tri_max_y > lo))
+
+        if locomotive:
+            # Continuous manufactured waist stripe below the window line plus
+            # a thinner cream upper pinstripe.  Barycentric world-height masks
+            # clip the paint inside each triangle, so a large planar shell face
+            # can never become one solid yellow slab.
+            # Place the manufactured waist band above the walkway handrail,
+            # just below the vent/grille line.  The earlier 1.34–1.57 m band was
+            # physically hidden behind the railings/footboards in broadside view.
+            waist_candidates = overlap_faces(2.03, 2.26)
+            painted += _rasterize_uv_worldmask(
+                overlay_arr, body, waist_candidates, (198, 151, 48), 112,
+                lambda x, y, z: (y > 2.03) & (y < 2.26),
+            )
+            pin_candidates = overlap_faces(2.26, 2.34)
+            painted += _rasterize_uv_worldmask(
+                overlay_arr, body, pin_candidates, (232, 216, 154), 105,
+                lambda x, y, z: (y >= 2.26) & (y < 2.34),
+            )
+            # Oily lower frame and footboard edges, restrained enough to avoid
+            # the soot-like black patches rejected in prior rounds.
+            lower_candidates = overlap_faces(.34, .92)
+            painted += _rasterize_uv_worldmask(
+                overlay_arr, body, lower_candidates, (35, 31, 25), 70,
+                lambda x, y, z: (y > .34) & (y < .92),
+            )
+        else:
+            # Passenger cars receive a slimmer service stripe and lower dust
+            # shading; their pale scan body otherwise reads as clean extrusion.
+            waist_candidates = overlap_faces(1.46, 1.62)
+            painted += _rasterize_uv_worldmask(
+                overlay_arr, body, waist_candidates, (196, 151, 45), 92,
+                lambda x, y, z: (y > 1.46) & (y < 1.62),
+            )
+            lower_candidates = overlap_faces(.30, .82)
+            painted += _rasterize_uv_worldmask(
+                overlay_arr, body, lower_candidates, (68, 56, 39), 36,
+                lambda x, y, z: (y > .30) & (y < .82),
+            )
+        overlay = Image.fromarray(overlay_arr, "RGBA")
+
+        # End faces: red/ivory warning chevrons low on the locomotive nose and
+        # rear, plus small dark number/plate panels above them.  Face-centroid
+        # chevron phases follow real diagonal painted-sheet layout but are
+        # wholly procedural geometric bands.
+        end_faces = (np.abs(normals[:, 2]) > .16) & (np.abs(centers[:, 2]) > 8.45) & (np.abs(centers[:, 0]) < 1.52)
+        low_end_candidates = np.flatnonzero(end_faces & (tri_min_y < .96) & (tri_max_y > .44))
+        if locomotive and len(low_end_candidates):
+            overlay_arr = np.asarray(overlay).copy()
+
+            def low_end_mask(x, y, z):
+                return (y > .44) & (y < .96) & (np.abs(x) < 1.08)
+
+            def red_chevron_mask(x, y, z):
+                direction = np.sign(z)
+                direction[direction == 0.0] = 1.0
+                phase = ((x * 1.20 + y * 1.85 * direction) / .96) % 2.0
+                return low_end_mask(x, y, z) & (phase < 1.0)
+
+            def ivory_chevron_mask(x, y, z):
+                direction = np.sign(z)
+                direction[direction == 0.0] = 1.0
+                phase = ((x * 1.20 + y * 1.85 * direction) / .96) % 2.0
+                return low_end_mask(x, y, z) & (phase >= 1.0)
+
+            painted += _rasterize_uv_worldmask(overlay_arr, body, low_end_candidates, (58, 55, 43), 168, low_end_mask)
+            painted += _rasterize_uv_worldmask(overlay_arr, body, low_end_candidates, (92, 17, 17), 66, red_chevron_mask)
+            painted += _rasterize_uv_worldmask(overlay_arr, body, low_end_candidates, (158, 150, 128), 46, ivory_chevron_mask)
+            plate_candidates = np.flatnonzero(end_faces & (tri_min_y < 2.76) & (tri_max_y > 2.42))
+            painted += _rasterize_uv_worldmask(
+                overlay_arr, body, plate_candidates, (28, 28, 25), 142,
+                lambda x, y, z: (y > 2.42) & (y < 2.68) & (np.abs(x) < .34),
+            )
+            painted += _rasterize_uv_worldmask(
+                overlay_arr, body, plate_candidates, (218, 183, 73), 100,
+                lambda x, y, z: (y >= 2.68) & (y < 2.75) & (np.abs(x) < .37),
+            )
+            overlay = Image.fromarray(overlay_arr, "RGBA")
+
+            # The visually dominant candy-striped field in near-end views is the
+            # sloped/horizontal nose walkway, not the vertical end cap: its face
+            # normals point mostly upward, so the end-face pass above correctly
+            # leaves it alone.  Suppress that scan-authored hazard paint with a
+            # translucent oily olive manufactured coating, then reintroduce only
+            # muted low-alpha diagonal bands.  This targets the exact surface the
+            # round-14 probe criticised while retaining scan grime through the
+            # coating.
+            nose_top_faces = (
+                (normals[:, 1] > .35)
+                & (np.abs(centers[:, 2]) > 7.35)
+                & (centers[:, 1] > .58)
+                & (centers[:, 1] < 2.55)
+                & (np.abs(centers[:, 0]) < 1.52)
+            )
+            nose_candidates = np.flatnonzero(nose_top_faces)
+            if len(nose_candidates):
+                overlay_arr = np.asarray(overlay).copy()
+
+                def nose_top_mask(x, y, z):
+                    return (y > .50) & (y < 2.58) & (np.abs(x) < 1.48) & (np.abs(z) > 7.25)
+
+                def nose_red_mask(x, y, z):
+                    direction = np.sign(z)
+                    direction[direction == 0.0] = 1.0
+                    phase = ((x * 1.15 + z * .34 * direction) / 1.05) % 2.0
+                    return nose_top_mask(x, y, z) & (phase < 1.0)
+
+                def nose_ivory_mask(x, y, z):
+                    direction = np.sign(z)
+                    direction[direction == 0.0] = 1.0
+                    phase = ((x * 1.15 + z * .34 * direction) / 1.05) % 2.0
+                    return nose_top_mask(x, y, z) & (phase >= 1.0)
+
+                painted += _rasterize_uv_worldmask(overlay_arr, body, nose_candidates, (56, 53, 42), 162, nose_top_mask)
+                painted += _rasterize_uv_worldmask(overlay_arr, body, nose_candidates, (88, 18, 18), 42, nose_red_mask)
+                painted += _rasterize_uv_worldmask(overlay_arr, body, nose_candidates, (150, 143, 122), 28, nose_ivory_mask)
+                overlay = Image.fromarray(overlay_arr, "RGBA")
+        if locomotive:
+            # Continue the side waist band across the cab/end face.  The curved
+            # nose transitions mean the end selection must reach z=8.45 m rather
+            # than only the perfectly flat extreme cap; barycentric clipping keeps
+            # this a narrow manufactured band rather than another colored slab.
+            overlay_arr = np.asarray(overlay).copy()
+            end_band_candidates = np.flatnonzero(end_faces & (tri_min_y < 2.34) & (tri_max_y > 2.03))
+            painted += _rasterize_uv_worldmask(
+                overlay_arr, body, end_band_candidates, (198, 151, 48), 96,
+                lambda x, y, z: (y > 2.03) & (y < 2.26) & (np.abs(x) < 1.48),
+            )
+            painted += _rasterize_uv_worldmask(
+                overlay_arr, body, end_band_candidates, (232, 216, 154), 92,
+                lambda x, y, z: (y >= 2.26) & (y < 2.34) & (np.abs(x) < 1.48),
+            )
+            overlay = Image.fromarray(overlay_arr, "RGBA")
+
+        # Roof equipment gets a subtle cool/dusty value separation rather than
+        # more high-frequency mottling, helping fans/hatches read in broadside views.
+        roof_kit = (centers[:, 1] > 3.35) & (np.abs(centers[:, 2]) < 8.9) & (np.abs(normals[:, 1]) < .93)
+        painted += _rasterize_uv_faces(overlay, body, np.flatnonzero(roof_kit), (43, 50, 43), 24 if locomotive else 16)
+
+    # Bogies and exposed running gear: oily darkening concentrated on structural
+    # frames while preserving the scan's spring/bolt luminance detail underneath.
+    for bogie_name in ("bogie_front_mesh", "bogie_rear_mesh"):
+        bogie = transformed_mesh(bogie_name)
+        if bogie is None:
+            continue
+        centers = bogie.triangles_center
+        frame = centers[:, 1] < 1.12
+        painted += _rasterize_uv_faces(overlay, bogie, np.flatnonzero(frame), (29, 27, 22), 108 if locomotive else 68)
+
+    if painted:
+        # A tiny blur hides triangle-centroid stairsteps at stripe boundaries
+        # without smearing the dense scan atlas into unrelated UV islands.
+        overlay = overlay.filter(ImageFilter.GaussianBlur(.28))
+        out = Image.alpha_composite(base, overlay).convert("RGB")
+        print(f"[train] procedural Sri Lankan livery structure rasterized into {painted} scan faces")
+        return out
+    return img.convert("RGB")
+
+
 def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool, source_glb: Path) -> None:
     """Replace embedded KTX2 train textures with readable PNG derivatives.
 
@@ -487,6 +816,11 @@ def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool, sour
                 # corrected extraction product; doing so multiplies noise and
                 # high-pass contrast on every import/build cycle.
                 img = _semantic_train_paint_weathering(img, locomotive)
+            # Round-14: structural livery/weathering features are world-face
+            # aware rather than another layer of undifferentiated noise.  They
+            # are baked before seam occlusion so genuine scan shutlines remain
+            # visible through the procedural stripes/chevrons/plates.
+            img = _apply_sri_lankan_livery_structure(img, path, locomotive)
             if relief_mask is not None:
                 arr_img = np.asarray(img, dtype=np.float32)
                 mask = relief_mask
@@ -497,7 +831,7 @@ def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool, sour
                 # Passenger-car seams need slightly stronger albedo occlusion to
                 # avoid clean extruded-box sidewalls; locomotive crevices use a
                 # little less because its base paint is already dark.
-                strength = .20 if locomotive else .25
+                strength = .25 if locomotive else .29
                 arr_img *= (1.0 - mask * occupied * strength)[:, :, None]
                 # Warm oily residue in the deepest seams breaks the perfectly
                 # neutral dark-line look without inventing new artwork.
@@ -527,7 +861,7 @@ def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool, sour
                     mask = np.asarray(Image.fromarray((mask * 255.0).astype(np.uint8), "L").resize((arr.shape[1], arr.shape[0]), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
                 # Scan-authored crevices receive real ambient occlusion and
                 # slightly rougher oily/dusty residue in the ORM channels.
-                arr[:, :, 0] -= mask * (30.0 if locomotive else 36.0)
+                arr[:, :, 0] -= mask * (38.0 if locomotive else 42.0)
                 arr[:, :, 1] += mask * 7.0
                 arr[:, :, 2] = np.maximum(arr[:, :, 2] - mask * 4.0, 0.0)
             img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
@@ -616,6 +950,7 @@ def main() -> None:
         "round10_material_work": "mean-preserving side-panel weathering, stronger bogie/roof grime contrast, high-pass paint detail recovery, roughness variation and reinforced normal-map response baked for railway-camera readability",
         "round11_material_work": "scan-normal-derived panel/door/bogie crevice occlusion baked into albedo and ORM, warm oily seam residue, reinforced authored normal relief, restrained patchy clearcoat response and continued exposure-safe paint weathering",
         "round12_material_work": "stronger coherent rain-wash/dust variation, deeper scan-derived seam occlusion in albedo and ORM, reinforced authored normal relief, tighter dielectric paint clearcoat, and transparent glass with a restrained residual sky-reflection lift so windows retain interior depth instead of giant black rectangles",
+        "round14_material_work": "world-face-aware procedural Sri Lankan waist stripes, dark number panels, red/ivory lower-end warning chevrons, oily lower-frame and bogie shading, subtle roof-equipment value separation, stronger scan-derived crevice occlusion and satin dielectric locomotive clearcoat; no copied railway livery artwork",
         "outputs": {},
     }
     for spec in TRAIN_SPECS:

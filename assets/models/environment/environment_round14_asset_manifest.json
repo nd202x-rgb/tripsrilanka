@@ -1,0 +1,729 @@
+{
+  "generated_by": "tools/build_environment_round14_assets.py",
+  "license_summary": "Round-14 assets are original procedural generation or derivatives of staged ambientCG/Mint.gg/Poly Haven CC0 inputs. Poly Haven photometric leaf/fern/weed atlases are embedded only in optimized authored low-poly vegetation; heavy source GLTFs are not imported. No reference-image pixels, copyrighted artwork, non-commercial assets or runtime albedo multipliers are used. Close Poly Haven undergrowth additionally bakes a restrained dusty/olive sunset desaturation into the embedded CC0 leaf/grass payload at asset-build time; this is not a runtime albedo multiplier.",
+  "round14_assets": [
+    {
+      "output": "assets/models/environment/coconut_palm_realistic_a_round14_olive.glb",
+      "source_asset": "assets/models/environment/coconut_palm_realistic_a.glb",
+      "use": "close/mid hero corridor coconut palm replacement with independent olive crown hierarchy",
+      "recommended_range": "close to mid hero corridors",
+      "family": "coconut",
+      "crown_center_y_m": 9.3,
+      "dimensions_m": [
+        5.709,
+        11.0,
+        5.679
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "tangent_attributes_preserved": true,
+        "ground_min_y_m": 0.0,
+        "leaf_scatter_floor": [
+          0.0045,
+          0.0072,
+          0.0025
+        ],
+        "runtime_albedo_multiplier": "forbidden; correction is baked once in this independent CC0 derivative"
+      },
+      "ground_min_y_m": 0.0
+    },
+    {
+      "output": "assets/models/environment/coconut_palm_realistic_b_round14_olive.glb",
+      "source_asset": "assets/models/environment/coconut_palm_realistic_b.glb",
+      "use": "shorter close/mid coconut palm variation for noncloned tropical corridors",
+      "recommended_range": "close to mid hero corridors",
+      "family": "coconut",
+      "crown_center_y_m": 7.55,
+      "dimensions_m": [
+        5.645,
+        8.8,
+        5.38
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "tangent_attributes_preserved": true,
+        "ground_min_y_m": 0.0,
+        "leaf_scatter_floor": [
+          0.0045,
+          0.0072,
+          0.0025
+        ],
+        "runtime_albedo_multiplier": "forbidden; correction is baked once in this independent CC0 derivative"
+      },
+      "ground_min_y_m": 0.0
+    },
+    {
+      "output": "assets/models/environment/date_palm_realistic_round14_olive.glb",
+      "source_asset": "assets/models/environment/date_palm_realistic.glb",
+      "use": "midground date palm species variation with nonuniform olive crown",
+      "recommended_range": "midground corridors",
+      "family": "date",
+      "crown_center_y_m": 6.15,
+      "dimensions_m": [
+        5.64,
+        8.5,
+        5.421
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "tangent_attributes_preserved": true,
+        "ground_min_y_m": 0.0,
+        "leaf_scatter_floor": [
+          0.004,
+          0.0062,
+          0.0023
+        ],
+        "runtime_albedo_multiplier": "forbidden; correction is baked once in this independent CC0 derivative"
+      },
+      "ground_min_y_m": 0.0
+    },
+    {
+      "output": "assets/models/environment/fan_palm_realistic_round14_olive.glb",
+      "source_asset": "assets/models/environment/fan_palm_realistic.glb",
+      "use": "low fan palm species variation for verge/midground layering",
+      "recommended_range": "close verge to midground",
+      "family": "fan",
+      "crown_center_y_m": 4.65,
+      "dimensions_m": [
+        3.323,
+        7.5,
+        3.414
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "tangent_attributes_preserved": true,
+        "ground_min_y_m": 0.0,
+        "leaf_scatter_floor": [
+          0.0034,
+          0.0052,
+          0.002
+        ],
+        "runtime_albedo_multiplier": "forbidden; correction is baked once in this independent CC0 derivative"
+      },
+      "ground_min_y_m": 0.0
+    },
+    {
+      "output": "assets/models/environment/foxtail_palm_midground_round14_olive.glb",
+      "source_asset": "assets/models/environment/foxtail_palm_midground.glb",
+      "use": "midground foxtail palm variation for species rhythm behind hero coconuts",
+      "recommended_range": "midground/deep corridors",
+      "family": "foxtail",
+      "crown_center_y_m": 5.65,
+      "dimensions_m": [
+        5.516,
+        9.0,
+        5.51
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "tangent_attributes_preserved": true,
+        "ground_min_y_m": 0.0,
+        "leaf_scatter_floor": [
+          0.0032,
+          0.005,
+          0.0019
+        ],
+        "runtime_albedo_multiplier": "forbidden; correction is baked once in this independent CC0 derivative"
+      },
+      "ground_min_y_m": 0.0
+    },
+    {
+      "output": "assets/models/environment/rock_cutting_embankment_round14_a.glb",
+      "dimensions_m": [
+        8.033,
+        2.135,
+        1.29
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 7,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "close/mid roadside rocky embankment occluder matching the reference's layered road-edge depth; local X follows road and road side is local -Z",
+      "integration_note": "chain/mirror sparingly with small yaw/height offsets; pair with shoulder erosion aprons and continuous vegetation, never leave the toe floating over a blank verge",
+      "materials_note": "ambientCG Rock035 CC0 scan-derived albedo/normal/roughness plus procedural moss/iron staining; opaque grass geometry"
+    },
+    {
+      "output": "assets/models/environment/rock_cutting_embankment_round14_b.glb",
+      "dimensions_m": [
+        8.0,
+        2.134,
+        1.367
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 7,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "close/mid roadside rocky embankment occluder matching the reference's layered road-edge depth; local X follows road and road side is local -Z",
+      "integration_note": "chain/mirror sparingly with small yaw/height offsets; pair with shoulder erosion aprons and continuous vegetation, never leave the toe floating over a blank verge",
+      "materials_note": "ambientCG Rock035 CC0 scan-derived albedo/normal/roughness plus procedural moss/iron staining; opaque grass geometry"
+    },
+    {
+      "output": "assets/models/environment/shoulder_erosion_apron_round14_a.glb",
+      "dimensions_m": [
+        8.0,
+        0.559,
+        1.551
+      ],
+      "ground_min_y_m": -0.002,
+      "embedded_images": 5,
+      "materials": 3,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "continuous physical road/shoulder edge transition with ruts, clods and grass invasion for empty foreground asphalt elimination",
+      "orientation": "local X follows the carriageway; local -Z is asphalt side and +Z is the outer shoulder",
+      "integration_note": "chain A/B variants end-to-end with 0.15-0.30m overlap; butt the -Z edge into asphalt rather than floating a visible border"
+    },
+    {
+      "output": "assets/models/environment/shoulder_erosion_apron_round14_b.glb",
+      "dimensions_m": [
+        8.0,
+        0.557,
+        1.608
+      ],
+      "ground_min_y_m": -0.002,
+      "embedded_images": 5,
+      "materials": 3,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "continuous physical road/shoulder edge transition with ruts, clods and grass invasion for empty foreground asphalt elimination",
+      "orientation": "local X follows the carriageway; local -Z is asphalt side and +Z is the outer shoulder",
+      "integration_note": "chain A/B variants end-to-end with 0.15-0.30m overlap; butt the -Z edge into asphalt rather than floating a visible border"
+    },
+    {
+      "output": "assets/models/environment/guardrail_curved_leading_line_round14.glb",
+      "dimensions_m": [
+        8.169,
+        0.795,
+        0.82
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 6,
+      "materials": 5,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "close foreground/midground curved road-edge guardrail leading line, suitable for oblique road-level cinematic composition",
+      "orientation": "local X approximately follows the carriageway and traffic face is local -Z; curve is subtle enough to chain/mirror",
+      "integration_note": "use as a physical foreground occluder outside collision paths; do not flatten into a straight terminal parking-lot rail"
+    },
+    {
+      "output": "assets/models/environment/roadside_delineator_cluster_round14.glb",
+      "dimensions_m": [
+        2.101,
+        0.881,
+        0.606
+      ],
+      "ground_min_y_m": -0.0016,
+      "embedded_images": 4,
+      "materials": 3,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "small high-contrast right-edge foreground detail for curve/shoulder compositions, matching the reference's tactile road furniture scale",
+      "integration_note": "use one cluster sparsely at hero curve edges; rotate/space in world rather than cloning as a rigid repeating row"
+    },
+    {
+      "output": "assets/models/environment/polyhaven_island_tree_round14_a.glb",
+      "dimensions_m": [
+        5.606,
+        7.02,
+        4.911
+      ],
+      "ground_min_y_m": -0.00131,
+      "embedded_images": 6,
+      "materials": 4,
+      "license": "Poly Haven island_tree_01 textures CC0; trunk/branches and arrangement are original procedural geometry",
+      "use": "optimized close/mid tropical broadleaf tree using Poly Haven CC0 photometric leaf alpha/normal on correctly UV-mapped curved low-poly cards",
+      "integration_note": "densified but still use as a sparse midground/background accent behind scan vegetation or continuous undergrowth; do not make it the sole close-hero tree silhouette",
+      "alpha_behavior": "alpha MASK leaf cards at 0.33 cutoff with embedded normal texture; no alpha BLEND foliage sorting dependence"
+    },
+    {
+      "output": "assets/models/environment/polyhaven_island_tree_round14_b.glb",
+      "dimensions_m": [
+        6.961,
+        7.987,
+        6.092
+      ],
+      "ground_min_y_m": -0.00181,
+      "embedded_images": 6,
+      "materials": 4,
+      "license": "Poly Haven island_tree_02 textures CC0; trunk/branches and arrangement are original procedural geometry",
+      "use": "optimized close/mid tropical broadleaf tree using Poly Haven CC0 photometric leaf alpha/normal on correctly UV-mapped curved low-poly cards",
+      "integration_note": "densified but still use as a sparse midground/background accent behind scan vegetation or continuous undergrowth; do not make it the sole close-hero tree silhouette",
+      "alpha_behavior": "alpha MASK leaf cards at 0.33 cutoff with embedded normal texture; no alpha BLEND foliage sorting dependence"
+    },
+    {
+      "output": "assets/models/environment/polyhaven_island_tree_round14_c.glb",
+      "dimensions_m": [
+        5.338,
+        6.129,
+        4.115
+      ],
+      "ground_min_y_m": -0.00145,
+      "embedded_images": 6,
+      "materials": 4,
+      "license": "Poly Haven island_tree_03 textures CC0; trunk/branches and arrangement are original procedural geometry",
+      "use": "optimized close/mid tropical broadleaf tree using Poly Haven CC0 photometric leaf alpha/normal on correctly UV-mapped curved low-poly cards",
+      "integration_note": "densified but still use as a sparse midground/background accent behind scan vegetation or continuous undergrowth; do not make it the sole close-hero tree silhouette",
+      "alpha_behavior": "alpha MASK leaf cards at 0.33 cutoff with embedded normal texture; no alpha BLEND foliage sorting dependence"
+    },
+    {
+      "output": "assets/models/environment/polyhaven_tree_small_round14.glb",
+      "dimensions_m": [
+        3.421,
+        4.531,
+        2.699
+      ],
+      "ground_min_y_m": -0.00026,
+      "embedded_images": 6,
+      "materials": 4,
+      "license": "Poly Haven tree_small_02 textures CC0; trunk/branches and arrangement are original procedural geometry",
+      "use": "small/mid broadleaf tree for continuous tropical corridor infill using complete tree_small_02 photometric sprays",
+      "integration_note": "midground/deep vegetation mass only; continuous Poly Haven fern/weed undergrowth is the close hero layer and scan palms should provide near silhouettes",
+      "alpha_behavior": "alpha MASK complete photometric branch-spray cards at 0.32 cutoff with embedded normals"
+    },
+    {
+      "output": "assets/models/environment/polyhaven_jacaranda_round14.glb",
+      "dimensions_m": [
+        5.506,
+        6.795,
+        4.663
+      ],
+      "ground_min_y_m": -9e-05,
+      "embedded_images": 6,
+      "materials": 4,
+      "license": "Poly Haven jacaranda_tree textures CC0; trunk/branches and arrangement are original procedural geometry",
+      "use": "larger midground flowering-canopy silhouette variation using complete jacaranda photometric sprays",
+      "integration_note": "midground/deep vegetation mass only; continuous Poly Haven fern/weed undergrowth is the close hero layer and scan palms should provide near silhouettes",
+      "alpha_behavior": "alpha MASK complete photometric branch-spray cards at 0.32 cutoff with embedded normals"
+    },
+    {
+      "output": "assets/models/environment/polyhaven_undergrowth_round14_a.glb",
+      "dimensions_m": [
+        4.045,
+        0.932,
+        1.795
+      ],
+      "ground_min_y_m": 0.002,
+      "embedded_images": 7,
+      "materials": 4,
+      "license": "Poly Haven fern_02 and weed_plant_02 textures CC0; arrangement/geometry is original procedural",
+      "use": "continuous close/mid tropical fern/weed ecology belt for verge backs, palm bases, rock cutting toes and scan architecture ground lines",
+      "integration_note": "chain A/B with 0.35-0.65m overlap and mirror/yaw jitter to form continuous masses; do not use single isolated clumps in hero view",
+      "alpha_behavior": "alpha MASK photometric fronds/leaves with embedded normals; opaque geometric base core; BLEND only on the low contact receiver",
+      "baked_color_correction": "dusty olive sunset desaturation embedded once at build time; no runtime albedo multiplier"
+    },
+    {
+      "output": "assets/models/environment/polyhaven_undergrowth_round14_b.glb",
+      "dimensions_m": [
+        3.914,
+        0.962,
+        1.81
+      ],
+      "ground_min_y_m": 0.002,
+      "embedded_images": 7,
+      "materials": 4,
+      "license": "Poly Haven fern_02 and weed_plant_02 textures CC0; arrangement/geometry is original procedural",
+      "use": "continuous close/mid tropical fern/weed ecology belt for verge backs, palm bases, rock cutting toes and scan architecture ground lines",
+      "integration_note": "chain A/B with 0.35-0.65m overlap and mirror/yaw jitter to form continuous masses; do not use single isolated clumps in hero view",
+      "alpha_behavior": "alpha MASK photometric fronds/leaves with embedded normals; opaque geometric base core; BLEND only on the low contact receiver",
+      "baked_color_correction": "dusty olive sunset desaturation embedded once at build time; no runtime albedo multiplier"
+    },
+    {
+      "output": "assets/models/environment/streetfront_balcony_occluder_round14.glb",
+      "dimensions_m": [
+        6.3,
+        3.352,
+        1.019
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 9,
+      "materials": 7,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "irregular physical upper/frontage occluder for scan-dominant street corridors; breaks clean rectangular facade/awning repetition",
+      "orientation": "wall attachment plane is local +Z; balcony projects toward local -Z/road",
+      "integration_note": "align once per scan bay or span two bays with small yaw/height variation; do not wallpaper every procedural building with the identical module"
+    },
+    {
+      "output": "assets/models/environment/service_cable_span_round14.glb",
+      "dimensions_m": [
+        7.02,
+        1.956,
+        0.193
+      ],
+      "ground_min_y_m": 3.54,
+      "embedded_images": 2,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "7m sagging service-cable bundle with drops/insulators; radii deliberately thickened to reduce thin-wire shimmer at 720p",
+      "integration_note": "span across shopfronts/poles at 5.1-5.5m and never across the driving lane at low height; fade or omit distant repetitions rather than adding more sub-pixel wires"
+    },
+    {
+      "output": "assets/models/environment/streetscape_corner_grocery_round14_varied.glb",
+      "source_asset": "assets/models/environment/streetscape_corner_grocery_store.glb",
+      "use": "scan-dominant corner grocery facade variation for closest Pettah/Fort compositions",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "images": 3,
+        "geometry_preserved": true
+      },
+      "dimensions_m": [
+        5.242,
+        6.8,
+        5.183
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1
+    },
+    {
+      "output": "assets/models/environment/streetscape_open_market_round14_varied.glb",
+      "source_asset": "assets/models/environment/streetscape_open_air_market.glb",
+      "use": "scan-dominant open market variation for Pettah/Ja-Ela hero frontage",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "images": 3,
+        "geometry_preserved": true
+      },
+      "dimensions_m": [
+        8.574,
+        4.0,
+        8.497
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1
+    },
+    {
+      "output": "assets/models/environment/streetscape_downtown_row_round14_varied.glb",
+      "source_asset": "assets/models/environment/streetscape_downtown_storefront_row.glb",
+      "use": "scan-dominant storefront row variation reducing repeated clean scan rows",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "images": 3,
+        "geometry_preserved": true
+      },
+      "dimensions_m": [
+        14.123,
+        7.2,
+        13.999
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 1
+    },
+    {
+      "output": "assets/models/environment/vehicle_tire_pressure_contact_round14.glb",
+      "dimensions_m": [
+        11.8,
+        0.0,
+        2.65
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "four pressure-shaped bus/lorry tire contact shadows with weak underside film for GL Compatibility",
+      "texture": "assets/textures/world/round14_vehicle_tire_contact.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND",
+      "round14_note": "low-alpha pressure-point receiver, not a broad blob shadow; use 2-8mm offsets and restrained opacity"
+    },
+    {
+      "output": "assets/models/environment/pedestrian_foot_contact_round14.glb",
+      "dimensions_m": [
+        0.68,
+        0.0,
+        0.68
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "two-foot pressure contact occlusion for waiting/alighting passengers",
+      "texture": "assets/textures/world/round14_pedestrian_foot_contact.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND",
+      "round14_note": "low-alpha pressure-point receiver, not a broad blob shadow; use 2-8mm offsets and restrained opacity"
+    },
+    {
+      "output": "assets/models/environment/train_bogie_pressure_contact_round14.glb",
+      "dimensions_m": [
+        5.3,
+        0.0,
+        1.45
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "localized train bogie wheel/rail contact and oily occlusion strip",
+      "texture": "assets/textures/world/round14_train_bogie_contact.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND",
+      "round14_note": "low-alpha pressure-point receiver, not a broad blob shadow; use 2-8mm offsets and restrained opacity"
+    },
+    {
+      "output": "assets/models/environment/architecture_drip_contact_round14.glb",
+      "dimensions_m": [
+        4.2,
+        0.0,
+        0.86
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "foundation/drip-edge grime receiver for scanned storefront, station and stall bases",
+      "texture": "assets/textures/world/round14_architecture_drip_contact.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND",
+      "round14_note": "low-alpha pressure-point receiver, not a broad blob shadow; use 2-8mm offsets and restrained opacity"
+    }
+  ],
+  "round14_wrapper_scenes": [
+    {
+      "output": "assets/models/environment/reference_road_edge_layer_round14.tscn",
+      "use": "reference-inspired road-level foreground layer: curved guardrail leading line, eroded shoulder, rocky embankment, scan palm and continuous photometric undergrowth",
+      "license": "wrapper composition only; referenced scan derivatives remain CC0 and procedural detail is project-generated",
+      "source_assets": [
+        "coconut_palm_realistic_a_round14_olive.glb",
+        "guardrail_curved_leading_line_round14.glb",
+        "polyhaven_undergrowth_round14_a.glb",
+        "polyhaven_undergrowth_round14_b.glb",
+        "rock_cutting_embankment_round14_a.glb",
+        "shoulder_erosion_apron_round14_a.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "composition template only: integration should use continuous near/mid/far variants and must not leave blank asphalt in front of the guardrail/verge"
+    },
+    {
+      "output": "assets/models/environment/scan_streetfront_depth_round14.tscn",
+      "use": "scan-dominant street frontage with physical balcony depth, thick service cables, pressure contact and continuous vegetation at ground line",
+      "license": "wrapper composition only; referenced scan derivatives remain CC0 and procedural detail is project-generated",
+      "source_assets": [
+        "architecture_drip_contact_round14.glb",
+        "polyhaven_undergrowth_round14_b.glb",
+        "service_cable_span_round14.glb",
+        "streetfront_balcony_occluder_round14.glb",
+        "streetscape_corner_grocery_round14_varied.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "photogrammetry carries the facade; physical occluders provide parallax and hide clean scan/procedural ground intersections"
+    },
+    {
+      "output": "assets/models/environment/railway_verge_depth_round14.tscn",
+      "use": "railway verge depth layer: oily trackbed grounding, eroded shoulder, rock/talus edge and continuous Poly Haven undergrowth",
+      "license": "wrapper composition only; referenced scan derivatives remain CC0 and procedural detail is project-generated",
+      "source_assets": [
+        "polyhaven_undergrowth_round14_a.glb",
+        "polyhaven_undergrowth_round14_b.glb",
+        "rock_cutting_embankment_round14_b.glb",
+        "shoulder_erosion_apron_round14_b.glb",
+        "trackbed_oil_strip_round13.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "intended to remove the empty railway verge/road read while remaining outside track/gauge clearance"
+    }
+  ],
+  "texture_inputs": [
+    {
+      "output": "assets/textures/world/round14_rock_cutting_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_rock_cutting_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_rock_cutting_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_shoulder_erosion_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_shoulder_erosion_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_shoulder_erosion_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_vehicle_tire_contact.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.1109,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_pedestrian_foot_contact.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.0612,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_train_bogie_contact.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.0911,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_architecture_drip_contact.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.1035,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_balcony_grime_paint.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_balcony_grime_paint_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_hanging_plants.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 0.2954,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/round14_delineator_stripes.png",
+      "size": [
+        256,
+        512
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    }
+  ],
+  "polyhaven_inputs": [
+    {
+      "source": "/home/ubuntu/cc0_graphics_staging/polyhaven_vegetation/island_tree_01_leaves_diff_1k.png",
+      "license": "CC0 1.0 / public domain (Poly Haven)",
+      "asset_url": "https://polyhaven.com/a/island_tree_01",
+      "embedded_in_round14_assets": true,
+      "heavy_source_gltf_imported": false
+    },
+    {
+      "source": "/home/ubuntu/cc0_graphics_staging/polyhaven_vegetation/island_tree_02_leaves_diff_1k.png",
+      "license": "CC0 1.0 / public domain (Poly Haven)",
+      "asset_url": "https://polyhaven.com/a/island_tree_02",
+      "embedded_in_round14_assets": true,
+      "heavy_source_gltf_imported": false
+    },
+    {
+      "source": "/home/ubuntu/cc0_graphics_staging/polyhaven_vegetation/island_tree_03_leaves_diff_1k.png",
+      "license": "CC0 1.0 / public domain (Poly Haven)",
+      "asset_url": "https://polyhaven.com/a/island_tree_03",
+      "embedded_in_round14_assets": true,
+      "heavy_source_gltf_imported": false
+    },
+    {
+      "source": "/home/ubuntu/cc0_graphics_staging/polyhaven_vegetation/tree_small_02_leaves_diff_1k.png",
+      "license": "CC0 1.0 / public domain (Poly Haven)",
+      "asset_url": "https://polyhaven.com/a/tree_small_02",
+      "embedded_in_round14_assets": true,
+      "heavy_source_gltf_imported": false
+    },
+    {
+      "source": "/home/ubuntu/cc0_graphics_staging/polyhaven_vegetation/jacaranda_tree_leaves_diff_1k.png",
+      "license": "CC0 1.0 / public domain (Poly Haven)",
+      "asset_url": "https://polyhaven.com/a/jacaranda_tree",
+      "embedded_in_round14_assets": true,
+      "heavy_source_gltf_imported": false
+    },
+    {
+      "source": "/home/ubuntu/cc0_graphics_staging/polyhaven_vegetation/fern_02_diff_1k.png",
+      "license": "CC0 1.0 / public domain (Poly Haven)",
+      "asset_url": "https://polyhaven.com/a/fern_02",
+      "embedded_in_round14_assets": true,
+      "heavy_source_gltf_imported": false
+    },
+    {
+      "source": "/home/ubuntu/cc0_graphics_staging/polyhaven_vegetation/weed_plant_02_diff_1k.png",
+      "license": "CC0 1.0 / public domain (Poly Haven)",
+      "asset_url": "https://polyhaven.com/a/weed_plant_02",
+      "embedded_in_round14_assets": true,
+      "heavy_source_gltf_imported": false
+    }
+  ],
+  "integration_priorities": [
+    "Use round14 scan palm variants as independent close/mid replacements while removing procedural fan/ribbon coconut palms from every camera-visible hero corridor; do not stack them with round8/10/11/12 variants.",
+    "Use Poly Haven undergrowth belts continuously at palm bases, rock toes, scan architecture ground lines and rail/road verges; single isolated clumps will still read game-like.",
+    "Use Poly Haven island trees sparingly for broadleaf species diversity behind/around scan palms; they are optimized authored canopy assets, not heavy source-tree imports.",
+    "Use rock_cutting_embankment_round14 plus shoulder_erosion_apron_round14 and curved guardrail/delineator modules to create reference-like near/mid/far road-level depth without adding vehicles.",
+    "Use pressure-shaped contact cards with millimetric offsets under bus/car/tuk-tuk tires, pedestrian feet, train bogies and architecture/stall bases; they are subtle local receivers, not broad blob shadows.",
+    "Use streetfront balcony occluder, thick service cable span and round14 scan architecture variants to make photogrammetry dominant while occluding or retiring repetitive procedural rectangular rows."
+  ],
+  "validation": {
+    "grounding": "all procedural GLBs checked non-empty and min_y >= -0.015m by the shared exporter; scan derivative ground registration is validated separately",
+    "alpha": "photometric foliage uses alpha MASK with real leaf/fern/weed islands and embedded normal textures; BLEND is restricted to low-alpha contact receivers",
+    "embedded_pbr": "scan palms preserve original embedded PBR plus TANGENT attributes; generated rock/shoulder assets embed scan-derived albedo/normal information",
+    "import_sidecars": "round14 GLB sidecars disable automatic LOD generation when present so authored close detail is not collapsed"
+  },
+  "validation_notes": [
+    "Round-14 final visual correction: island-tree leaf cards were densified/reduced after runtime inspection showed sparse oversized angular silhouettes. Poly Haven trees remain midground accents; continuous fern/weed undergrowth is the close hero ecology layer."
+  ]
+}
