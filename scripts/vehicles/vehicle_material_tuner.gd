@@ -42,17 +42,11 @@ static func add_contact_shadow_card(parent: Node3D, length_m: float, width_m: fl
 	if parent == null or parent.get_node_or_null("VehicleContactShadow") != null:
 		return
 	var bus_like: bool = length_m > 7.0
-	var path: String = "res://assets/models/environment/%s_round8.glb" % ("bus_contact_shadow_card" if bus_like else "vehicle_contact_shadow_card")
-	if not bus_like and ResourceLoader.exists("res://assets/models/environment/vehicle_contact_shadow_card_round11.glb"):
-		# The round-11 car card has receiver-grain breakup and pressure-point-dominant
-		# alpha, avoiding both the broad blob read and the too-clean contact edge.
-		path = "res://assets/models/environment/vehicle_contact_shadow_card_round11.glb"
-	elif not bus_like and ResourceLoader.exists("res://assets/models/environment/vehicle_contact_shadow_card_round10.glb"):
-		# Fallback: the round-10 car card has eroded broken edges and localized
-		# tire-pressure occlusion; use it in preference to the broader round-8 footprint.
-		path = "res://assets/models/environment/vehicle_contact_shadow_card_round10.glb"
+	var path: String = "res://assets/models/environment/tire_pressure_contact_card_round12.glb"
 	if not ResourceLoader.exists(path):
-		path = "res://assets/models/environment/%s_round7.glb" % ("bus_contact_shadow_card" if bus_like else "vehicle_contact_shadow_card")
+		path = "res://assets/models/environment/%s_round8.glb" % ("bus_contact_shadow_card" if bus_like else "vehicle_contact_shadow_card")
+	if not bus_like and not path.contains("round12") and ResourceLoader.exists("res://assets/models/environment/vehicle_contact_shadow_card_round11.glb"):
+		path = "res://assets/models/environment/vehicle_contact_shadow_card_round11.glb"
 	if not ResourceLoader.exists(path):
 		return
 	var packed: PackedScene = load(path) as PackedScene
@@ -64,9 +58,10 @@ static func add_contact_shadow_card(parent: Node3D, length_m: float, width_m: fl
 	card.name = "VehicleContactShadow"
 	card.rotation.y = PI * 0.5
 	card.position.y = 0.043
-	var round10_car_card: bool = path.contains("round10") or path.contains("round11")
-	var nominal_len: float = 11.85 if bus_like else (2.8 if round10_car_card else 4.7)
-	var nominal_width: float = 2.58 if bus_like else (1.45 if round10_car_card else 2.02)
+	var round10_car_card: bool = path.contains("round10") or path.contains("round11") or path.contains("round12")
+	var pressure_card: bool = path.contains("round12")
+	var nominal_len: float = 2.85 if pressure_card else (11.85 if bus_like else (2.8 if round10_car_card else 4.7))
+	var nominal_width: float = 1.48 if pressure_card else (2.58 if bus_like else (1.45 if round10_car_card else 2.02))
 	# Keep the alpha footprint slightly inside the body outline so it reads as
 	# wheel/underbody occlusion rather than a dark rectangular halo around paint.
 	card.scale = Vector3(maxf(0.25, length_m / nominal_len * 0.94), 1.0, maxf(0.25, width_m / nominal_width * 0.92))

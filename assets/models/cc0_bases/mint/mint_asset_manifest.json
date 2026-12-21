@@ -2,6 +2,7 @@
   "generator": "tools/build_mint_vehicles.py",
   "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest vertex at Y=0",
   "round11_material_work": "pedestrian white-cloth highlight shoulder/warp-weft detail and skin-vs-cotton roughness separation; satin rather than over-matte vehicle clearcoat; stronger scan-derived seams/lower-body dust and rickshaw fibreglass/canopy breakup",
+  "round12_material_work": "corrected bright-paint ORM roughness sign so vehicle clearcoat is genuinely satin rather than increasingly matte; earlier/stronger selective white-cloth highlight rolloff; tangent-space warp/weft microstructure and stronger fold recovery for scanned pedestrians; restrained rickshaw fibreglass roughness; slightly deeper scan-derived vehicle seam occlusion",
   "license_summary": "All inputs are Mint.gg CC0 1.0 GLBs with embedded PBR textures.",
   "sources": {
     "mint_silver_sedan.glb": {
@@ -171,7 +172,7 @@
         }
       },
       "verification": {
-        "bytes": 1807280,
+        "bytes": 1813908,
         "extents_xyz": [
           1.76,
           1.48,
@@ -275,7 +276,7 @@
         }
       },
       "verification": {
-        "bytes": 1594236,
+        "bytes": 1600416,
         "extents_xyz": [
           1.48,
           1.47,
@@ -379,7 +380,7 @@
         }
       },
       "verification": {
-        "bytes": 1620592,
+        "bytes": 1629940,
         "extents_xyz": [
           1.7,
           1.98,
@@ -483,7 +484,7 @@
         }
       },
       "verification": {
-        "bytes": 3336832,
+        "bytes": 3343236,
         "extents_xyz": [
           2.15,
           2.95,
@@ -566,7 +567,7 @@
         }
       },
       "verification": {
-        "bytes": 2255392,
+        "bytes": 2266316,
         "extents_xyz": [
           0.72,
           1.15,
@@ -670,7 +671,7 @@
         }
       },
       "verification": {
-        "bytes": 1582956,
+        "bytes": 1590308,
         "extents_xyz": [
           2.38,
           3.05,
@@ -774,7 +775,7 @@
         }
       },
       "verification": {
-        "bytes": 1674748,
+        "bytes": 1683984,
         "extents_xyz": [
           1.7,
           1.58,
@@ -863,7 +864,7 @@
         }
       },
       "verification": {
-        "bytes": 1676020,
+        "bytes": 1688272,
         "extents_xyz": [
           1.38,
           1.74,
@@ -900,7 +901,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1673612,
+        "bytes": 1702080,
         "extents_xyz": [
           0.6891,
           1.83,
@@ -937,7 +938,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1316680,
+        "bytes": 1335448,
         "extents_xyz": [
           0.7588,
           1.75,
@@ -974,7 +975,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 2316268,
+        "bytes": 2378072,
         "extents_xyz": [
           0.9268,
           1.72,
@@ -1011,7 +1012,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1471208,
+        "bytes": 1536216,
         "extents_xyz": [
           0.5795,
           1.68,
@@ -1048,7 +1049,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1250216,
+        "bytes": 1270420,
         "extents_xyz": [
           0.5031,
           1.7,
@@ -1085,7 +1086,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 2163180,
+        "bytes": 2187916,
         "extents_xyz": [
           0.6574,
           1.6,
@@ -1122,7 +1123,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1802872,
+        "bytes": 1917344,
         "extents_xyz": [
           0.6632,
           1.68,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Round-10/11 material/normal correction for the rigged Bajaj RE tuk-tuk.
+"""Round-10/11/12 material/normal correction for the rigged Bajaj RE tuk-tuk.
 
 The playable tuk-tuk GLB already has the correct Wheel_F/Wheel_RL/Wheel_RR and
 SteeringWheel contract, but it was exported without NORMAL attributes and with
@@ -170,6 +170,40 @@ def _paint_micro_maps(size: tuple[int, int]) -> tuple[Image.Image, Image.Image]:
     return Image.fromarray(nrm, "RGB"), Image.fromarray(orm, "RGB")
 
 
+def _cloth_micro_maps(size: tuple[int, int], canopy: bool) -> tuple[Image.Image, Image.Image]:
+    """Original woven cloth/vinyl normal and ORM maps for canopy/seat materials.
+
+    The albedo pass alone still leaves large canopy and cushion islands with one
+    uniform matte response.  These deterministic companion maps stay very rough
+    and dielectric while adding warp/weft, seams and broad sag/fold occlusion.
+    They use the same UVs as the existing procedural textures and no external art.
+    """
+    w, h = size
+    rng = np.random.default_rng(931212 if canopy else 931213)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    coarse_src = rng.normal(0.0, 1.0, (34, 34)).astype(np.float32)
+    coarse_img = Image.fromarray(np.clip(coarse_src * 17 + 128, 0, 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR)
+    coarse = (np.asarray(coarse_img).astype(np.float32) - 128.0) / 17.0
+    warp = ((xx % 5.0) < 2.5).astype(np.float32) - .5
+    weft = ((yy % 4.0) < 2.0).astype(np.float32) - .5
+    folds = np.sin(xx / max(1.0, w) * np.pi * (7.0 if canopy else 4.0) + coarse * .7)
+    nx = 128.0 + warp * (5.2 if canopy else 3.6) + coarse * 2.0 + rng.normal(0.0, .65, (h, w))
+    ny = 128.0 + weft * (4.7 if canopy else 3.4) + folds * (3.2 if canopy else 1.8) + rng.normal(0.0, .58, (h, w))
+    nrm = np.zeros((h, w, 3), dtype=np.uint8)
+    nrm[:, :, 0] = np.clip(nx, 0, 255).astype(np.uint8)
+    nrm[:, :, 1] = np.clip(ny, 0, 255).astype(np.uint8)
+    nrm[:, :, 2] = 255
+
+    base_rough = .94 if canopy else .84
+    rough = base_rough + coarse * .025 + np.abs(warp) * .010 + rng.normal(0.0, .006, (h, w))
+    occlusion = 238.0 - np.clip(np.abs(folds), 0.0, 1.0) * (18.0 if canopy else 8.0) - np.clip(coarse, 0.0, None) * 7.0
+    orm = np.zeros((h, w, 3), dtype=np.uint8)
+    orm[:, :, 0] = np.clip(occlusion, 190, 255).astype(np.uint8)
+    orm[:, :, 1] = np.clip(rough * 255.0, 0, 255).astype(np.uint8)
+    orm[:, :, 2] = 0
+    return Image.fromarray(nrm, "RGB"), Image.fromarray(orm, "RGB")
+
+
 def _patch_materials(path: Path) -> None:
     gltf = pygltflib.GLTF2().load(str(path))
     for mat in gltf.materials:
@@ -188,6 +222,12 @@ def _patch_materials(path: Path) -> None:
                 pbr.roughnessFactor = .43 if name == "TukTukLivery" else .38
             if name == "TukTukRedPaint":
                 pbr.baseColorFactor = linear_rgb255((154, 18, 22))
+            # A thin physically separate clearcoat is appropriate for polished
+            # fibreglass/paint and prevents the saturated taxi panels reading as
+            # powdery plastic, while the ORM texture keeps them dielectric.
+            ext = dict(mat.extensions or {})
+            ext["KHR_materials_clearcoat"] = {"clearcoatFactor": .20, "clearcoatRoughnessFactor": .27}
+            mat.extensions = ext
         elif name == "WindshieldGlass":
             # Blue-green laminated glass: visible as a separate reflective layer
             # but transparent enough for the handlebar/driver cockpit view.
@@ -197,11 +237,19 @@ def _patch_materials(path: Path) -> None:
             mat.alphaMode = "BLEND"
             mat.doubleSided = True
         elif name == "CanvasCanopy":
-            pbr.metallicFactor = 0.0
-            pbr.roughnessFactor = .96
+            if pbr.metallicRoughnessTexture is not None:
+                pbr.metallicFactor = 1.0
+                pbr.roughnessFactor = 1.0
+            else:
+                pbr.metallicFactor = 0.0
+                pbr.roughnessFactor = .96
         elif name == "TukTukSeatCushion":
-            pbr.metallicFactor = 0.0
-            pbr.roughnessFactor = .86
+            if pbr.metallicRoughnessTexture is not None:
+                pbr.metallicFactor = 1.0
+                pbr.roughnessFactor = 1.0
+            else:
+                pbr.metallicFactor = 0.0
+                pbr.roughnessFactor = .86
         elif name in {"Chrome", "SteelRimSilver"}:
             pbr.baseColorFactor = linear_rgb255((164, 174, 184))
             pbr.metallicFactor = .68 if name == "Chrome" else .56
@@ -228,6 +276,8 @@ def _patch_materials(path: Path) -> None:
             mat.emissiveFactor = [.38, .012, .008]
         elif name == "DashboardFareMeter":
             mat.emissiveFactor = [.46, .50, .46]
+    if any(isinstance(mat.extensions, dict) and "KHR_materials_clearcoat" in mat.extensions for mat in gltf.materials):
+        gltf.extensionsUsed = sorted(set((gltf.extensionsUsed or []) + ["KHR_materials_clearcoat"]))
     gltf.save(str(path))
 
 
@@ -251,13 +301,27 @@ def main() -> None:
     scene = trimesh.load(str(MODEL), force="scene")
     changed_textures: set[str] = set()
     processed_materials: set[int] = set()
+    # Round-12 determinism repair: the converter used to reload its own already
+    # weathered/optimized output, compounding noise and unsharp masking on every
+    # run.  The pristine procedural textures produced by build_tuktuk.py are
+    # still present in the source texture directory, so use them as the stable
+    # input and apply the weathering exactly once per rebuild.  No texture file
+    # outside the generated GLB is modified here.
+    canonical_texture_dir = REPO_ROOT / "assets" / "textures" / "vehicles" / "tuktuk"
+    canonical_inputs = {
+        "TukTukLivery": canonical_texture_dir / "tuktuk_livery_albedo.png",
+        "CanvasCanopy": canonical_texture_dir / "tuktuk_canopy_canvas.png",
+        "TukTukSeatCushion": canonical_texture_dir / "tuktuk_seat_cushion.png",
+    }
     for geom in scene.geometry.values():
         material = getattr(getattr(geom, "visual", None), "material", None)
         if material is not None and getattr(material, "baseColorTexture", None) is not None and id(material) not in processed_materials:
             processed_materials.add(id(material))
             name = material.name or ""
+            canonical_path = canonical_inputs.get(name)
+            source_texture = Image.open(canonical_path).convert("RGB") if canonical_path is not None and canonical_path.exists() else material.baseColorTexture
             if name == "TukTukLivery":
-                material.baseColorTexture = _weather_livery(material.baseColorTexture)
+                material.baseColorTexture = _weather_livery(source_texture)
                 material.normalTexture, material.metallicRoughnessTexture = _paint_micro_maps(material.baseColorTexture.size)
                 # glTF scalar factors multiply the ORM texture.  They remain close
                 # to neutral in _patch_materials so the texel-level orange-peel /
@@ -266,11 +330,17 @@ def main() -> None:
                 material.roughnessFactor = 1.0
                 changed_textures.add(name + "+microNormalORM")
             elif name == "CanvasCanopy":
-                material.baseColorTexture = _enhance_canopy(material.baseColorTexture)
-                changed_textures.add(name)
+                material.baseColorTexture = _enhance_canopy(source_texture)
+                material.normalTexture, material.metallicRoughnessTexture = _cloth_micro_maps(material.baseColorTexture.size, canopy=True)
+                material.metallicFactor = 1.0
+                material.roughnessFactor = 1.0
+                changed_textures.add(name + "+wovenMicroNormalORM")
             elif name == "TukTukSeatCushion":
-                material.baseColorTexture = _enhance_seat(material.baseColorTexture)
-                changed_textures.add(name)
+                material.baseColorTexture = _enhance_seat(source_texture)
+                material.normalTexture, material.metallicRoughnessTexture = _cloth_micro_maps(material.baseColorTexture.size, canopy=False)
+                material.metallicFactor = 1.0
+                material.roughnessFactor = 1.0
+                changed_textures.add(name + "+wovenMicroNormalORM")
         # Force explicit vertex-normal serialization; this is the key flat-shaded
         # toy-plastic repair.  Tangents are generated after export.
         _ = geom.vertex_normals

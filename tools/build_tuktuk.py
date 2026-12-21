@@ -488,7 +488,29 @@ def make_tuktuk_wheel(
         (+hw * 1.02, r_in + 0.032),
         (+hw * 0.88, r_in),
     ]
-    parts.append((apply_solid_mat(build_revolved_x(tire_prof, n_ang=32), tire_mat), "tire"))
+    tire_mesh = build_revolved_x(tire_prof, n_ang=32)
+
+    # Round-12 physical tread blocks.  The revolved carcass alone read as a
+    # smooth toy tyre at road level; real Bajaj RE tyres have shallow repeating
+    # circumferential tread pads.  These are part of the tire mesh itself, so
+    # they remain correctly centred below the preserved Wheel_F/RL/RR pivots
+    # and rotate with gameplay wheel animation.  The blocks are deliberately
+    # low and staggered rather than knobbly off-road lugs.  Their centres are
+    # embedded half-thickness into the carcass so the outermost tread plane is
+    # flush with the validated rolling radius and tire contact remains Y=0.
+    tread_blocks = [tire_mesh]
+    tread_angles = np.linspace(0.0, 2.0 * math.pi, 28, endpoint=False)
+    for row, xoff in enumerate((-0.043, 0.0, 0.043)):
+        phase = (row - 1) * (math.pi / 28.0)
+        for angle in tread_angles + phase:
+            block = trimesh.creation.box(extents=[0.034, 0.017, 0.043])
+            # Default box Y is radial after this X-axis rotation and Z becomes
+            # tangential, matching the axis-X wheel construction above.
+            block.apply_transform(trimesh.transformations.rotation_matrix(float(angle), [1.0, 0.0, 0.0]))
+            block.apply_translation([xoff, (radius - 0.0085) * math.cos(angle), (radius - 0.0085) * math.sin(angle)])
+            tread_blocks.append(block)
+    tire_mesh = trimesh.util.concatenate(tread_blocks)
+    parts.append((apply_solid_mat(tire_mesh, tire_mat), "tire"))
 
     # Pressed-steel rim
     rim_prof = [
@@ -886,10 +908,14 @@ def build_tuktuk() -> None:
     # G. 3 DETAILED CYLINDRICAL WHEELS UNDER EXACT REQUIRED NODE NAMES
     # -------------------------------------------------------------------------
     print("[build_tuktuk] Building 3 cylindrical wheels (Wheel_F, Wheel_RL, Wheel_RR)...")
+    # Tread-block corners extend the effective rolling radius by approximately
+    # 1.024 mm beyond the nominal 0.22 m carcass.  Put the pivots at that true
+    # manufactured radius so the contact patch remains exactly grounded instead
+    # of either sinking below Y=0 or lifting the body visibly.
     wheel_configs = [
-        ("Wheel_F",  (0.00,  0.22, -1.02), -1.0),
-        ("Wheel_RL", (-0.56, 0.22, +0.92), -1.0),
-        ("Wheel_RR", (+0.56, 0.22, +0.92), +1.0),
+        ("Wheel_F",  (0.00,  0.221025, -1.02), -1.0),
+        ("Wheel_RL", (-0.56, 0.221025, +0.92), -1.0),
+        ("Wheel_RR", (+0.56, 0.221025, +0.92), +1.0),
     ]
     for w_name, (wx, wy, wz), outer_sign in wheel_configs:
         parts = make_tuktuk_wheel(

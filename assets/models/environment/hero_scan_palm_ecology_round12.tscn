@@ -1,0 +1,36 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_palm_realistic_a_round12_varied.glb" id="1_coconut_palm_realistic_a"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/scan_palm_crown_reinforcement_round12_a.glb" id="2_scan_palm_crown_reinforc"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/palm_base_contact_card_round10.glb" id="3_palm_base_contact_card_r"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_litter_cluster_round12.glb" id="4_coconut_litter_cluster_r"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/verge_foreground_mat_round11_a.glb" id="5_verge_foreground_mat_rou"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/banana_plant_round9_matte.glb" id="6_banana_plant_round9_matt"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/bracken_fern.glb" id="7_bracken_fern"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/rock_root_cluster_round7.glb" id="8_rock_root_cluster_round7"]
+
+[node name="hero_scan_palm_ecology_round12" type="Node3D"]
+
+[node name="Round12ScanCoconut" parent="." instance=ExtResource("1_coconut_palm_realistic_a")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.000, 0.000)
+
+[node name="SparseCrownReinforcement" parent="." instance=ExtResource("2_scan_palm_crown_reinforc")]
+transform = Transform3D(0.810534, 0, -0.342688, 0, 0.880000, 0, 0.342688, 0, 0.810534, 0.000, 8.580, 0.000)
+
+[node name="PalmBaseContact" parent="." instance=ExtResource("3_palm_base_contact_card_r")]
+transform = Transform3D(0.980067, 0, -0.198669, 0, 1.000000, 0, 0.198669, 0, 0.980067, 0.000, 0.006, 0.000)
+
+[node name="CoconutLitter" parent="." instance=ExtResource("4_coconut_litter_cluster_r")]
+transform = Transform3D(0.968912, 0, 0.247404, 0, 1.000000, 0, -0.247404, 0, 0.968912, 0.030, 0.012, -0.010)
+
+[node name="VergeMat" parent="." instance=ExtResource("5_verge_foreground_mat_rou")]
+transform = Transform3D(0.616481, 0, -0.540695, 0, 0.820000, 0, 0.540695, 0, 0.616481, 1.220, 0.000, -0.480)
+
+[node name="BananaUndergrowth" parent="." instance=ExtResource("6_banana_plant_round9_matt")]
+transform = Transform3D(0.664969, 0, 0.407696, 0, 0.780000, 0, -0.407696, 0, 0.664969, -1.100, 0.000, 0.640)
+
+[node name="FernAccent" parent="." instance=ExtResource("7_bracken_fern")]
+transform = Transform3D(0.382790, 0, -0.435743, 0, 0.580000, 0, 0.435743, 0, 0.382790, -0.780, 0.000, -0.820)
+
+[node name="RockRootDetail" parent="." instance=ExtResource("8_rock_root_cluster_round7")]
+transform = Transform3D(0.494464, 0, 0.303159, 0, 0.580000, 0, -0.303159, 0, 0.494464, 0.820, 0.000, 0.480)

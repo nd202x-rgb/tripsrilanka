@@ -209,7 +209,7 @@ PEDESTRIAN_SPECS = [
         "slug": "indian-old-woman-in-sari",
         "height": 1.60,
         "kind": "elderly woman in sari",
-        "albedo": 0.87,
+        "albedo": 0.84,
         "bounce": 0.0,
     },
     {
@@ -218,7 +218,7 @@ PEDESTRIAN_SPECS = [
         "slug": "indian-old-man-in-dhoti",
         "height": 1.68,
         "kind": "elderly man in dhoti",
-        "albedo": 0.84,
+        "albedo": 0.79,
         "bounce": 0.0,
     },
 ]
@@ -634,9 +634,9 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
     # vehicle-white threshold once the warm key and cinematic grade combine.
     # Give scanned people an earlier, slightly stronger highlight shoulder while
     # keeping vehicles on the validated round-10 exposure curve.
-    highlight_start = 170.0 if pedestrian_asset else 188.0
-    highlight_span = 54.0 if pedestrian_asset else 67.0
-    highlight_strength = .30 if pedestrian_asset else .24
+    highlight_start = 154.0 if pedestrian_asset else 184.0
+    highlight_span = 58.0 if pedestrian_asset else 70.0
+    highlight_strength = .38 if pedestrian_asset else .27
     clipped_neutral = (luma > highlight_start) & (chroma_range < 42.0)
     compression = np.clip((luma - highlight_start) / highlight_span, 0.0, 1.0) * highlight_strength
     arr[clipped_neutral] *= (1.0 - compression[clipped_neutral])[:, None]
@@ -670,9 +670,9 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
         # Existing luminance high-pass carries genuine scan folds/seams.  Use a
         # stronger but cloth-masked gain and re-centre the mean so this is not a
         # global albedo multiplier.
-        cloth_detail = high_pass * 1.35
+        cloth_detail = high_pass * 1.62
         cloth_detail -= float(cloth_detail[pale_cloth > 0].mean()) if np.any(pale_cloth > 0) else 0.0
-        arr += (weave + cloth_detail)[:, :, None] * pale_cloth[:, :, None] * .72
+        arr += (weave + cloth_detail)[:, :, None] * pale_cloth[:, :, None] * .88
 
     # Bake scan-derived panel-gap occlusion into the albedo.  The Mint scans
     # carry authentic door/hood/window-panel breaks in their normal maps, but in
@@ -702,7 +702,7 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
         # The Ambassador-like classic scan has much shallower panel-gap normals
         # than the Prius/Hiace scans.  Give it a stronger seam-occlusion bake;
         # this is still scan-derived linework rather than a global albedo darkening.
-        seam_occlusion_strength = .38 if "classic_indian_sedan" in output_name else .255
+        seam_occlusion_strength = .42 if "classic_indian_sedan" in output_name else .29
         arr *= (1.0 - scan_seam_mask * occupied.astype(np.float32) * seam_occlusion_strength)[:, :, None]
 
     # The green/yellow auto-rickshaw scan is especially uniform and toy-like.
@@ -859,6 +859,17 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
         ny = upscale_noise(nw, nh, 256, 256, 1.0) * 3.0 + rng.normal(0.0, 0.82, (nh, nw))
         na[:, :, 0] += nx
         na[:, :, 1] += ny
+        if pedestrian_asset:
+            # Cloth weave belongs in tangent-space response as well as albedo.
+            # Very fine warp/weft ridges remain subtle at distance but stop pale
+            # shirts/dhoti cloth shading like a featureless porcelain shell in
+            # close pickup frames.  Skin texels share the scan, so the amplitude
+            # is intentionally small and dielectric roughness below remains high.
+            yy_n, xx_n = np.mgrid[0:nh, 0:nw].astype(np.float32)
+            warp_n = ((xx_n % 5.0) < 2.5).astype(np.float32) - .5
+            weft_n = ((yy_n % 4.0) < 2.0).astype(np.float32) - .5
+            na[:, :, 0] += warp_n * 2.8
+            na[:, :, 1] += weft_n * 2.5
         material.normalTexture = Image.fromarray(np.clip(na, 0, 255).astype(np.uint8), "RGB")
 
     mr = getattr(material, "metallicRoughnessTexture", None)
@@ -902,10 +913,12 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
         bright_paint = (luma > 148.0) & (chroma_range < 58.0)
         if bright_paint.shape != (mh, mw):
             bright_paint = np.asarray(Image.fromarray(bright_paint.astype(np.uint8) * 255, "L").resize((mw, mh), Image.Resampling.NEAREST)) > 0
-        # Round-11 corrects the round-10 over-matte paint response.  Exposure-
-        # safe albedo remains unchanged, but satin automotive clearcoat needs a
-        # tighter highlight for directional sky/paint separation at road level.
-        ma[:, :, 1][bright_paint] += 7.0
+        # Round-12 corrects a sign error in the round-11 "satin" pass: the ORM
+        # green channel is roughness, so adding to it made bright paint more
+        # matte rather than less.  Exposure-safe albedo remains unchanged, but
+        # genuine automotive clearcoat needs a slightly tighter highlight for
+        # directional sky/paint separation at road level.
+        ma[:, :, 1][bright_paint] -= 9.0
         ma[:, :, 2][bright_paint] = np.minimum(ma[:, :, 2][bright_paint], 6.0)
         if pedestrian_asset:
             # Scanned cloth and skin separate materially rather than sharing one
@@ -925,7 +938,7 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
             panel_mask = rickshaw_panel_mask
             if panel_mask.shape != (mh, mw):
                 panel_mask = np.asarray(Image.fromarray(panel_mask.astype(np.uint8) * 255, "L").resize((mw, mh), Image.Resampling.NEAREST)) > 0
-            ma[:, :, 1][panel_mask] += 30.0
+            ma[:, :, 1][panel_mask] += 14.0
             ma[:, :, 2][panel_mask] = np.minimum(ma[:, :, 2][panel_mask], 10.0)
         if rickshaw_canopy_mask is not None:
             canopy_mask = rickshaw_canopy_mask
@@ -1216,6 +1229,7 @@ def main() -> None:
         "generator": "tools/build_mint_vehicles.py",
         "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest vertex at Y=0",
         "round11_material_work": "pedestrian white-cloth highlight shoulder/warp-weft detail and skin-vs-cotton roughness separation; satin rather than over-matte vehicle clearcoat; stronger scan-derived seams/lower-body dust and rickshaw fibreglass/canopy breakup",
+        "round12_material_work": "corrected bright-paint ORM roughness sign so vehicle clearcoat is genuinely satin rather than increasingly matte; earlier/stronger selective white-cloth highlight rolloff; tangent-space warp/weft microstructure and stronger fold recovery for scanned pedestrians; restrained rickshaw fibreglass roughness; slightly deeper scan-derived vehicle seam occlusion",
         "license_summary": "All inputs are Mint.gg CC0 1.0 GLBs with embedded PBR textures.",
         "sources": copied,
         "outputs": {},

@@ -5,6 +5,7 @@
   "texture_note": "KTX2/BasisU source textures are freshly decoded through an isolated temporary Godot import at build time into PNG derivatives so exposure-safe albedo/roughness correction is deterministic rather than compounding across reimports; geometry, pivots and hierarchy remain byte-identical.",
   "round10_material_work": "mean-preserving side-panel weathering, stronger bogie/roof grime contrast, high-pass paint detail recovery, roughness variation and reinforced normal-map response baked for railway-camera readability",
   "round11_material_work": "scan-normal-derived panel/door/bogie crevice occlusion baked into albedo and ORM, warm oily seam residue, reinforced authored normal relief, restrained patchy clearcoat response and continued exposure-safe paint weathering",
+  "round12_material_work": "stronger coherent rain-wash/dust variation, deeper scan-derived seam occlusion in albedo and ORM, reinforced authored normal relief, tighter dielectric paint clearcoat, and transparent glass with a restrained residual sky-reflection lift so windows retain interior depth instead of giant black rectangles",
   "outputs": {
     "assets/models/train/diesel_locomotive.glb": {
       "kind": "detailed grimy diesel locomotive LOD0",
@@ -23,7 +24,7 @@
         "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
       },
       "verification": {
-        "bytes": 10292788,
+        "bytes": 10051152,
         "extents_xyz": [
           3.3791,
           4.6602,
@@ -62,7 +63,7 @@
         "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
       },
       "verification": {
-        "bytes": 9794320,
+        "bytes": 9673032,
         "extents_xyz": [
           2.8387,
           3.88,

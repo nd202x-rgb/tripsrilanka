@@ -191,10 +191,10 @@ func _build_permanent_trackway() -> void:
 	# where its orientation is verified.
 
 	var ballast_mat: StandardMaterial3D = null
-	if ResourceLoader.exists("res://assets/textures/world/rail_ballast_round10_material.tres"):
+	if ResourceLoader.exists("res://assets/textures/world/rail_ballast_close_round12_material.tres"):
 		# Round-10 angular crushed-ballast PBR: stronger aggregate normal/roughness
 		# response and oil/grime breakup in the exact close crossing lens.
-		ballast_mat = (load("res://assets/textures/world/rail_ballast_round10_material.tres") as StandardMaterial3D).duplicate() as StandardMaterial3D
+		ballast_mat = (load("res://assets/textures/world/rail_ballast_close_round12_material.tres") as StandardMaterial3D).duplicate() as StandardMaterial3D
 	elif ResourceLoader.exists("res://assets/textures/world/ballast_stones_material.tres"):
 		# Fallback round-4 coarse crushed-stone ballast.
 		ballast_mat = (load("res://assets/textures/world/ballast_stones_material.tres") as StandardMaterial3D).duplicate() as StandardMaterial3D
@@ -203,7 +203,7 @@ func _build_permanent_trackway() -> void:
 		if ResourceLoader.exists("res://assets/textures/world/rock_ground_albedo.png"):
 			ballast_mat.albedo_texture = load("res://assets/textures/world/rock_ground_albedo.png") as Texture2D
 		ballast_mat.uv1_scale = Vector3(2.8, 42.0, 1.0)
-	ballast_mat.albedo_color = Color(0.64, 0.61, 0.56)
+	ballast_mat.albedo_color = Color(0.92, 0.88, 0.82)
 	ballast_mat.roughness = 0.94
 	ballast_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
@@ -295,20 +295,20 @@ func _build_permanent_trackway() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = stone_mesh
-	var count: int = 260
+	var count: int = 170
 	mm.instance_count = count
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 90210
 	for i: int in range(count):
 		var side_band: float = -1.0 if i % 2 == 0 else 1.0
-		var x: float = side_band * rng.randf_range(1.05, 2.18) + rng.randf_range(-0.16, 0.16)
+		var x: float = side_band * rng.randf_range(1.28, 2.10) + rng.randf_range(-0.12, 0.12)
 		var z: float = rng.randf_range(-52.0, 52.0)
 		if absf(z) < 8.3:
 			z = (8.3 + rng.randf_range(0.0, 4.0)) * (1.0 if z >= 0.0 else -1.0)
-		var sc := Vector3(rng.randf_range(0.045, 0.13), rng.randf_range(0.025, 0.075), rng.randf_range(0.045, 0.14))
+		var sc := Vector3(rng.randf_range(0.065, 0.15), rng.randf_range(0.035, 0.085), rng.randf_range(0.065, 0.16))
 		var b := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(sc)
 		mm.set_instance_transform(i, Transform3D(b, Vector3(x, 0.18, z)))
-		var v: float = rng.randf_range(0.22, 0.44)
+		var v: float = rng.randf_range(0.34, 0.56)
 		mm.set_instance_color(i, Color(v, v * rng.randf_range(0.90, 1.04), v * rng.randf_range(0.82, 0.98)))
 	stones.multimesh = mm
 	track_root.add_child(stones)
@@ -477,7 +477,7 @@ func _add_train_contact_strips(train_part: Node3D) -> void:
 	# painted cast shadow these narrow procedural alpha strips stay centred on
 	# the two wheel lines and move with the train, grounding bogies in the GL
 	# renderer where screen-space AO is unavailable.
-	var path := "res://assets/models/environment/train_wheel_contact_shadow_card_round11.glb"
+	var path := "res://assets/models/environment/train_rail_pressure_contact_card_round12.glb"
 	if not ResourceLoader.exists(path):
 		path = "res://assets/models/environment/train_bogie_contact_shadow_strip_round8.glb"
 	if not ResourceLoader.exists(path):

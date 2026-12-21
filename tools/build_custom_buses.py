@@ -900,7 +900,7 @@ def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, 
     if "side_window_reflection" in tex:
         m["side_window_glass"] = make_pbr_mat(
             "IndividualSashDuskGlass",
-            rgba=(255, 255, 255, 62),
+            rgba=(255, 255, 255, 48),
             image=tex["side_window_reflection"],
             metallic=0.0,
             roughness=0.035,
@@ -2487,14 +2487,24 @@ def _add_round4_realism_pass(scene: trimesh.Scene, meta: dict[str, object], them
             np.array([side * (side_x + .38), 2.28, front_z + .16]),
         ], .016, 8)
         add(arm, mats["chassis"], f"Mirror_Arm_{'L' if side < 0 else 'R'}")
-        head = make_chamfered_box(0, 0, 0, .085, .46, .20, .025)
+        # Round-12 correctness fix: commercial-bus mirror glass faces rearward
+        # toward the driver (+Z), not sideways along ±X.  The earlier deep
+        # sideways housing read as a large opaque tan slab in front three-quarter
+        # evidence.  A shallow vertical black pod with a rear-facing split glass
+        # inset preserves the large truck/mirror silhouette while revealing the
+        # correct manufactured orientation.
+        head = make_chamfered_box(0, 0, 0, .205, .46, .070, .022)
         head.apply_transform(trimesh.transformations.rotation_matrix(math.radians(6 * -side), [0, 1, 0]))
         head.apply_translation([side * (side_x + .385), 2.06, front_z + .17])
         add(head, mats["black"], f"Mirror_Housing_{'L' if side < 0 else 'R'}")
-        face = make_box(0, 0, 0, .018, .40, .155)
+        face = make_box(0, 0, 0, .165, .385, .012)
         face.apply_transform(trimesh.transformations.rotation_matrix(math.radians(6 * -side), [0, 1, 0]))
-        face.apply_translation([side * (side_x + .415), 2.06, front_z + .17])
+        face.apply_translation([side * (side_x + .385), 2.06, front_z + .213])
         add(face, mats["mirror_glass"], f"Mirror_Glass_{'L' if side < 0 else 'R'}")
+        split = make_box(0, 0, 0, .010, .37, .006)
+        split.apply_transform(trimesh.transformations.rotation_matrix(math.radians(6 * -side), [0, 1, 0]))
+        split.apply_translation([side * (side_x + .385), 2.06, front_z + .222])
+        add(split, mats["black"], f"Mirror_Split_Bar_{'L' if side < 0 else 'R'}")
 
     # --- Roof-edge marker lamps and twin air horns -----------------------------
     markers_front = []
@@ -2824,7 +2834,7 @@ def _add_lanka_ashok_front_details(scene: trimesh.Scene, theme: BusTheme, mats: 
     # destination box rather than a curved coach fascia display.
     scene.add_geometry(apply_solid_mat(make_chamfered_box(0.0, 2.73, front_z + .018, 1.78, .36, .105, .035), mats["dash"]), node_name="Lanka_Roof_Destination_Pod_Housing")
     led_face = make_box(0.0, 2.725, front_z - .044, 1.64, .255, .012)
-    scene.add_geometry(apply_front_back_uv(led_face, mats["led"], -.82, .82, 2.5975, 2.8525, True), node_name="Lanka_Trilogical_Destination_Board")
+    scene.add_geometry(apply_front_back_uv(led_face, mats["led"], -.82, .82, 2.5975, 2.8525, True), node_name="Lanka_Trilingual_Destination_Board")
 
     # Black rectangular grille recess and deep horizontal slats.  The backing
     # remains nearly black while the front edges of each slat catch a restrained
@@ -2887,8 +2897,8 @@ def _add_lanka_ashok_front_details(scene: trimesh.Scene, theme: BusTheme, mats: 
     # Vertical orange indicators at the outer edges, matching the upright bus
     # front rather than tiny curved-coach repeater strips.
     indicators = trimesh.util.concatenate([
-        make_chamfered_box(-1.105, .91, front_z - .035, .115, .235, .032, .012),
-        make_chamfered_box(1.105, .91, front_z - .035, .115, .235, .032, .012),
+        make_chamfered_box(-1.105, .91, front_z - .035, .082, .205, .032, .012),
+        make_chamfered_box(1.105, .91, front_z - .035, .082, .205, .032, .012),
     ])
     scene.add_geometry(apply_solid_mat(indicators, mats["amber"]), node_name="Lanka_Orange_Front_Indicators")
 
@@ -2938,6 +2948,195 @@ def _add_lanka_ashok_front_details(scene: trimesh.Scene, theme: BusTheme, mats: 
                 np.array([side * .18, .59, front_z - .082]),
             ], .012, 8))
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(angular), mats["neon2"]), node_name="Private_Original_Angular_Bumper_Decor")
+
+
+def _add_round12_lanka_authenticity_pass(scene: trimesh.Scene, theme: BusTheme, mats: dict[str, object]) -> None:
+    """Round-12 manufactured-detail pass for the user-requested Lanka buses.
+
+    The round-7/9 passes established the correct upright shell and separate
+    sashes, but 720p evidence still compressed several cues: the windscreen
+    centre pillar was too slim, the destination pod read small, individual
+    sliding-sash frames were visually swallowed by dark glazing, and the lower
+    bumper lacked the layered rubber/valance construction of real Lanka Ashok
+    Leyland/Viking fronts.  These additions are deliberately shallow sheet
+    metal, rubber and brightwork outside the preserved rig; they strengthen
+    manufactured proportions rather than copying any reference photograph.
+    """
+    front_z = -5.205
+    # Muted manufactured sash metal.  The first round-12 probe used the shared
+    # polished aluminium material for every cap; under a warm key light it made
+    # the SLTB windows read as a bright gold cage.  Real sliding sashes are
+    # narrower dull aluminium/rubber, while decorated private buses can carry a
+    # restrained brass tone.  These colors remain asset-local and procedural.
+    muted_sash_mat = make_pbr_mat(
+        "Round12MutedSlidingSashMetal", rgba=(112, 119, 119, 255), metallic=.55, roughness=.48,
+    ) if theme.key != "emerald_express_bus" else make_pbr_mat(
+        "Round12PrivateBrassWindowBead", rgba=(150, 98, 30, 255), metallic=.50, roughness=.44,
+    )
+
+    # Layered split-windscreen centre pillar: deep rubber backing, a painted
+    # metal core, and tiny bright fasteners.  The scan already has a central
+    # gap; this makes its width/rubber depth legible instead of a hairline.
+    if theme.key == "silver_arrow_bus":
+        pillar_rgb = (198, 208, 214)
+    elif theme.key == "crimson_royal_bus":
+        pillar_rgb = (132, 16, 22)
+    else:
+        pillar_rgb = (18, 112, 66)
+    pillar_paint = _textured_service_paint_mat(
+        "Round12CenterPillarPaint", pillar_rgb, theme,
+        metallic_scale=.55, roughness_add=.10, lower_grime=False,
+    )
+    center_parts = [
+        make_box(0.0, 1.965, front_z - .030, .112, 1.005, .030),
+        make_box(0.0, 1.470, front_z - .025, 1.96, .082, .024),
+        make_box(0.0, 2.468, front_z - .004, 1.99, .082, .024),
+    ]
+    scene.add_geometry(
+        apply_solid_mat(trimesh.util.concatenate(center_parts), mats["black"]),
+        node_name="Round12_Deep_Split_Windshield_Rubber",
+    )
+    metal_core = make_box(0.0, 1.965, front_z - .050, .040, .925, .012)
+    scene.add_geometry(
+        _apply_planar_uv(metal_core, pillar_paint, 0, 1),
+        node_name="Round12_Painted_Center_Windshield_Pillar",
+    )
+    fasteners = []
+    for yy in (1.56, 1.76, 1.96, 2.16, 2.36):
+        for xx in (-.024, .024):
+            rivet = trimesh.creation.cylinder(radius=.0075, height=.006, sections=10)
+            rivet.apply_translation([xx, yy, front_z - .060])
+            fasteners.append(rivet)
+    scene.add_geometry(
+        apply_solid_mat(trimesh.util.concatenate(fasteners), mats["alu"]),
+        node_name="Round12_Center_Pillar_Fasteners",
+    )
+
+    # Thin bright inner sash beads around both flat windscreens.  They echo the
+    # rubber-framed sliding-window construction and catch a narrow warm-sky line
+    # without turning the glazing into opaque chrome.
+    wind_beads = []
+    for side in (-1.0, 1.0):
+        xa, xb = (side * .935, side * .060)
+        xlo, xhi = min(xa, xb) + .026, max(xa, xb) - .026
+        xc = (xlo + xhi) * .5
+        xw = xhi - xlo
+        wind_beads.extend([
+            make_box(xc, 1.535, front_z - .052, xw, .018, .009),
+            make_box(xc, 2.425, front_z - .025, xw, .018, .009),
+            make_box(xlo, 1.980, front_z - .040, .018, .87, .009),
+            make_box(xhi, 1.980, front_z - .040, .018, .87, .009),
+        ])
+    scene.add_geometry(
+        apply_solid_mat(trimesh.util.concatenate(wind_beads), muted_sash_mat),
+        node_name="Round12_Windshield_Inner_Metal_Beads",
+    )
+
+    # Larger, better shaded destination pod face.  The original smaller face is
+    # fully occluded by this slightly forward manufactured lens/bezel; the same
+    # original trilingual texture and mesh contract are retained.
+    bezel = trimesh.util.concatenate([
+        make_chamfered_box(0.0, 2.748, front_z - .049, 1.84, .365, .066, .026),
+        make_box(0.0, 2.955, front_z - .074, 1.88, .050, .105),
+        make_box(-.945, 2.750, front_z - .040, .050, .335, .070),
+        make_box(.945, 2.750, front_z - .040, .050, .335, .070),
+    ])
+    scene.add_geometry(apply_solid_mat(bezel, mats["dash"]), node_name="Round12_Deep_Destination_Pod_Bezel")
+    led_face = make_box(0.0, 2.748, front_z - .087, 1.705, .276, .010)
+    scene.add_geometry(
+        apply_front_back_uv(led_face, mats["led"], -.8525, .8525, 2.610, 2.886, True),
+        node_name="Round12_Legible_Trilingual_Route_Board",
+    )
+    lens = make_box(0.0, 2.748, front_z - .096, 1.725, .292, .006)
+    scene.add_geometry(apply_solid_mat(lens, mats["lens_clear"]), node_name="Round12_Destination_Board_Clear_Lens")
+
+    # Exterior sliding-sash bright caps at every window boundary, including the
+    # midpoint meeting stile.  Body-colour structural posts and black rubber are
+    # already present; these very thin aluminium/brass beads provide the narrow
+    # specular separation that survives dusk evidence exposure.
+    scan_side_x = LANKA_SCAN_PAINT_SIDE_X
+    spans = [(-3.62, -2.72), (-2.42, -1.52), (-1.22, -.32), (.02, .92), (1.55, 2.48), (2.82, 4.34)]
+    bead_mat = muted_sash_mat
+    sash_caps = []
+    meeting_rails = []
+    for side in (-1.0, 1.0):
+        xcap = side * (scan_side_x + .040)
+        xrail = side * (scan_side_x + .043)
+        for z0, z1 in spans:
+            boundaries = [z0, z1]
+            if z1 - z0 > .58:
+                boundaries.insert(1, (z0 + z1) * .5)
+            for zb in boundaries:
+                sash_caps.append(make_box(xcap, 1.995, zb, .012, .890, .018))
+            # Split the visible horizontal meeting rail at the centre stile so
+            # it reads as two sliding sashes rather than one continuous stripe.
+            if z1 - z0 > .58:
+                mid = (z0 + z1) * .5
+                for ra, rb in ((z0 + .055, mid - .032), (mid + .032, z1 - .055)):
+                    meeting_rails.append(make_box(xrail, 1.995, (ra + rb) * .5, .010, .017, max(.05, rb - ra)))
+            else:
+                meeting_rails.append(make_box(xrail, 1.995, (z0 + z1) * .5, .010, .017, max(.05, z1 - z0 - .10)))
+    scene.add_geometry(
+        apply_solid_mat(trimesh.util.concatenate(sash_caps), bead_mat),
+        node_name="Round12_Sliding_Sash_Vertical_Bright_Caps",
+    )
+    scene.add_geometry(
+        apply_solid_mat(trimesh.util.concatenate(meeting_rails), bead_mat),
+        node_name="Round12_Split_Sliding_Sash_Meeting_Rails",
+    )
+
+    # Layered lower bumper/valance: broad painted valance already exists, but
+    # real Lanka buses carry a separate black rubber impact strip, bottom lip,
+    # recessed bolt heads and small corner steps.  These shallow parts add the
+    # missing depth without altering collision or wheel/door nodes.
+    rubber_lip = trimesh.util.concatenate([
+        make_box(0.0, .360, front_z - .087, 2.285, .070, .045),
+        make_box(0.0, .292, front_z - .052, 2.235, .026, .070),
+        make_box(-1.105, .425, front_z - .075, .075, .155, .055),
+        make_box(1.105, .425, front_z - .075, .075, .155, .055),
+    ])
+    scene.add_geometry(apply_solid_mat(rubber_lip, mats["black"]), node_name="Round12_Layered_Bumper_Rubber_Lip")
+    bumper_bolts = []
+    for xx in np.linspace(-.92, .92, 7):
+        bolt = trimesh.creation.cylinder(radius=.010, height=.007, sections=10)
+        bolt.apply_translation([float(xx), .365, front_z - .114])
+        bumper_bolts.append(bolt)
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bumper_bolts), mats["alu"]), node_name="Round12_Bumper_Bolt_Heads")
+
+    # Original private-bus ornament concentrated around the brow and lower
+    # bumper.  It uses simple procedural diamonds/dots/scallops in the existing
+    # emerald/magenta/cyan/gold family—an authentic decorated-bus category cue
+    # without reproducing any reference sticker, deity image or photographic art.
+    if theme.key == "emerald_express_bus":
+        decor_mats = [mats["neon"], mats["neon2"], bead_mat]
+        brow_dots = []
+        for idx, xx in enumerate(np.linspace(-.82, .82, 9)):
+            arch = .030 * (1.0 - (float(xx) / .82) ** 2)
+            dot = trimesh.creation.cylinder(radius=.031 if idx % 2 else .039, height=.010, sections=18)
+            dot.apply_translation([float(xx), 2.525 + arch, front_z - .112])
+            brow_dots.append(apply_solid_mat(dot, decor_mats[idx % len(decor_mats)]))
+        for dot_index, mesh in enumerate(brow_dots):
+            scene.add_geometry(mesh, node_name=f"Round12_Private_Brow_Jewel_{dot_index:02d}")
+        scallop_points = []
+        for ix in range(25):
+            xx = -.88 + 1.76 * ix / 24.0
+            yy = 2.492 + (.026 if ix % 2 else -.026)
+            scallop_points.append(np.array([xx, yy, front_z - .116]))
+        scallop = tube_polyline(scallop_points, .0085, 7)
+        scene.add_geometry(apply_solid_mat(scallop, mats["neon2"]), node_name="Round12_Private_Original_Brow_Scallop")
+        diamonds_by_mat: list[list[trimesh.Trimesh]] = [[], [], []]
+        for row, yy in enumerate((.405, .475)):
+            for idx, xx in enumerate(np.linspace(-.82, .82, 7)):
+                diamond = trimesh.creation.box(extents=[.052, .052, .010])
+                diamond.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 4.0, [0, 0, 1]))
+                diamond.apply_translation([float(xx), yy, front_z - .121])
+                diamonds_by_mat[(idx + row) % 3].append(diamond)
+        for mat_index, pieces in enumerate(diamonds_by_mat):
+            if pieces:
+                scene.add_geometry(
+                    apply_solid_mat(trimesh.util.concatenate(pieces), decor_mats[mat_index]),
+                    node_name=f"Round12_Private_Bumper_Diamonds_{mat_index}",
+                )
 
 
 def _add_round9_window_authenticity_pass(scene: trimesh.Scene, meta: dict[str, object], theme: BusTheme, mats: dict[str, object]) -> None:
@@ -3313,7 +3512,7 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             # visibility tolerates (.45 vs the old .38); the stronger exterior
             # tint read instead comes from the darker colour, higher metallic
             # specular skin and the new geometric pillar/reveal depth cues.
-            pbr.baseColorFactor = [srgb01_to_linear(.11), srgb01_to_linear(.20), srgb01_to_linear(.26), .30]
+            pbr.baseColorFactor = [srgb01_to_linear(.13), srgb01_to_linear(.22), srgb01_to_linear(.28), .25]
             # Dielectric glazing: Forward+ Fresnel/environment response supplies the
             # highlight; metalness is not needed as a Compatibility reflection hack.
             pbr.metallicFactor = 0.0; pbr.roughnessFactor = .045
@@ -3360,7 +3559,7 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             # warm filaments/LED dots, not large bloom-like white blobs; neon
             # cabin rails retain colour identity at only 32% emission strength.
             defaults = {
-                "LEDDestinationBoard": [.76, .76, .76], "HeadlightEmissive": [.46, .43, .32],
+                "LEDDestinationBoard": [.90, .90, .90], "HeadlightEmissive": [.46, .43, .32],
                 "AmberLamp": [.48, .22, .015], "RedTaillight": [.46, .025, .02],
                 "DashboardGauges": [.48, .48, .48],
             }
@@ -3378,7 +3577,7 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
         )
         excluded = any(token in name for token in ("Glass", "Lens", "Lamp", "Rubber", "Cloth", "Skin", "Seat", "Curtain"))
         if paint_like and not excluded:
-            add_paint_clearcoat(mat, .26 if name != "RoofPaint" else .18, .18 if name != "RoofPaint" else .28)
+            add_paint_clearcoat(mat, .32 if name != "RoofPaint" else .20, .145 if name != "RoofPaint" else .26)
     if any(isinstance(mat.extensions, dict) and "KHR_materials_clearcoat" in mat.extensions for mat in gltf.materials):
         gltf.extensionsUsed = sorted(set((gltf.extensionsUsed or []) + ["KHR_materials_clearcoat"]))
     gltf.save(str(path))
@@ -3426,6 +3625,10 @@ def build_bus(theme: BusTheme) -> Path:
     # textured dusk-reflective glazing sit outside the upright scan surface,
     # eliminating the continuous-black-band read without touching rig nodes.
     _add_round9_window_authenticity_pass(scene, meta, theme, mats)
+    # Round-12 critic-driven manufactured readability layer: stronger split
+    # windscreen pillar/framing, larger legible destination pod, visible sliding
+    # sash beads/rails, layered bumper and restrained original private ornament.
+    _add_round12_lanka_authenticity_pass(scene, theme, mats)
 
     model_path = VEHICLE_DIR / f"{theme.key}.glb"
     # Explicit normals are essential: trimesh otherwise writes POSITION/UV-only
@@ -3528,6 +3731,14 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
     "crumpled photogrammetry around the front-left door/window corner is excised and replaced by the manufactured door, sash, valance and continuous body-colour cant-rail layers",
     "the crowned roof edge rolls down to meet that cant rail, and thin-sheet normals are no longer cancelled by duplicate reversed triangles, eliminating floating dark strip/roof-rack artifacts without reintroducing curved-coach roof pods",
             "painted sheet metal is now dielectric (low metallicness) and carries standards-based KHR_materials_clearcoat metadata where supported, avoiding metallic-plastic scalar hacks",
+        ],
+        "round12_visual_work": [
+            "split-windshield construction is strengthened with layered deep rubber, a painted metal centre pillar, fasteners and thin inner metal beads so the authentic two-pane front remains legible at 720p",
+            "destination pods receive a deeper bezel/sun hood, larger forward trilingual route face and clear protective lens while using the same original procedural Sinhala/Tamil/English artwork",
+            "individual side-window rhythm is reinforced with slim muted-aluminium or restrained-brass vertical sash caps and split horizontal meeting rails; glazing alpha is slightly reduced to preserve interior parallax instead of collapsing to a continuous black band",
+            "lower fronts gain separate rubber impact strips, bottom lips, corner steps and recessed bolt heads; decorated private buses receive original procedural brow jewels/scallops/bumper diamonds rather than copied reference stickers",
+            "coach mirrors are corrected from deep sideways slabs into shallow black vertical pods with rear-facing split mirror glass, matching how a right-hand-drive Sri Lankan driver actually uses them",
+            "painted sheet metal uses stronger standards-based clearcoat metadata with restrained roughness, keeping dielectric paint physically plausible under warm-sky illumination",
         ],
         "upright_lanka_shells": HYBRID_SHELL_METADATA,
         "outputs": {

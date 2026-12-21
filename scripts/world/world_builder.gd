@@ -97,7 +97,7 @@ func _setup_environment_and_lighting() -> void:
 			# while retaining real atmospheric structure in GL Compatibility.
 			var panorama_mat := PanoramaSkyMaterial.new()
 			panorama_mat.panorama = panorama
-			panorama_mat.energy_multiplier = 0.74
+			panorama_mat.energy_multiplier = float(OS.get_environment("R12_SKY_ENERGY")) if OS.get_environment("R12_SKY_ENERGY") != "" else 0.74
 			sky.sky_material = panorama_mat
 		else:
 			var sky_mat := ProceduralSkyMaterial.new()
@@ -119,11 +119,11 @@ func _setup_environment_and_lighting() -> void:
 		# in shade — a key part of the reference image's photographic read.
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		env.ambient_light_color = Color(0.58, 0.61, 0.66)
-		env.ambient_light_energy = 0.66
+		env.ambient_light_energy = float(OS.get_environment("R12_AMBIENT")) if OS.get_environment("R12_AMBIENT") != "" else 0.78
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 0.66
-		env.tonemap_white = 2.45
+		env.tonemap_exposure = float(OS.get_environment("R12_EXPOSURE")) if OS.get_environment("R12_EXPOSURE") != "" else 0.69
+		env.tonemap_white = float(OS.get_environment("R12_TONE_WHITE")) if OS.get_environment("R12_TONE_WHITE") != "" else 2.85
 		# Rotation -0.35 places the golden horizon and enough broken cloud in the
 		# north-facing opening composition.  The round-6 probe set showed +0.55
 		# putting the dark purple storm deck ahead while -0.70/-1.00 over-centred
@@ -193,18 +193,18 @@ func _setup_environment_and_lighting() -> void:
 		var sun := DirectionalLight3D.new()
 		sun.name = "SunLight"
 		sun.light_color = Color(1.0, 0.82, 0.62)
-		sun.light_energy = 1.10
+		sun.light_energy = float(OS.get_environment("R12_SUN_ENERGY")) if OS.get_environment("R12_SUN_ENERGY") != "" else 0.98
 		sun.shadow_enabled = true
-		sun.shadow_bias = 0.42
-		sun.shadow_normal_bias = 3.10
-		sun.shadow_blur = 1.15
+		sun.shadow_bias = float(OS.get_environment("R12_SHADOW_BIAS")) if OS.get_environment("R12_SHADOW_BIAS") != "" else 0.34
+		sun.shadow_normal_bias = float(OS.get_environment("R12_SHADOW_NORMAL_BIAS")) if OS.get_environment("R12_SHADOW_NORMAL_BIAS") != "" else 2.55
+		sun.shadow_blur = float(OS.get_environment("R12_SHADOW_BLUR")) if OS.get_environment("R12_SHADOW_BLUR") != "" else 2.40
 		sun.directional_shadow_max_distance = 64.0
 		# One tight orthographic shadow frustum is the practical GL Compatibility
 		# choice: all cinematic evidence subjects are inside 64m, while avoiding a
 		# second full-scene cascade pass that multiplied xvfb/llvmpipe capture cost.
 		# The shorter range also improves close contact-shadow texel density.
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		sun.shadow_opacity = 0.76
+		sun.shadow_opacity = float(OS.get_environment("R12_SHADOW_OPACITY")) if OS.get_environment("R12_SHADOW_OPACITY") != "" else 0.60
 		sun.rotation_degrees = Vector3(-13.0, -55.0, 0.0)
 		add_child(sun)
 
@@ -216,7 +216,7 @@ func _setup_environment_and_lighting() -> void:
 		var fill := DirectionalLight3D.new()
 		fill.name = "CounterFillLight"
 		fill.light_color = Color(0.88, 0.92, 1.0)
-		fill.light_energy = 0.30
+		fill.light_energy = float(OS.get_environment("R12_FILL_ENERGY")) if OS.get_environment("R12_FILL_ENERGY") != "" else 0.40
 		fill.shadow_enabled = false
 		# Keep the counter-fill out of the procedural sky: without this Godot
 		# renders it as a second soft dark/light sun disk in the camera backdrop.
@@ -279,16 +279,16 @@ func _prepare_materials() -> void:
 	var asphalt_shader: Shader = load("res://assets/shaders/road_asphalt_splat.gdshader") as Shader
 	if asphalt_shader != null:
 		mat_asphalt.shader = asphalt_shader
-		mat_asphalt.set_shader_parameter("albedo_primary", _load_tex("res://assets/textures/world/asphalt_macro_round10_albedo.png"))
-		mat_asphalt.set_shader_parameter("normal_primary", _load_tex("res://assets/textures/world/asphalt_macro_round10_normal.png"))
-		mat_asphalt.set_shader_parameter("roughness_primary", _load_tex("res://assets/textures/world/asphalt_macro_round10_roughness.png"))
-		mat_asphalt.set_shader_parameter("ao_primary", _load_tex("res://assets/textures/world/asphalt_macro_round10_ao.png"))
+		mat_asphalt.set_shader_parameter("albedo_primary", _load_tex("res://assets/textures/world/asphalt_hero_micro_round12_albedo.png"))
+		mat_asphalt.set_shader_parameter("normal_primary", _load_tex("res://assets/textures/world/asphalt_hero_micro_round12_normal.png"))
+		mat_asphalt.set_shader_parameter("roughness_primary", _load_tex("res://assets/textures/world/asphalt_hero_micro_round12_roughness.png"))
+		mat_asphalt.set_shader_parameter("ao_primary", _load_tex("res://assets/textures/world/asphalt_hero_micro_round12_ao.png"))
 		mat_asphalt.set_shader_parameter("albedo_variant", _load_tex("res://assets/textures/world/asphalt_variant_albedo.png"))
 		mat_asphalt.set_shader_parameter("normal_variant", _load_tex("res://assets/textures/world/asphalt_variant_normal.png"))
 		mat_asphalt.set_shader_parameter("roughness_variant", _load_tex("res://assets/textures/world/asphalt_variant_roughness.png"))
 		mat_asphalt.set_shader_parameter("ao_variant", _load_tex("res://assets/textures/world/asphalt_variant_ao.png"))
 		mat_asphalt.set_shader_parameter("macro_blend", _load_tex("res://assets/textures/world/asphalt_macro_blend.png"))
-		mat_asphalt.set_shader_parameter("wheel_polish", _load_tex("res://assets/textures/world/wheel_polish_macro_roughness_round10.png"))
+		mat_asphalt.set_shader_parameter("wheel_polish", _load_tex("res://assets/textures/world/wheel_polish_lane_round12_roughness.png"))
 		mat_asphalt.set_shader_parameter("close_detail_normal", _load_tex("res://assets/textures/world/asphalt_close_detail_normal.png"))
 		mat_asphalt.set_shader_parameter("close_detail_roughness", _load_tex("res://assets/textures/world/asphalt_close_detail_roughness_variation.png"))
 		mat_asphalt.set_shader_parameter("cavity_detail", _load_tex("res://assets/textures/world/asphalt_cavity_detail_mask.png"))
@@ -1595,19 +1595,19 @@ func _build_colombo_fort(root: Node3D) -> void:
 	ct.add_child(spire)
 
 	# Dense Colombo Fort heritage colonial arcade & commercial streetscape on both sides
-	_add_colonial_building(fort, Vector3(-32.0, 0.0, -372.0), Vector3(16.0, 12.0, 28.0), PI)
-	_add_colonial_building(fort, Vector3(-29.0, 0.0, -432.0), Vector3(16.0, 13.0, 32.0), PI)
-	_add_shop_building(fort, Vector3(-27.0, 0.0, -468.0), Vector3(13.0, 9.5, 24.0), 1, PI)
-	_add_colonial_building(fort, Vector3(-29.0, 0.0, -502.0), Vector3(16.0, 12.0, 30.0), PI)
-	_add_shop_building(fort, Vector3(-27.0, 0.0, -540.0), Vector3(13.0, 10.5, 26.0), 2, PI)
-	_add_colonial_building(fort, Vector3(-28.0, 0.0, -582.0), Vector3(15.0, 11.5, 30.0), PI)
+	_add_colonial_building(fort, Vector3(-42.0, 0.0, -372.0), Vector3(16.0, 12.0, 28.0), PI)
+	_add_colonial_building(fort, Vector3(-39.0, 0.0, -432.0), Vector3(16.0, 13.0, 32.0), PI)
+	_add_shop_building(fort, Vector3(-37.0, 0.0, -468.0), Vector3(13.0, 9.5, 24.0), 1, PI)
+	_add_colonial_building(fort, Vector3(-39.0, 0.0, -502.0), Vector3(16.0, 12.0, 30.0), PI)
+	_add_shop_building(fort, Vector3(-37.0, 0.0, -540.0), Vector3(13.0, 10.5, 26.0), 2, PI)
+	_add_colonial_building(fort, Vector3(-38.0, 0.0, -582.0), Vector3(15.0, 11.5, 30.0), PI)
 
-	_add_colonial_building(fort, Vector3(30.0, 0.0, -408.0), Vector3(16.0, 12.5, 28.0), 0.0)
-	_add_colonial_building(fort, Vector3(30.0, 0.0, -488.0), Vector3(16.0, 13.5, 34.0), 0.0)
-	_add_shop_building(fort, Vector3(28.0, 0.0, -530.0), Vector3(14.0, 10.0, 24.0), 3, 0.0)
-	_add_shop_building(fort, Vector3(28.0, 0.0, -562.0), Vector3(14.0, 11.0, 24.0), 1, 0.0)
-	_add_colonial_building(fort, Vector3(30.0, 0.0, -604.0), Vector3(16.0, 13.0, 32.0), 0.0)
-	_add_shop_building(fort, Vector3(28.0, 0.0, -644.0), Vector3(14.0, 9.5, 24.0), 2, 0.0)
+	_add_colonial_building(fort, Vector3(40.0, 0.0, -408.0), Vector3(16.0, 12.5, 28.0), 0.0)
+	_add_colonial_building(fort, Vector3(40.0, 0.0, -488.0), Vector3(16.0, 13.5, 34.0), 0.0)
+	_add_shop_building(fort, Vector3(38.0, 0.0, -530.0), Vector3(14.0, 10.0, 24.0), 3, 0.0)
+	_add_shop_building(fort, Vector3(38.0, 0.0, -562.0), Vector3(14.0, 11.0, 24.0), 1, 0.0)
+	_add_colonial_building(fort, Vector3(40.0, 0.0, -604.0), Vector3(16.0, 13.0, 32.0), 0.0)
+	_add_shop_building(fort, Vector3(38.0, 0.0, -644.0), Vector3(14.0, 9.5, 24.0), 2, 0.0)
 
 	# Second-row Fort heritage & commercial blocks behind Clock Tower so east skyline feels genuinely urban
 	for fi: int in range(6):
@@ -2353,6 +2353,7 @@ func _build_tropical_vegetation() -> void:
 	_build_round9_environment_integration(rng)
 	_build_round10_environment_integration(rng)
 	_build_round11_environment_integration(rng)
+	_build_round12_environment_integration(rng)
 
 
 func _build_fort_hero_landscaping(rng: RandomNumberGenerator) -> void:
@@ -2387,10 +2388,16 @@ func _build_fort_hero_landscaping(rng: RandomNumberGenerator) -> void:
 		# interspersed with grass/fern/rock layers, not planted as a repetitive row.
 		["coconut_palm_pinnate_round9_a", 11.7, -392.0, 1.30],
 		["coconut_palm_pinnate_round9_c", -11.6, -411.0, 1.26],
-		["coconut_palm_realistic_a_round11_translucent", 13.8, -436.0, 0.82],
+		["fan_palm_realistic_round12_varied", -11.15, -431.5, 0.72],
+		["date_palm_realistic_round12_varied", -10.85, -424.0, 0.78],
+		["tree_fern", -9.75, -427.5, 1.05],
+		["banana_plant_round9_matte", -10.55, -438.5, 1.05],
+		["bamboo_clump", -11.35, -449.5, 0.86],
+		["meadow_grass_patch", -9.85, -434.5, 1.18],
+		["coconut_palm_realistic_a_round12_varied", 13.8, -436.0, 0.82],
 		["coconut_palm_pinnate_round9_b", -12.2, -471.0, 1.34],
 		["coconut_palm_pinnate_round9_a", 11.5, -497.0, 1.28],
-		["coconut_palm_realistic_b_round11_translucent", -11.8, -529.0, 0.84],
+		["coconut_palm_realistic_b_round12_varied", -11.8, -529.0, 0.84],
 		["grass_clump", 9.7, -433.0, 1.18],
 		["red_oat_grass_clump", -9.9, -438.5, 1.08],
 		["bracken_fern", 10.2, -489.0, 1.10],
@@ -2404,7 +2411,7 @@ func _build_fort_hero_landscaping(rng: RandomNumberGenerator) -> void:
 		# shells at these exact evidence coordinates.  The pinnate assets remain in
 		# the deeper scattered rows below, but must not form black ribbon silhouettes
 		# beside the opening/pickup camera.
-		if species.contains("coconut_palm_pinnate_round9") and ResourceLoader.exists("res://assets/models/environment/coconut_palm_realistic_a_round11_translucent.glb"):
+		if species.contains("coconut_palm_pinnate_round9") and ResourceLoader.exists("res://assets/models/environment/coconut_palm_realistic_a_round12_varied.glb"):
 			continue
 		var pos := Vector3(float(item[1]), -0.12, float(item[2]))
 		pos.x += rng.randf_range(-0.28, 0.28)
@@ -2418,13 +2425,13 @@ func _build_high_detail_coconut_palms(rng: RandomNumberGenerator, length: float,
 	# only as inexpensive deep-background filler; these embedded-PBR trunks,
 	# coconut clusters and separated fronds carry the tropical foreground.
 	var palm_paths: Array[String] = [
-		"res://assets/models/environment/coconut_palm_realistic_a_round11_translucent.glb",
-		"res://assets/models/environment/coconut_palm_realistic_b_round11_translucent.glb",
-		"res://assets/models/environment/coconut_palm_realistic_a_round11_translucent.glb",
-		"res://assets/models/environment/date_palm_realistic_round10_backlit.glb",
-		"res://assets/models/environment/foxtail_palm_midground_round10_backlit.glb",
+		"res://assets/models/environment/coconut_palm_realistic_a_round12_varied.glb",
+		"res://assets/models/environment/coconut_palm_realistic_b_round12_varied.glb",
+		"res://assets/models/environment/coconut_palm_realistic_a_round12_varied.glb",
+		"res://assets/models/environment/date_palm_realistic_round12_varied.glb",
+		"res://assets/models/environment/foxtail_palm_midground_round12_varied.glb",
 	]
-	# Round-11 translucent coconut scans are mandatory for the close corridor.
+	# Round-12 varied coconut/palm scans are mandatory for the close corridor.
 	# If they are absent we deliberately skip this row rather than falling back to
 	# the critic-rejected procedural/ribbon palm family in hero views.
 	if not ResourceLoader.exists(palm_paths[0]) or not ResourceLoader.exists(palm_paths[1]):
@@ -2675,16 +2682,16 @@ func _build_round7_grounding_and_edge_detail(rng: RandomNumberGenerator) -> void
 
 	# Hero palm cluster replacements at the exact opening/pickup evidence edges.
 	# They are deliberately sparse, mixed A/B and asymmetrical — no cloned wall.
-	var round10_close_palms_available: bool = ResourceLoader.exists("res://assets/models/environment/coconut_palm_realistic_a_round11_translucent.glb")
+	var round12_close_palms_available: bool = ResourceLoader.exists("res://assets/models/environment/coconut_palm_realistic_a_round12_varied.glb")
 	for palm_spec: Array in [
 		["hero_coconut_palm_cluster_round8_a.tscn", Vector3(11.25, -0.13, -405.5), 0.15, 1.00],
 		["hero_coconut_palm_cluster_round8_b.tscn", Vector3(-11.15, -0.13, -454.0), 2.45, 0.96],
 		["hero_coconut_palm_cluster_round8_a.tscn", Vector3(11.45, -0.13, -503.0), -0.72, 1.04],
 		["hero_coconut_palm_cluster_round8_b.tscn", Vector3(-10.95, -0.13, -528.5), 1.62, 0.92],
 	]:
-		# Round-10 supersedes these exact hero clusters rather than stacking a
+		# Round-12 supersedes these exact hero clusters rather than stacking a
 		# second generation of scan palms/undergrowth at the same coordinates.
-		if not round10_close_palms_available and ResourceLoader.exists("res://assets/models/environment/" + str(palm_spec[0])):
+		if not round12_close_palms_available and ResourceLoader.exists("res://assets/models/environment/" + str(palm_spec[0])):
 			_place_environment_asset(
 				"res://assets/models/environment/" + str(palm_spec[0]),
 				palm_spec[1] as Vector3,
@@ -3065,11 +3072,11 @@ func _build_round10_environment_integration(rng: RandomNumberGenerator) -> void:
 		# Round-11 translucent scan palms are the single close hero lineage.  They
 		# replace both the black ribbon-like procedural palms and the round-10
 		# emissive-backlit variants in the exact pickup/showcase corridors.
-		["coconut_palm_realistic_a_round11_translucent.glb", -11.55, -407.5, 0.35, 0.96, 1],
-		["coconut_palm_realistic_a_round11_translucent.glb", 12.15, -430.5, 2.10, 0.92, 2],
-		["coconut_palm_realistic_b_round11_translucent.glb", -11.85, -462.0, 1.15, 0.90, 1],
-		["coconut_palm_realistic_a_round11_translucent.glb", 12.35, -493.5, -0.70, 0.98, 2],
-		["coconut_palm_realistic_a_round11_translucent.glb", -11.35, -525.5, 2.85, 0.94, 1],
+		["coconut_palm_realistic_a_round12_varied.glb", -11.55, -407.5, 0.35, 0.96, 1],
+		["coconut_palm_realistic_a_round12_varied.glb", 12.15, -430.5, 2.10, 0.92, 2],
+		["coconut_palm_realistic_b_round12_varied.glb", -11.85, -462.0, 1.15, 0.90, 1],
+		["coconut_palm_realistic_a_round12_varied.glb", 12.35, -493.5, -0.70, 0.98, 2],
+		["coconut_palm_realistic_a_round12_varied.glb", -11.35, -525.5, 2.85, 0.94, 1],
 	]
 	for hp: Array in hero_palms:
 		var palm_file: String = str(hp[0])
@@ -3090,8 +3097,8 @@ func _build_round10_environment_integration(rng: RandomNumberGenerator) -> void:
 		)
 		var overlay_idx: int = int(hp[5])
 		if overlay_idx > 0:
-			var overlay_file: String = "scan_palm_crown_reinforcement_round11_a.glb" if overlay_idx == 1 else "scan_palm_crown_reinforcement_round11_b.glb"
-			var center_local: float = 0.756 if overlay_idx == 1 else 0.642
+			var overlay_file: String = "scan_palm_crown_reinforcement_round12_a.glb" if overlay_idx == 1 else "scan_palm_crown_reinforcement_round12_b.glb"
+			var center_local: float = 0.774 if overlay_idx == 1 else 0.673
 			# Coconut A is 11m tall and the round-11 B scan 8.8m; put the opaque
 			# sparse-leaflet reinforcement at the validated scan crown rather than at
 			# ground origin.  Only one overlay per palm, subordinate to the scan.
@@ -3198,6 +3205,115 @@ func _build_round10_environment_integration(rng: RandomNumberGenerator) -> void:
 		)
 
 
+func _build_round12_environment_integration(rng: RandomNumberGenerator) -> void:
+	# Final selective integration of the independently generated round-12 assets.
+	# These are small close-range grounding/foreground replacements only; the
+	# round-11 continuous verge system, traffic choreography and gameplay collision
+	# remain unchanged.
+	var half_w: float = ColomboNegomboData.ROAD_WIDTH * 0.5
+	var rail_off: float = road_curve.get_closest_offset(ColomboNegomboData.get_railway_crossing_pos())
+	var length: float = road_curve.get_baked_length()
+
+	# Broken asphalt repair/debris receivers at the exact low camera bands.  The
+	# modules' local X is aligned to the road tangent by the shared longitudinal
+	# helper; alternating A/B plus yaw/phase jitter avoids a printed decal repeat.
+	var repair_zones: Array[Array] = [
+		[88.0, 122.0],
+		[500.0, 622.0],
+		[rail_off - 42.0, rail_off + 36.0],
+	]
+	for rz12: Array in repair_zones:
+		for ri12: int in range(int(ceil((float(rz12[1]) - float(rz12[0])) / 7.4))):
+			var roff12: float = clampf(float(rz12[0]) + float(ri12) * 7.4 + rng.randf_range(-0.52, 0.52), 5.0, length - 5.0)
+			var lane_side12: float = -1.0 if ri12 % 2 == 0 else 1.0
+			_place_round7_longitudinal_asset(
+				"asphalt_repair_overlay_round12_%s.glb" % ("a" if ri12 % 2 == 0 else "b"),
+				roff12,
+				lane_side12 * rng.randf_range(1.0, 2.35),
+				0.008,
+				rng.randf_range(0.92, 1.06),
+				rng.randf_range(-0.055, 0.055) + (PI if ri12 % 4 == 3 else 0.0)
+			)
+
+	# Round-12 scan-dominant terrace wrappers occlude the lower portions of the
+	# legacy procedural Fort masses.  They are sparse anchors interleaved with the
+	# existing corrected scan rows, not another continuous cloned storefront strip.
+	for tw12: Array in [
+		[497.0, 1.0, 12.05, -0.5, 0.018, 0.88],
+		[512.0, -1.0, 12.00, 9.0, 0.012, 0.88],
+		[548.0, -1.0, 12.00, 0.8, -0.020, 0.90],
+	]:
+		_place_round11_edge_wrapper_on_curve(
+			"res://assets/models/environment/scan_architecture_hero_terrace_round12.tscn",
+			float(tw12[0]), float(tw12[1]), float(tw12[2]), float(tw12[3]), float(tw12[4]), float(tw12[5])
+		)
+
+	# Pressure-point contact receivers replace the visual need for broad opaque
+	# blanket shadows around key static architecture/stall clusters.  Game vehicles
+	# receive their own moving pressure cards through VehicleMaterialTuner.
+	for ac12: Array in [
+		[506.0, -1.0], [531.0, 1.0], [579.0, -1.0], [rail_off - 18.0, 1.0], [rail_off + 15.0, -1.0],
+	]:
+		_place_round7_longitudinal_asset(
+			"architecture_base_contact_card_round12.glb",
+			float(ac12[0]),
+			float(ac12[1]) * (half_w + 4.10),
+			0.007,
+			rng.randf_range(0.95, 1.12),
+			(PI if float(ac12[1]) > 0.0 else 0.0) + rng.randf_range(-0.03, 0.03)
+		)
+
+	# One utility-pole/wire leading line in the terminal/showcase foreground and a
+	# second near the railway approach.  They sit outside both lanes and footpaths;
+	# unlike the old straight box-wire spans their sag/insulators break the sky and
+	# roofline at road level without obstructing bus or train subjects.
+	for up12: Array in [
+		[93.0, -1.0, half_w + 3.85, 0.0, 0.92],
+		[112.0, -1.0, half_w + 3.95, 0.03, 0.96],
+		[rail_off - 43.0, 1.0, half_w + 4.25, -0.02, 0.90],
+	]:
+		_place_round7_longitudinal_asset(
+			"utility_pole_wire_round12.glb",
+			float(up12[0]),
+			float(up12[1]) * float(up12[2]),
+			-0.025,
+			float(up12[4]),
+			float(up12[3])
+		)
+
+	# Layer the generated railway verge macro mats parallel to the track at the
+	# crossing.  Their X axis follows rail direction; the road-crossing vector is
+	# perpendicular to the A3 tangent, so use the crossing basis directly rather
+	# than the road-longitudinal helper.  Small overlaps and mirrored variants
+	# prevent spiky 4m-module repetition while filling the previously blank verge.
+	if ResourceLoader.exists("res://assets/models/environment/rail_verge_macro_mat_round12_a.glb"):
+		var xc_xf: Transform3D = road_curve.sample_baked_with_rotation(clampf(rail_off, 5.0, length - 5.0), true)
+		var road_fwd12: Vector3 = (-xc_xf.basis.z).normalized()
+		var rail_dir12: Vector3 = Vector3(road_fwd12.z, 0.0, -road_fwd12.x).normalized()
+		var xc_pos12: Vector3 = xc_xf.origin
+		for rside12: float in [-1.0, 1.0]:
+			for ri2: int in range(6):
+				var along12: float = -10.0 + float(ri2) * 3.72 + rng.randf_range(-0.24, 0.24)
+				var rpos12: Vector3 = xc_pos12 + rail_dir12 * along12 + road_fwd12 * (rside12 * 8.65)
+				rpos12.y = maxf(xc_xf.origin.y - 0.035, -0.10)
+				var verge_path12: String = "res://assets/models/environment/rail_verge_macro_mat_round12_%s.glb" % ("a" if (ri2 + int(rside12)) % 2 == 0 else "b")
+				var verge_packed: PackedScene = load(verge_path12) as PackedScene
+				if verge_packed == null:
+					continue
+				var verge_inst: Node3D = verge_packed.instantiate() as Node3D
+				if verge_inst == null:
+					continue
+				verge_inst.name = "Round12RailVergeMacroMat"
+				# Build the basis explicitly: local X follows rail while local +Z
+				# faces the outer vegetated verge (therefore local -Z/ballast faces
+				# the track exactly as required by the round-12 asset manifest).
+				var z_outer12: Vector3 = road_fwd12 * rside12
+				verge_inst.basis = Basis(rail_dir12.normalized(), Vector3.UP, z_outer12.normalized()).orthonormalized()
+				verge_inst.position = rpos12
+				verge_inst.rotate_y(rng.randf_range(-0.025, 0.025))
+				verge_inst.scale = Vector3.ONE * rng.randf_range(0.92, 1.03)
+				add_child(verge_inst)
+
 func _place_round11_edge_wrapper_on_curve(scene_path: String, curve_off: float, side: float, lateral: float, tangent_shift: float = 0.0, yaw_jitter: float = 0.0, uniform_scale: float = 1.0) -> void:
 	# The scan payloads inside the round-11 wrappers keep the validated local +Z
 	# facade contract of the direct round-5/6 scan rows (their instances are not
@@ -3215,6 +3331,12 @@ func _place_round11_edge_wrapper_on_curve(scene_path: String, curve_off: float, 
 	var inward: Vector3 = -right if side > 0.0 else right
 	# local +Z after yaw is (sin(yaw), 0, cos(yaw)).
 	var yaw: float = atan2(inward.x, inward.z) + yaw_jitter
+	# The round-12 terrace intentionally yaw-rotates its component scans so the
+	# finished wrapper facade/depth-detail side is local -Z (unlike the round-11
+	# wrappers, whose scans still face local +Z).  Flip only that lineage or the
+	# road sees a large smooth scan rear mass instead of the storefront detail.
+	if scene_path.contains("round12"):
+		yaw += PI
 	_place_environment_asset(scene_path, pos, yaw, uniform_scale)
 
 
@@ -3336,7 +3458,7 @@ func _build_round11_environment_integration(rng: RandomNumberGenerator) -> void:
 		[Vector3(11.55, -0.14, -62.5), 2.30, 0.86],
 	]:
 		_place_environment_asset(
-			"res://assets/models/environment/hero_scan_palm_cluster_round11.tscn",
+			"res://assets/models/environment/hero_scan_palm_ecology_round12.tscn",
 			(hp11[0] as Vector3) + Vector3(rng.randf_range(-0.18, 0.18), 0.0, rng.randf_range(-0.35, 0.35)),
 			float(hp11[1]) + rng.randf_range(-0.12, 0.12),
 			float(hp11[2])
@@ -3405,13 +3527,13 @@ func _place_environment_asset(path: String, pos: Vector3, yaw: float, uniform_sc
 						# runtime integration to dielectric roughness and restrained translucency.
 						fmat.albedo_color = Color.WHITE
 						fmat.backlight_enabled = true
-						if path.contains("round11") and path.contains("palm"):
+						if path.contains("round12") and path.contains("palm"):
 							# Round-11 scan palms bake leaf-only transmission into the embedded
 							# material payload.  Do not stack the round-10 emissive foliage hack:
 							# that produced lime/glowing crowns, while no backlight at all made
 							# fused leaflets read as black cardboard against the sunset.
-							fmat.backlight = Color(0.105, 0.135, 0.038)
-						elif path.contains("round10") and path.contains("palm"):
+							fmat.backlight = Color(0.145, 0.180, 0.052)
+						elif (path.contains("round10") or path.contains("round11")) and path.contains("palm"):
 							# Legacy round-10 scan palms remain only in secondary/mid positions.
 							# Keep a small physical backlight but remove the strong emission term
 							# after round-11 validation showed neon lime foliage in dusk evidence.
@@ -3429,7 +3551,7 @@ func _place_environment_asset(path: String, pos: Vector3, yaw: float, uniform_sc
 			# pass mainly self-shadowed the crown into black ribbons under llvmpipe.
 			# Let sky/backlight carry the crown while trunks/architecture/vehicles
 			# around them still cast normally.
-			var round10_scan_palm: bool = (path.contains("round10") or path.contains("round11")) and path.contains("palm")
+			var round10_scan_palm: bool = (path.contains("round10") or path.contains("round11") or path.contains("round12")) and path.contains("palm")
 			var shadowless_detail: bool = round10_scan_palm or not (path.contains("coconut_palm_realistic") or path.contains("coconut_palm_pinnate") or path.contains("hero_coconut_palm") or path.contains("palm_realistic") or path.contains("palm_midground") or path.contains("street_") or path.contains("guardrail"))
 			mi3d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if shadowless_detail else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for child: Node in n.get_children():

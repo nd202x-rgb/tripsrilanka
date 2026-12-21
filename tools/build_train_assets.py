@@ -175,8 +175,8 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
                 # this is asset-authored exposure control rather than a runtime
                 # albedo multiplier.
                 pbr.baseColorFactor = [0.55, 0.565, 0.585, 1.0]
-                pbr.metallicFactor = 0.08
-                pbr.roughnessFactor = 0.62
+                pbr.metallicFactor = 0.07
+                pbr.roughnessFactor = 0.57
             else:
                 # The locomotive is intrinsically dark green/black.  High
                 # metallicness was suppressing diffuse reflected light and
@@ -184,35 +184,40 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
                 # Compatibility.  Use mostly dielectric weathered paint with a
                 # tighter clearcoat response so warm low-angle key light can
                 # separate panels, railings and roof equipment physically.
-                pbr.metallicFactor = 0.06
-                pbr.roughnessFactor = 0.50
+                pbr.metallicFactor = 0.055
+                pbr.roughnessFactor = 0.45
             if mat.normalTexture is not None:
                 # Strong enough for bogie ribs, access panels and roof gear to
                 # survive the distant railway framing, still within the scan's
                 # authored relief rather than invented embossing.
-                # Round-11 further reinforces scan-authored access-panel/door/
-                # bogie relief; this is not invented embossing, only stronger use
-                # of the CC0 normal map already present in the asset.
-                mat.normalTexture.scale = 1.85
+                # Round-11/12 keeps scan-authored access-panel/door/bogie relief visible
+                # but avoids the sponge-like over-embossing seen when the 2.05x
+                # experiment was magnified at road level; this remains only the
+                # CC0 normal map already present in the asset.
+                mat.normalTexture.scale = 1.45
             # Weathered painted metal still has a thin, patchy clear/oxidized
             # outer layer.  Standards-based clearcoat gives directional sky/key
             # separation without the opaque metallic-plastic response that made
             # the consist read like clean extruded boxes.
             ext = dict(mat.extensions or {})
             ext["KHR_materials_clearcoat"] = {
-                "clearcoatFactor": .10 if "metro" in name else .14,
-                "clearcoatRoughnessFactor": .42 if "metro" in name else .34,
+                "clearcoatFactor": .12 if "metro" in name else .16,
+                "clearcoatRoughnessFactor": .38 if "metro" in name else .30,
             }
             mat.extensions = ext
         elif name == "glass":
             # Lift the nearly black window factors and use true transparency so
             # cab/interior structure and reflections remain visible instead of a
             # black slab in Compatibility mode.
-            pbr.baseColorFactor = [0.32, 0.43, 0.46, 0.36]
+            pbr.baseColorFactor = [0.25, 0.36, 0.40, 0.30]
             # Glazing is dielectric: Forward+ Fresnel/environment response supplies
             # reflections without metalness or opaque-black Compatibility tricks.
+            # A very small blue-grey residual emission approximates the otherwise
+            # missing GL sky reflection just enough to keep window edges separate
+            # while alpha still reveals cab/interior structure.
             pbr.metallicFactor = 0.0
-            pbr.roughnessFactor = 0.055
+            pbr.roughnessFactor = 0.042
+            mat.emissiveFactor = [0.010, 0.016, 0.020]
             mat.alphaMode = "BLEND"
             mat.doubleSided = True
             # GL Compatibility screen-space transmission can resolve to a
@@ -337,7 +342,7 @@ def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Imag
     # Round-10: increase coherent low-frequency wash contrast enough to survive
     # the railway-camera viewing distance.  The previous values were correct in
     # the atlas but mipmapped back into an almost uniform green/silver wall.
-    weather = np.clip(1.0 + broad * .112 + wash * .086 + fine * .034, .74, 1.25)
+    weather = np.clip(1.0 + broad * .068 + wash * .046 + fine * .016, .82, 1.16)
     # Dust is sparse and tonal rather than a uniform black overlay.  Negative
     # broad-noise areas become slightly dirtier, imitating rain/wash accumulation.
     dust_alpha = np.clip((-broad - .13) * .125 + np.clip(wash, 0.0, None) * .060, 0.0, .36)
@@ -360,7 +365,16 @@ def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Imag
 
     if np.count_nonzero(mask) > 128:
         med = max(1.0, float(np.median(luma[mask])))
-        shade = np.clip(luma / med, shade_lo, shade_hi)
+        # Preserve the scan's broad panel shading while compressing isolated
+        # one-pixel dark speckles before hue binding.  At road-level distance the
+        # unclamped per-pixel ratio turned those speckles into leopard-like holes
+        # in otherwise painted green/silver sheet metal.  Multi-pixel seams and
+        # scratches still pass through the clamped delta below.
+        luma_img0 = Image.fromarray(np.clip(luma, 0, 255).astype(np.uint8), "L")
+        luma_smooth0 = np.asarray(luma_img0.filter(ImageFilter.GaussianBlur(.82)), dtype=np.float32)
+        shade_base = np.clip(luma_smooth0 / med, shade_lo, shade_hi)
+        shade_delta = np.clip((luma - luma_smooth0) / med, -.105, .155)
+        shade = np.clip(shade_base + shade_delta, shade_lo, shade_hi)
         painted = target[None, None, :] * shade[:, :, None] * weather[:, :, None]
         alpha_scalar = dust_alpha * (1.0 if locomotive else .72)
         alpha_flat = alpha_scalar[mask][:, None]
@@ -377,7 +391,9 @@ def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Imag
         neutral = (chroma < 18.0) & (luma > 52.0) & (luma < 188.0)
         if np.count_nonzero(neutral) > 128:
             med_n = max(1.0, float(np.median(luma[neutral])))
-            shade_n = np.clip(luma / med_n, .48, 1.42)
+            shade_base_n = np.clip(luma_smooth0 / med_n, .48, 1.42)
+            shade_delta_n = np.clip((luma - luma_smooth0) / med_n, -.09, .14)
+            shade_n = np.clip(shade_base_n + shade_delta_n, .48, 1.42)
             steel_target = np.array((82.0, 80.0, 74.0), dtype=np.float32)
             steel_dust = np.array((57.0, 47.0, 34.0), dtype=np.float32)
             painted_n = steel_target[None, None, :] * shade_n[:, :, None] * weather[:, :, None]
@@ -395,10 +411,14 @@ def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Imag
     high_pass = final_luma - smooth_luma
     detail_mask = ((final_luma > 28.0) & (chroma < 92.0)).astype(np.float32)
     if locomotive:
-        detail_mask *= .68
+        detail_mask *= .80
     else:
-        detail_mask *= .56
-    arr += high_pass[:, :, None] * detail_mask[:, :, None]
+        detail_mask *= .68
+    # Positive edge/scratch response can stay crisp; negative single-pixel
+    # response is attenuated because it is what created black speckle rather
+    # than readable grime in the road-level GL probe.
+    high_pass_signed = np.where(high_pass >= 0.0, high_pass, high_pass * .52)
+    arr += high_pass_signed[:, :, None] * detail_mask[:, :, None]
     out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
     return out.filter(ImageFilter.UnsharpMask(radius=1.35, percent=42, threshold=3))
 
@@ -477,7 +497,7 @@ def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool, sour
                 # Passenger-car seams need slightly stronger albedo occlusion to
                 # avoid clean extruded-box sidewalls; locomotive crevices use a
                 # little less because its base paint is already dark.
-                strength = .15 if locomotive else .19
+                strength = .13 if locomotive else .17
                 arr_img *= (1.0 - mask * occupied * strength)[:, :, None]
                 # Warm oily residue in the deepest seams breaks the perfectly
                 # neutral dark-line look without inventing new artwork.
@@ -507,8 +527,8 @@ def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool, sour
                     mask = np.asarray(Image.fromarray((mask * 255.0).astype(np.uint8), "L").resize((arr.shape[1], arr.shape[0]), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
                 # Scan-authored crevices receive real ambient occlusion and
                 # slightly rougher oily/dusty residue in the ORM channels.
-                arr[:, :, 0] -= mask * (34.0 if locomotive else 42.0)
-                arr[:, :, 1] += mask * 9.0
+                arr[:, :, 0] -= mask * (30.0 if locomotive else 36.0)
+                arr[:, :, 1] += mask * 7.0
                 arr[:, :, 2] = np.maximum(arr[:, :, 2] - mask * 4.0, 0.0)
             img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
         replacements[image_index] = _png_bytes(img, quality=94 if image_name == "body_color" else 90)
@@ -595,6 +615,7 @@ def main() -> None:
         "texture_note": "KTX2/BasisU source textures are freshly decoded through an isolated temporary Godot import at build time into PNG derivatives so exposure-safe albedo/roughness correction is deterministic rather than compounding across reimports; geometry, pivots and hierarchy remain byte-identical.",
         "round10_material_work": "mean-preserving side-panel weathering, stronger bogie/roof grime contrast, high-pass paint detail recovery, roughness variation and reinforced normal-map response baked for railway-camera readability",
         "round11_material_work": "scan-normal-derived panel/door/bogie crevice occlusion baked into albedo and ORM, warm oily seam residue, reinforced authored normal relief, restrained patchy clearcoat response and continued exposure-safe paint weathering",
+        "round12_material_work": "stronger coherent rain-wash/dust variation, deeper scan-derived seam occlusion in albedo and ORM, reinforced authored normal relief, tighter dielectric paint clearcoat, and transparent glass with a restrained residual sky-reflection lift so windows retain interior depth instead of giant black rectangles",
         "outputs": {},
     }
     for spec in TRAIN_SPECS:
