@@ -16,8 +16,8 @@ uniform sampler2D wheel_polish : repeat_enable, filter_linear_mipmap_anisotropic
 uniform sampler2D close_detail_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D close_detail_roughness : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D cavity_detail : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform vec4 albedo_tint : source_color = vec4(0.60, 0.64, 0.69, 1.0);
-uniform float normal_depth : hint_range(0.0, 1.5) = 0.88;
+uniform vec4 albedo_tint : source_color = vec4(0.70, 0.73, 0.78, 1.0);
+uniform float normal_depth : hint_range(0.0, 1.5) = 1.05;
 
 void fragment() {
 	// The road mesh UV.y advances once per 4m along the carriageway.  Scale the
@@ -72,7 +72,7 @@ void fragment() {
 	float polish = texture(wheel_polish, vec2(UV.x, UV.y * 0.075)).r;
 	roughness = mix(roughness, polish, 0.22);
 	float close_rough = texture(close_detail_roughness, uv_close * vec2(0.83, 1.19)).r;
-	roughness = clamp(roughness + (macro_mid - 0.5) * 0.08 + (close_rough - 0.5) * 0.13, 0.56, 0.98);
+	roughness = clamp(roughness + (macro_mid - 0.5) * 0.08 + (close_rough - 0.5) * 0.13, 0.42, 0.98);
 
 	float ao_a = texture(ao_primary, uv_primary).r;
 	float ao_b = texture(ao_variant, uv_variant).r;
@@ -85,5 +85,5 @@ void fragment() {
 	AO = clamp(ao, 0.55, 1.0);
 	AO_LIGHT_AFFECT = 0.34;
 	METALLIC = 0.0;
-	SPECULAR = 0.30;
+	SPECULAR = 0.38;
 }

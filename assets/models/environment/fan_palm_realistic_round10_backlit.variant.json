@@ -1,0 +1,25 @@
+{
+  "output": "assets/models/environment/fan_palm_realistic_round10_backlit.glb",
+  "source_asset": "assets/models/environment/fan_palm_realistic.glb",
+  "use": "fan-palm scan variant for lower canopy layering; corrected to avoid black backlit fans",
+  "recommended_range": "mid/deep understory or occluded use only; fused fan blades remain too broad for clean close hero framing",
+  "family": "fan",
+  "dimensions_m": [
+    3.323,
+    7.5,
+    3.414
+  ],
+  "embedded_images": 3,
+  "materials": 1,
+  "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+  "validation": {
+    "tangent_attributes_preserved": true,
+    "ground_min_y_m": 0.0,
+    "material_scatter_floor": [
+      0.01,
+      0.015,
+      0.004
+    ],
+    "runtime_albedo_multiplier": "not required; do not stack with round-8 runtime or material corrections"
+  }
+}

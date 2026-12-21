@@ -119,7 +119,7 @@ func _setup_environment_and_lighting() -> void:
 		# in shade — a key part of the reference image's photographic read.
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		env.ambient_light_color = Color(0.58, 0.61, 0.66)
-		env.ambient_light_energy = 0.82
+		env.ambient_light_energy = 0.88
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
 		env.tonemap_exposure = 0.64
@@ -146,8 +146,8 @@ func _setup_environment_and_lighting() -> void:
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 		env.adjustment_enabled = true
 		env.adjustment_brightness = 1.0
-		env.adjustment_contrast = 1.035
-		env.adjustment_saturation = 0.92
+		env.adjustment_contrast = 1.015
+		env.adjustment_saturation = 0.98
 		# Forward+ remains available as an explicit high-end probe path.  Restrained
 		# SSAO is enabled only on that path for contact depth under vehicles,
 		# passengers, vegetation and storefronts; it is explicitly suppressed in the
@@ -193,17 +193,18 @@ func _setup_environment_and_lighting() -> void:
 		var sun := DirectionalLight3D.new()
 		sun.name = "SunLight"
 		sun.light_color = Color(1.0, 0.82, 0.62)
-		sun.light_energy = 1.04
+		sun.light_energy = 0.98
 		sun.shadow_enabled = true
 		sun.shadow_bias = 0.42
 		sun.shadow_normal_bias = 3.10
-		sun.shadow_blur = 1.45
-		sun.directional_shadow_max_distance = 82.0
-		# Two well-chosen cascades retain the low warm contact shadows needed for
-		# the cinematic evidence without rasterising the dense LOD0 corridor four
-		# extra times on the xvfb/llvmpipe validation path.
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.shadow_opacity = 0.56
+		sun.shadow_blur = 1.15
+		sun.directional_shadow_max_distance = 64.0
+		# One tight orthographic shadow frustum is the practical GL Compatibility
+		# choice: all cinematic evidence subjects are inside 64m, while avoiding a
+		# second full-scene cascade pass that multiplied xvfb/llvmpipe capture cost.
+		# The shorter range also improves close contact-shadow texel density.
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.shadow_opacity = 0.68
 		sun.rotation_degrees = Vector3(-13.0, -55.0, 0.0)
 		add_child(sun)
 
@@ -215,7 +216,7 @@ func _setup_environment_and_lighting() -> void:
 		var fill := DirectionalLight3D.new()
 		fill.name = "CounterFillLight"
 		fill.light_color = Color(0.88, 0.92, 1.0)
-		fill.light_energy = 0.46
+		fill.light_energy = 0.42
 		fill.shadow_enabled = false
 		# Keep the counter-fill out of the procedural sky: without this Godot
 		# renders it as a second soft dark/light sun disk in the camera backdrop.
@@ -278,16 +279,16 @@ func _prepare_materials() -> void:
 	var asphalt_shader: Shader = load("res://assets/shaders/road_asphalt_splat.gdshader") as Shader
 	if asphalt_shader != null:
 		mat_asphalt.shader = asphalt_shader
-		mat_asphalt.set_shader_parameter("albedo_primary", _load_tex("res://assets/textures/world/asphalt_albedo.png"))
-		mat_asphalt.set_shader_parameter("normal_primary", _load_tex("res://assets/textures/world/asphalt_normal.png"))
-		mat_asphalt.set_shader_parameter("roughness_primary", _load_tex("res://assets/textures/world/asphalt_roughness.png"))
-		mat_asphalt.set_shader_parameter("ao_primary", _load_tex("res://assets/textures/world/asphalt_ao.png"))
+		mat_asphalt.set_shader_parameter("albedo_primary", _load_tex("res://assets/textures/world/asphalt_macro_round10_albedo.png"))
+		mat_asphalt.set_shader_parameter("normal_primary", _load_tex("res://assets/textures/world/asphalt_macro_round10_normal.png"))
+		mat_asphalt.set_shader_parameter("roughness_primary", _load_tex("res://assets/textures/world/asphalt_macro_round10_roughness.png"))
+		mat_asphalt.set_shader_parameter("ao_primary", _load_tex("res://assets/textures/world/asphalt_macro_round10_ao.png"))
 		mat_asphalt.set_shader_parameter("albedo_variant", _load_tex("res://assets/textures/world/asphalt_variant_albedo.png"))
 		mat_asphalt.set_shader_parameter("normal_variant", _load_tex("res://assets/textures/world/asphalt_variant_normal.png"))
 		mat_asphalt.set_shader_parameter("roughness_variant", _load_tex("res://assets/textures/world/asphalt_variant_roughness.png"))
 		mat_asphalt.set_shader_parameter("ao_variant", _load_tex("res://assets/textures/world/asphalt_variant_ao.png"))
 		mat_asphalt.set_shader_parameter("macro_blend", _load_tex("res://assets/textures/world/asphalt_macro_blend.png"))
-		mat_asphalt.set_shader_parameter("wheel_polish", _load_tex("res://assets/textures/world/road_wheel_polish_roughness.png"))
+		mat_asphalt.set_shader_parameter("wheel_polish", _load_tex("res://assets/textures/world/wheel_polish_macro_roughness_round10.png"))
 		mat_asphalt.set_shader_parameter("close_detail_normal", _load_tex("res://assets/textures/world/asphalt_close_detail_normal.png"))
 		mat_asphalt.set_shader_parameter("close_detail_roughness", _load_tex("res://assets/textures/world/asphalt_close_detail_roughness_variation.png"))
 		mat_asphalt.set_shader_parameter("cavity_detail", _load_tex("res://assets/textures/world/asphalt_cavity_detail_mask.png"))
@@ -2048,9 +2049,23 @@ func _round5_scale(streetwise: float, depthwise: float = 1.0) -> Vector3:
 
 
 func _round9_scan_path(asset_name: String) -> String:
-	# Round-9 corrected scan variants bake white-clip knee compression, midtone
-	# contrast restoration and scan-derived AO cavity directly into the embedded
-	# payload (no runtime multipliers).  Prefer them whenever present.
+	# Round-10 scan variants are the preferred architecture payloads: they bake
+	# white-clip knee compression, midtone contrast restoration, scan-derived AO
+	# cavity and more physical roughness response directly into the GLB (never as
+	# runtime albedo multipliers).  Their filenames were shortened by the asset
+	# generator, so resolve the source-family aliases explicitly before falling
+	# back to round-9 and then the uncorrected scan.
+	var round10_names: Dictionary = {
+		"streetscape_corner_grocery_store": "streetscape_corner_grocery_round10_corrected.glb",
+		"streetscape_small_retail_shop": "streetscape_small_retail_round10_corrected.glb",
+		"streetscape_roadside_dhaba": "streetscape_dhaba_round10_corrected.glb",
+		"streetscape_open_air_market": "streetscape_open_market_round10_corrected.glb",
+		"streetscape_downtown_storefront_row": "streetscape_downtown_row_round10_corrected.glb",
+	}
+	if round10_names.has(asset_name):
+		var round10_path: String = "res://assets/models/environment/" + str(round10_names[asset_name])
+		if ResourceLoader.exists(round10_path):
+			return round10_path
 	var corrected: String = "res://assets/models/environment/%s_round9_corrected.glb" % asset_name
 	if ResourceLoader.exists(corrected):
 		return corrected
@@ -2263,11 +2278,13 @@ func _build_tropical_vegetation() -> void:
 				var l_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.28))
 				palm_xforms.append(Transform3D(l_basis, lp))
 
-			# Second coastal row near seawall/beach at Galle Face & Negombo
-			if z_val > -420.0 or z_val < -3350.0:
+			# Second coastal row near seawall/beach at Galle Face & Negombo.  In
+			# evidence-close corridors the procedural coconut MultiMesh is omitted
+			# entirely: even at 40-80m its radiating ribbon crown was traced by the
+			# critic as the black triangular fan artifact.  Scan/procedural detailed
+			# palms placed below carry those hero views instead.
+			if (z_val > -420.0 or z_val < -3350.0) and not detailed_close_corridor:
 				var coastal_dist: float = rng.randf_range(24.0, 74.0)
-				if detailed_close_corridor:
-					coastal_dist = rng.randf_range(44.0, 82.0)
 				var bp: Vector3 = xf.origin - r * coastal_dist
 				bp.y = -0.12
 				var b_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.88, 1.32))
@@ -2295,18 +2312,20 @@ func _build_tropical_vegetation() -> void:
 				var rp: Vector3 = xf.origin + r * right_dist
 				rp.y = maxf(xf.origin.y - 0.15, -0.15)
 				var r_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.88, 1.30))
-				if rng.randf() < 0.52:
+				if rng.randf() < 0.52 and not detailed_close_corridor:
 					palm_xforms.append(Transform3D(r_basis, rp))
 				else:
 					tree_xforms.append(Transform3D(r_basis, rp))
 
-				# Deep inland tropical rain-tree & palm canopy groves (breaks up eastern horizon grass plain!)
+				# Deep inland tropical rain-tree & palm canopy groves (breaks up eastern horizon grass plain!).
+				# In close camera corridors only broadleaf rain trees are used; the low-poly
+				# coconut fan mesh remains exclusively a far-corridor/deep-background asset.
 				for g_idx: int in range(2):
 					var far_dist: float = rng.randf_range(66.0, 165.0)
 					var fp: Vector3 = xf.origin + r * far_dist
 					fp.y = -0.16
 					var f_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(1.10, 1.65))
-					if g_idx == 0:
+					if g_idx == 0 or detailed_close_corridor:
 						tree_xforms.append(Transform3D(f_basis, fp))
 					else:
 						palm_xforms.append(Transform3D(f_basis, fp))
@@ -2323,6 +2342,7 @@ func _build_tropical_vegetation() -> void:
 	_build_round7_grounding_and_edge_detail(rng)
 	_build_round8_environment_integration(rng)
 	_build_round9_environment_integration(rng)
+	_build_round10_environment_integration(rng)
 
 
 func _build_fort_hero_landscaping(rng: RandomNumberGenerator) -> void:
@@ -2357,10 +2377,10 @@ func _build_fort_hero_landscaping(rng: RandomNumberGenerator) -> void:
 		# interspersed with grass/fern/rock layers, not planted as a repetitive row.
 		["coconut_palm_pinnate_round9_a", 11.7, -392.0, 1.30],
 		["coconut_palm_pinnate_round9_c", -11.6, -411.0, 1.26],
-		["foxtail_palm_midground_round8_olive", 13.8, -436.0, 0.82],
+		["foxtail_palm_midground_round10_backlit", 13.8, -436.0, 0.82],
 		["coconut_palm_pinnate_round9_b", -12.2, -471.0, 1.34],
 		["coconut_palm_pinnate_round9_a", 11.5, -497.0, 1.28],
-		["foxtail_palm_midground_round8_olive", -11.8, -529.0, 0.84],
+		["foxtail_palm_midground_round10_backlit", -11.8, -529.0, 0.84],
 		["grass_clump", 9.7, -433.0, 1.18],
 		["red_oat_grass_clump", -9.9, -438.5, 1.08],
 		["bracken_fern", 10.2, -489.0, 1.10],
@@ -2370,6 +2390,12 @@ func _build_fort_hero_landscaping(rng: RandomNumberGenerator) -> void:
 	]
 	for item: Array in clusters:
 		var species: String = str(item[0])
+		# Round-10 close hero palms supersede the sparse geometric round-9 pinnate
+		# shells at these exact evidence coordinates.  The pinnate assets remain in
+		# the deeper scattered rows below, but must not form black ribbon silhouettes
+		# beside the opening/pickup camera.
+		if species.contains("coconut_palm_pinnate_round9") and ResourceLoader.exists("res://assets/models/environment/coconut_palm_realistic_a_round10_backlit.glb"):
+			continue
 		var pos := Vector3(float(item[1]), -0.12, float(item[2]))
 		pos.x += rng.randf_range(-0.28, 0.28)
 		pos.z += rng.randf_range(-0.55, 0.55)
@@ -2385,8 +2411,8 @@ func _build_high_detail_coconut_palms(rng: RandomNumberGenerator, length: float,
 		"res://assets/models/environment/coconut_palm_pinnate_round9_a.glb",
 		"res://assets/models/environment/coconut_palm_pinnate_round9_b.glb",
 		"res://assets/models/environment/coconut_palm_pinnate_round9_c.glb",
-		"res://assets/models/environment/date_palm_realistic_round8_olive.glb",
-		"res://assets/models/environment/foxtail_palm_midground_round8_olive.glb",
+		"res://assets/models/environment/date_palm_realistic_round10_backlit.glb",
+		"res://assets/models/environment/foxtail_palm_midground_round10_backlit.glb",
 	]
 	for path: String in palm_paths:
 		if not ResourceLoader.exists(path):
@@ -2637,13 +2663,16 @@ func _build_round7_grounding_and_edge_detail(rng: RandomNumberGenerator) -> void
 
 	# Hero palm cluster replacements at the exact opening/pickup evidence edges.
 	# They are deliberately sparse, mixed A/B and asymmetrical — no cloned wall.
+	var round10_close_palms_available: bool = ResourceLoader.exists("res://assets/models/environment/coconut_palm_realistic_a_round10_backlit.glb")
 	for palm_spec: Array in [
 		["hero_coconut_palm_cluster_round8_a.tscn", Vector3(11.25, -0.13, -405.5), 0.15, 1.00],
 		["hero_coconut_palm_cluster_round8_b.tscn", Vector3(-11.15, -0.13, -454.0), 2.45, 0.96],
 		["hero_coconut_palm_cluster_round8_a.tscn", Vector3(11.45, -0.13, -503.0), -0.72, 1.04],
 		["hero_coconut_palm_cluster_round8_b.tscn", Vector3(-10.95, -0.13, -528.5), 1.62, 0.92],
 	]:
-		if ResourceLoader.exists("res://assets/models/environment/" + str(palm_spec[0])):
+		# Round-10 supersedes these exact hero clusters rather than stacking a
+		# second generation of scan palms/undergrowth at the same coordinates.
+		if not round10_close_palms_available and ResourceLoader.exists("res://assets/models/environment/" + str(palm_spec[0])):
 			_place_environment_asset(
 				"res://assets/models/environment/" + str(palm_spec[0]),
 				palm_spec[1] as Vector3,
@@ -3007,6 +3036,152 @@ func _build_round9_environment_integration(rng: RandomNumberGenerator) -> void:
 		)
 
 
+func _build_round10_environment_integration(rng: RandomNumberGenerator) -> void:
+	# Round-10 is deliberately selective rather than another blanket asset pass:
+	# validated close scan palms, continuous solid-geometry verge ecology, chipped
+	# curb transitions and shallow physical storefront depth only in the evidence
+	# corridors.  Gameplay collision, traffic count and road/rail logic are untouched.
+	var half_w: float = ColomboNegomboData.ROAD_WIDTH * 0.5
+	var length: float = road_curve.get_baked_length()
+	var rail_off: float = road_curve.get_closest_offset(ColomboNegomboData.get_railway_crossing_pos())
+
+	# Validated close-hero scan palms.  Coconut A is the only round-10 scan approved
+	# for unoccluded close use; B is used sparingly and always with a crown/body
+	# occluder nearby.  Round-9 pinnate procedural palms remain mid/deep variation.
+	var hero_palms: Array[Array] = [
+		# file, x, z, yaw, scale, crown-overlay variant (0 none, 1 A, 2 B)
+		["coconut_palm_realistic_a_round10_backlit.glb", -11.55, -407.5, 0.35, 0.96, 1],
+		["coconut_palm_realistic_a_round10_backlit.glb", 12.15, -430.5, 2.10, 0.92, 2],
+		["coconut_palm_realistic_b_round10_backlit.glb", -11.85, -462.0, 1.15, 0.90, 1],
+		["coconut_palm_realistic_a_round10_backlit.glb", 12.35, -493.5, -0.70, 0.98, 2],
+		["coconut_palm_realistic_a_round10_backlit.glb", -11.35, -525.5, 2.85, 0.94, 1],
+	]
+	for hp: Array in hero_palms:
+		var palm_file: String = str(hp[0])
+		var palm_path: String = "res://assets/models/environment/" + palm_file
+		if not ResourceLoader.exists(palm_path):
+			continue
+		var ppos := Vector3(float(hp[1]) + rng.randf_range(-0.16, 0.16), -0.13, float(hp[2]) + rng.randf_range(-0.35, 0.35))
+		var pyaw: float = float(hp[3]) + rng.randf_range(-0.14, 0.14)
+		var pscale: float = float(hp[4])
+		_place_environment_asset(palm_path, ppos, pyaw, pscale)
+		# Broken organic/contact accumulation at the trunk base; millimetre-offset,
+		# irregular alpha, and therefore not a broad rectangular blob shadow.
+		_place_environment_asset(
+			"res://assets/models/environment/palm_base_contact_card_round10.glb",
+			ppos + Vector3(0.0, 0.009, 0.0),
+			rng.randf_range(0.0, TAU),
+			rng.randf_range(0.82, 1.05)
+		)
+		var overlay_idx: int = int(hp[5])
+		if overlay_idx > 0:
+			var overlay_file: String = "scan_palm_crown_reinforcement_round10_a.glb" if overlay_idx == 1 else "scan_palm_crown_reinforcement_round10_b.glb"
+			var center_local: float = 0.714 if overlay_idx == 1 else 0.635
+			# Coconut A is 11m tall; put the opaque sparse-leaflet reinforcement at
+			# the scan crown rather than at ground origin.  Only one overlay per palm.
+			var crown_height: float = (9.72 if palm_file.contains("_a_") else 8.12) * pscale
+			_place_environment_asset(
+				"res://assets/models/environment/" + overlay_file,
+				Vector3(ppos.x, ppos.y + crown_height - center_local * pscale, ppos.z),
+				pyaw + rng.randf_range(-0.35, 0.35),
+				pscale * rng.randf_range(0.82, 0.96)
+			)
+
+	# Continuous close verge ecology: overlapping 4m solid-geometry strips, flipped
+	# and jittered as required by the asset manifest.  These are concentrated at
+	# the terminal/showcase approach, Fort pickup corridor and railway approach;
+	# they are not scattered as isolated tufts across blank laterite.
+	var verge_zones: Array[Array] = [
+		[82.0, 126.0],
+		[494.0, 628.0],
+		[rail_off - 50.0, rail_off + 50.0],
+	]
+	var verge_files10: Array[String] = [
+		"verge_ecology_dense_strip_round10_a_joined.glb",
+		"verge_ecology_dense_strip_round10_b_joined.glb",
+	]
+	for zone10: Array in verge_zones:
+		var start10: float = float(zone10[0])
+		var end10: float = float(zone10[1])
+		for side10: float in [-1.0, 1.0]:
+			var row_count: int = int(ceil((end10 - start10) / 3.72))
+			for vi10: int in range(row_count):
+				var off10: float = clampf(start10 + float(vi10) * 3.72 + rng.randf_range(-0.32, 0.32), 5.0, length - 5.0)
+				# First row sits immediately beyond the sidewalk/curb line; a sparse
+				# second row is offset longitudinally to create continuous depth rather
+				# than a single green ribbon.  Dense urban facades occlude it naturally.
+				var lateral10: float = side10 * (half_w + 2.92 + rng.randf_range(-0.20, 0.24))
+				var flip_yaw: float = PI if (vi10 + int(side10)) % 2 == 0 else 0.0
+				_place_round7_longitudinal_asset(
+					verge_files10[(vi10 + (0 if side10 < 0.0 else 1)) % verge_files10.size()],
+					off10,
+					lateral10,
+					-0.018,
+					rng.randf_range(0.92, 1.06),
+					flip_yaw + rng.randf_range(-0.055, 0.055)
+				)
+				if vi10 % 2 == 0:
+					_place_round7_longitudinal_asset(
+						verge_files10[(vi10 + 1) % verge_files10.size()],
+						clampf(off10 + 1.82, 5.0, length - 5.0),
+						side10 * (half_w + 4.30 + rng.randf_range(-0.22, 0.22)),
+						-0.022,
+						rng.randf_range(0.82, 0.98),
+						(0.0 if vi10 % 4 == 0 else PI) + rng.randf_range(-0.07, 0.07)
+					)
+
+	# Chipped curb/dust shoulder modules soften the otherwise abrupt asphalt-to-
+	# concrete/laterite boundary in the exact low lenses.  They are visual geometry,
+	# not decals over lane paint, and are phase-shifted to avoid machine cadence.
+	var curb_zones: Array[Array] = [[86.0, 122.0], [500.0, 620.0], [rail_off - 42.0, rail_off + 42.0]]
+	for cz10: Array in curb_zones:
+		for ci10: int in range(int(ceil((float(cz10[1]) - float(cz10[0])) / 4.05))):
+			var c_off: float = clampf(float(cz10[0]) + float(ci10) * 4.05 + rng.randf_range(-0.22, 0.22), 5.0, length - 5.0)
+			var c_side: float = -1.0 if ci10 % 2 == 0 else 1.0
+			_place_round7_longitudinal_asset(
+				"curb_shoulder_transition_strip_round10_joined.glb",
+				c_off,
+				c_side * (half_w + 0.38 + rng.randf_range(-0.035, 0.055)),
+				0.006,
+				rng.randf_range(0.94, 1.04),
+				(PI if c_side > 0.0 else 0.0) + rng.randf_range(-0.025, 0.025)
+			)
+
+	# Shallow physical depth on the close scan-dominant storefronts: corrugated
+	# awnings project from facades, sagging service wires break the flat roofline,
+	# and broken-edge base grime visually seats architecture into the pavement.
+	# These are deliberately unevenly spaced and never form another repeated row.
+	for facade_detail: Array in [
+		# z, side, lateral, y, kind, yaw, scale-vector
+		[-392.0, 1.0, 11.18, 0.0, "corrugated_shop_awning_round10.glb", -PI * 0.5 + 0.02, Vector3(1.15, 1.0, 1.0)],
+		[-409.5, -1.0, 11.25, 0.0, "corrugated_shop_awning_round10.glb", PI * 0.5 - 0.03, Vector3(0.95, 0.92, 0.92)],
+		[-431.0, 1.0, 11.18, 0.0, "corrugated_shop_awning_round10.glb", -PI * 0.5 - 0.02, Vector3(1.22, 1.04, 1.0)],
+		[-461.5, -1.0, 11.28, 0.0, "corrugated_shop_awning_round10.glb", PI * 0.5 + 0.025, Vector3(1.08, 1.0, 0.95)],
+		[-399.0, 1.0, 11.65, 0.0, "facade_service_wire_bundle_round10.glb", -PI * 0.5 + 0.01, Vector3(1.12, 1.0, 1.0)],
+		[-448.0, -1.0, 11.70, 0.0, "facade_service_wire_bundle_round10.glb", PI * 0.5 - 0.02, Vector3(0.94, 0.92, 1.0)],
+		[-505.0, 1.0, 11.62, 0.0, "facade_service_wire_bundle_round10.glb", -PI * 0.5 + 0.02, Vector3(1.04, 1.0, 1.0)],
+	]:
+		_place_environment_asset(
+			"res://assets/models/environment/" + str(facade_detail[4]),
+			Vector3(float(facade_detail[1]) * float(facade_detail[2]), float(facade_detail[3]), float(facade_detail[0])),
+			float(facade_detail[5]),
+			facade_detail[6]
+		)
+	for grime_spec: Array in [
+		[504.0, -1.0], [526.0, 1.0], [553.0, -1.0], [584.0, 1.0], [611.0, -1.0],
+	]:
+		var gxf: Transform3D = road_curve.sample_baked_with_rotation(float(grime_spec[0]), true)
+		var gr: Vector3 = gxf.basis.x.normalized()
+		var gpos: Vector3 = gxf.origin + gr * (float(grime_spec[1]) * (half_w + 4.05))
+		gpos.y = maxf(gxf.origin.y + 0.010, -0.08)
+		_place_environment_asset(
+			"res://assets/models/environment/architecture_base_grime_card_round10.glb",
+			gpos,
+			_round7_longitudinal_yaw(gxf) + (PI if float(grime_spec[1]) > 0.0 else 0.0),
+			Vector3(1.25, 1.0, 1.0)
+		)
+
+
 func _place_environment_asset(path: String, pos: Vector3, yaw: float, uniform_scale: Variant) -> void:
 	if not ResourceLoader.exists(path):
 		return
@@ -3028,7 +3203,13 @@ func _place_environment_asset(path: String, pos: Vector3, yaw: float, uniform_sc
 	# foreground density is unchanged while xvfb capture remains practical.
 	var vis_end: float = 132.0
 	var small_dense_undergrowth: bool = path.contains("grass") or path.contains("fern") or path.contains("elephant_ear") or path.contains("red_oat")
-	if small_dense_undergrowth:
+	if path.contains("verge_ecology_dense_strip_round10") or path.contains("curb_shoulder_transition_strip_round10"):
+		# Continuous close-verge geometry is intentionally high-density, so only
+		# the near/mid cinematic band uses it.  Procedural canopy/undergrowth and
+		# scan trees already carry the deep background; hiding these strips beyond
+		# 82m is a renderer cost decision, not a visible density reduction.
+		vis_end = 82.0
+	elif small_dense_undergrowth:
 		vis_end = 68.0
 	elif path.contains("banana") or path.contains("bamboo") or path.contains("tree_fern"):
 		vis_end = 104.0
@@ -3059,14 +3240,30 @@ func _place_environment_asset(path: String, pos: Vector3, yaw: float, uniform_sc
 						# runtime integration to dielectric roughness and restrained translucency.
 						fmat.albedo_color = Color.WHITE
 						fmat.backlight_enabled = true
-						fmat.backlight = Color(0.055, 0.074, 0.022) if path.contains("palm") else Color(0.095, 0.118, 0.034)
+						if path.contains("round10") and path.contains("palm"):
+							# Strong but still olive/warm translucency: scan leaflets face away
+							# from the low sun in several hero compositions, and GL Compatibility
+							# has no leaf subsurface scattering.  A small textured-material lift
+							# prevents black cardboard silhouettes without flattening the bark/fronds.
+							fmat.backlight = Color(0.55, 0.65, 0.22)
+							fmat.emission_enabled = true
+							fmat.emission = Color(0.070, 0.115, 0.022)
+							fmat.emission_energy_multiplier = 0.58
+						else:
+							fmat.backlight = Color(0.055, 0.074, 0.022) if path.contains("palm") else Color(0.095, 0.118, 0.034)
 			# The clearest floating-object offenders — hero realistic palms and
 			# solid street furniture — keep contact/long shadows.  Cost validation
 			# under llvmpipe showed millions of extra rasterised primitives when
 			# every dense banana/bamboo/undergrowth card also entered both shadow
 			# cascades, so those plants remain camera-visible but shadowless;
 			# procedural canopy shadows still cover the deep vegetation layer.
-			var shadowless_detail: bool = not (path.contains("coconut_palm_realistic") or path.contains("coconut_palm_pinnate") or path.contains("hero_coconut_palm") or path.contains("palm_realistic") or path.contains("palm_midground") or path.contains("street_") or path.contains("guardrail"))
+			# Round-10 scan palms are grounded by their irregular base occlusion
+			# cards; keeping every fused leaflet in the single orthographic shadow
+			# pass mainly self-shadowed the crown into black ribbons under llvmpipe.
+			# Let sky/backlight carry the crown while trunks/architecture/vehicles
+			# around them still cast normally.
+			var round10_scan_palm: bool = path.contains("round10") and path.contains("palm")
+			var shadowless_detail: bool = round10_scan_palm or not (path.contains("coconut_palm_realistic") or path.contains("coconut_palm_pinnate") or path.contains("hero_coconut_palm") or path.contains("palm_realistic") or path.contains("palm_midground") or path.contains("street_") or path.contains("guardrail"))
 			mi3d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if shadowless_detail else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for child: Node in n.get_children():
 			stack.append(child)

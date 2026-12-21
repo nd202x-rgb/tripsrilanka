@@ -771,6 +771,47 @@ def generate_gauges(theme: BusTheme, out_dir: Path) -> Image.Image:
     return img
 
 
+def _procedural_cloth_texture(base_rgb: tuple[int, int, int], seed: int, size: int = 256) -> Image.Image:
+    """Small original cotton/weave texture for interior occupants.
+
+    The previous solid RGB shirts collapsed into featureless plastic masses
+    through tinted glass.  This deterministic woven texture keeps the same cloth
+    colour family but supplies warp/weft breakup, slight irregular dye variation
+    and matte fibre noise at asset level; no scanned or copyrighted clothing art
+    is used.
+    """
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    arr = np.zeros((size, size, 3), dtype=np.float32)
+    arr[:, :, :] = np.asarray(base_rgb, dtype=np.float32)[None, None, :]
+    warp = ((xx % 5.0) < 2.5).astype(np.float32) - .5
+    weft = ((yy % 4.0) < 2.0).astype(np.float32) - .5
+    broad = np.asarray(Image.fromarray(np.clip(rng.normal(0, 1, (24, 24)) * 24 + 128, 0, 255).astype(np.uint8), "L").resize((size, size), Image.Resampling.BILINEAR), dtype=np.float32) - 128.0
+    fibre = rng.normal(0.0, 1.0, (size, size)).astype(np.float32)
+    shade = warp * 7.0 + weft * 5.5 + broad * .085 + fibre * 3.0
+    arr += shade[:, :, None]
+    # Cloth is never perfectly saturated: bind a little toward luminance while
+    # preserving distinct blue/rust/cream wardrobe colours.
+    luma = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
+    arr = arr * .92 + luma[:, :, None] * .08
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+
+
+def _procedural_skin_texture(seed: int, size: int = 192) -> Image.Image:
+    """Subtle original South Asian skin-tone texture for occupant depth figures."""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    arr = np.zeros((size, size, 3), dtype=np.float32)
+    arr[:, :, :] = np.asarray((116, 70, 46), dtype=np.float32)[None, None, :]
+    broad_src = rng.normal(0.0, 1.0, (20, 20)).astype(np.float32)
+    broad = np.asarray(Image.fromarray(np.clip(broad_src * 20 + 128, 0, 255).astype(np.uint8), "L").resize((size, size), Image.Resampling.BILINEAR), dtype=np.float32) - 128.0
+    pore = rng.normal(0.0, 1.0, (size, size)).astype(np.float32)
+    arr[:, :, 0] += broad * .09 + pore * 2.0
+    arr[:, :, 1] += broad * .065 + pore * 1.45
+    arr[:, :, 2] += broad * .045 + pore * 1.0
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+
+
 def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, object]:
     m = {}
     m["livery"] = make_pbr_mat("BusLivery", image=tex["livery"], metallic=theme.metallic, roughness=theme.roughness)
@@ -828,12 +869,14 @@ def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, 
         m["crest"] = make_pbr_mat("SpecialRoyalCrest", image=tex["crest"], metallic=.25, roughness=.32)
     # Interior figure materials are deliberately matte/diffuse: they are depth
     # cues visible through glazing, not standalone mannequin showcase geometry.
-    m["skin"] = make_pbr_mat("PassengerSkinTones", rgba=(126, 78, 52, 255), metallic=0.0, roughness=0.84)
-    m["hair"] = make_pbr_mat("PassengerHair", rgba=(18, 14, 12, 255), metallic=0.0, roughness=0.78)
-    m["shirt_a"] = make_pbr_mat("PassengerShirtCottonA", rgba=(58, 92, 132, 255), metallic=0.0, roughness=0.86)
-    m["shirt_b"] = make_pbr_mat("PassengerShirtCottonB", rgba=(164, 72, 48, 255), metallic=0.0, roughness=0.86)
-    m["shirt_c"] = make_pbr_mat("PassengerShirtCottonC", rgba=(204, 184, 132, 255), metallic=0.0, roughness=0.88)
-    m["trousers"] = make_pbr_mat("PassengerDarkTrousers", rgba=(28, 34, 42, 255), metallic=0.0, roughness=0.88)
+    m["skin"] = make_pbr_mat("PassengerSkinTones", image=_procedural_skin_texture(theme.seed + 41), metallic=0.0, roughness=0.88)
+    m["hair"] = make_pbr_mat("PassengerHair", rgba=(18, 14, 12, 255), metallic=0.0, roughness=0.82)
+    # Muted cotton colours plus real woven microtexture.  In particular the
+    # driver blue is deep navy rather than the former bright featureless mass.
+    m["shirt_a"] = make_pbr_mat("PassengerShirtCottonA", image=_procedural_cloth_texture((42, 68, 102), theme.seed + 42), metallic=0.0, roughness=0.91)
+    m["shirt_b"] = make_pbr_mat("PassengerShirtCottonB", image=_procedural_cloth_texture((142, 63, 43), theme.seed + 43), metallic=0.0, roughness=0.91)
+    m["shirt_c"] = make_pbr_mat("PassengerShirtCottonC", image=_procedural_cloth_texture((174, 153, 105), theme.seed + 44), metallic=0.0, roughness=0.92)
+    m["trousers"] = make_pbr_mat("PassengerDarkTrousers", image=_procedural_cloth_texture((27, 33, 41), theme.seed + 45), metallic=0.0, roughness=0.92)
     return m
 
 
@@ -1726,7 +1769,21 @@ def _add_detailed_wheel_hardware(scene: trimesh.Scene, meta: dict[str, object], 
 
 
 def _person_piece_material(mats: dict[str, object], key: str, pieces: list[trimesh.Trimesh]) -> trimesh.Trimesh:
-    return apply_solid_mat(trimesh.util.concatenate(pieces), mats[key])
+    mesh = trimesh.util.concatenate(pieces)
+    mat = mats[key]
+    if getattr(mat, "baseColorTexture", None) is not None:
+        # Solid-material helper UVs are all zero, which would sample exactly one
+        # texel and still look flat.  Occupant pieces are small interior depth
+        # geometry, so a lightweight object-space weave projection is enough:
+        # cloth grain varies over torso/limbs without any rig or runtime cost.
+        vv = np.asarray(mesh.vertices)
+        uv = np.stack([
+            (vv[:, 0] * 5.7 + vv[:, 2] * 3.1) % 1.0,
+            (vv[:, 1] * 4.3 + vv[:, 2] * 1.9) % 1.0,
+        ], axis=1).astype(np.float32)
+        mesh.visual = TextureVisuals(uv=uv, material=mat)
+        return mesh
+    return apply_solid_mat(mesh, mat)
 
 
 def _append_seated_figure(groups: dict[str, list[trimesh.Trimesh]], x: float, z: float, shirt_key: str,
@@ -1740,10 +1797,26 @@ def _append_seated_figure(groups: dict[str, list[trimesh.Trimesh]], x: float, z:
     """
     s = scale
     seat_y = 1.38
-    torso = make_chamfered_box(0, 0, 0, .31 * s, .48 * s, .20 * s, .045 * s)
-    torso.apply_transform(trimesh.transformations.rotation_matrix(math.radians(-5), [1, 0, 0]))
+    # Soft overlapping clothed volumes rather than a single rectangular box:
+    # a tapered-looking ellipsoid torso, rounded shoulder mass and small neck.
+    # Through the bus glass this reads as a seated person rather than a blue/
+    # rust coloured capsule or toy mannequin, while remaining very cheap.
+    torso = trimesh.creation.icosphere(subdivisions=2, radius=.205 * s)
+    torso.apply_scale([.88, 1.34, .56])
+    torso.apply_transform(trimesh.transformations.rotation_matrix(math.radians(-4), [1, 0, 0]))
     torso.apply_translation([x, seat_y + .31 * s, z])
-    groups[shirt_key].append(torso)
+    shoulders = make_cylinder_between(
+        np.array([x - .18 * s, seat_y + .47 * s, z - .002 * s]),
+        np.array([x + .18 * s, seat_y + .47 * s, z - .002 * s]),
+        .065 * s, 12,
+    )
+    groups[shirt_key].extend((torso, shoulders))
+    neck = make_cylinder_between(
+        np.array([x, seat_y + .505 * s, z - .012 * s]),
+        np.array([x, seat_y + .600 * s, z - .014 * s]),
+        .042 * s, 12,
+    )
+    groups["skin"].append(neck)
 
     head = trimesh.creation.icosphere(subdivisions=2, radius=.092 * s)
     head.apply_scale([.88, 1.10, .94])
@@ -3057,12 +3130,17 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             mat.emissiveTexture = None
             mat.emissiveFactor = [0.0, 0.0, 0.0]
         elif pbr.baseColorTexture is not None and name not in {"LEDDestinationBoard", "DashboardGauges"}:
-            # Embedded scan PBR maps (notably the curved Mint regional shell) carry
-            # texel-level paint/glass/rubber response.  Keep scalar ORM factors neutral
-            # and strip all emissive fill so Forward+ lighting rather than a
-            # Compatibility-era hack determines reflections and shadow detail.
-            pbr.metallicFactor = 1.0
-            pbr.roughnessFactor = 1.0
+            # Embedded scan PBR maps carry texel-level paint/glass/rubber response;
+            # for those materials scalar factors must remain neutral multipliers.
+            # Procedural texture-only materials (license plates, seat fabric and the
+            # round-10 cloth/skin passenger maps) have no ORM texture, however.  The
+            # previous unconditional neutralization turned all of them into perfect
+            # metallic/rough surfaces, a key reason occupants read as toy mannequins.
+            # Only neutralize factors when an ORM texture is actually present;
+            # otherwise preserve each authored dielectric scalar response exactly.
+            if pbr.metallicRoughnessTexture is not None:
+                pbr.metallicFactor = 1.0
+                pbr.roughnessFactor = 1.0
             mat.emissiveTexture = None
             mat.emissiveFactor = [0.0, 0.0, 0.0]
         elif name == "PrivacyTintedGlass":
@@ -3209,6 +3287,11 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
             "individual sliding side-window sashes are rebuilt at the outer upright-scan surface with broad textured body-colour structural pillars, geometric rubber perimeter seals, slim metal sash beads, horizontal meeting rails and separate transparent dusk-reflective glass panes, eliminating the continuous-black-band read while preserving door apertures and rig nodes",
             "destination-board artwork uses a wide aspect-correct 1536px canvas, larger high-contrast route numerals/English text, brighter trilingual lettering and a less destructive LED dot mask for 720p legibility without bloom",
             "repeating pale vertical UV/panel artifacts in the procedural livery atlas and micro-normal grooves are substantially reduced; seams/rivets are subtler and less cadence-perfect",
+        ],
+        "round10_visual_work": [
+            "upper donor-scan sidewall primer/paint texels are rethemed with luminance-following colour so the repeating pale vertical scan banding no longer floats above the red, silver-blue or green liveries",
+            "texture-only passenger cloth, skin, plates and trim retain dielectric scalar material factors instead of being forced through the opaque catch-all metal/roughness correction",
+            "seated occupants use original procedural cloth weave/skin-grain textures, object-space UVs and rounded overlapping torso/shoulder/neck volumes for readable non-capsule material separation",
         ],
         "upright_lanka_shells": HYBRID_SHELL_METADATA,
         "outputs": {

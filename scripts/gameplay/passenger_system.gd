@@ -382,7 +382,9 @@ func _add_passenger_contact_card(root: Node3D) -> void:
 	# scanned pedestrians grounded on the bright concrete/asphalt in GL mode.
 	if root == null or root.get_node_or_null("PassengerContactShadow") != null:
 		return
-	var path := "res://assets/models/environment/pedestrian_contact_shadow_card_round8.glb"
+	var path := "res://assets/models/environment/pedestrian_contact_shadow_card_round10.glb"
+	if not ResourceLoader.exists(path):
+		path = "res://assets/models/environment/pedestrian_contact_shadow_card_round8.glb"
 	if not ResourceLoader.exists(path):
 		path = "res://assets/models/environment/pedestrian_contact_shadow_card_round7.glb"
 	if not ResourceLoader.exists(path):
@@ -577,12 +579,12 @@ func _refresh_stop_scene() -> void:
 		# The rigged round-3 walker variants are the visible default.  Warm/cool/deep
 		# material variants prevent the cloned-hoodie crowd problem while the same
 		# preserved skeleton supplies correct idle/walk contact and arm motion.
-		# Keep the first waiting figure rigged/animated because it is the most
-		# likely close boarder, but mix the rest of the queue with the distinct
-		# Mint male/female pedestrian bodies.  This avoids a line of same-cut
-		# hoodie mannequins while preserving correct walk clips for the visible
-		# boarding lead and all alighting passengers.
-		var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) + i * 77, i == 0, i)
+		# Keep the first three queue positions rigged/animated: those are the
+		# figures actually selected for foreground boarding, so they must walk with
+		# correct leg/arm contact rather than glide as rigid scans.  Static Mint
+		# bodies remain mid/background diversity where their lack of articulation
+		# is not exposed at close range.
+		var fig: Node3D = _make_passenger_figure(hash(_last_stop_id) + i * 77, i < 3, i)
 		var spread: Vector3 = fwd * (float(i) * 0.9 - 1.0) + Vector3(0, 0, (float(i % 2) - 0.5) * 0.5)
 		fig.position = shelter + spread + Vector3(0.0, 0.0, 0.0)
 		fig.rotation.y = atan2(-fwd.x, -fwd.z) + PI + randf_range(-0.4, 0.4)

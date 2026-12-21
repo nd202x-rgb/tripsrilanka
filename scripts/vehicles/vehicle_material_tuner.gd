@@ -43,6 +43,10 @@ static func add_contact_shadow_card(parent: Node3D, length_m: float, width_m: fl
 		return
 	var bus_like: bool = length_m > 7.0
 	var path: String = "res://assets/models/environment/%s_round8.glb" % ("bus_contact_shadow_card" if bus_like else "vehicle_contact_shadow_card")
+	if not bus_like and ResourceLoader.exists("res://assets/models/environment/vehicle_contact_shadow_card_round10.glb"):
+		# The round-10 car card has eroded broken edges and localized tire-pressure
+		# occlusion; use it in preference to the broader round-8 footprint.
+		path = "res://assets/models/environment/vehicle_contact_shadow_card_round10.glb"
 	if not ResourceLoader.exists(path):
 		path = "res://assets/models/environment/%s_round7.glb" % ("bus_contact_shadow_card" if bus_like else "vehicle_contact_shadow_card")
 	if not ResourceLoader.exists(path):
@@ -56,8 +60,9 @@ static func add_contact_shadow_card(parent: Node3D, length_m: float, width_m: fl
 	card.name = "VehicleContactShadow"
 	card.rotation.y = PI * 0.5
 	card.position.y = 0.043
-	var nominal_len: float = 11.85 if bus_like else 4.7
-	var nominal_width: float = 2.58 if bus_like else 2.02
+	var round10_car_card: bool = path.contains("round10")
+	var nominal_len: float = 11.85 if bus_like else (2.8 if round10_car_card else 4.7)
+	var nominal_width: float = 2.58 if bus_like else (1.45 if round10_car_card else 2.02)
 	# Keep the alpha footprint slightly inside the body outline so it reads as
 	# wheel/underbody occlusion rather than a dark rectangular halo around paint.
 	card.scale = Vector3(maxf(0.25, length_m / nominal_len * 0.94), 1.0, maxf(0.25, width_m / nominal_width * 0.92))

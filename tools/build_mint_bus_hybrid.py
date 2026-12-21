@@ -325,22 +325,40 @@ def _retheme_upper_sidewall_scan_artifacts(mesh: trimesh.Trimesh, theme_key: str
     arr = np.asarray(img, dtype=np.float32)
     luma = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
     chroma = arr.max(axis=2) - arr.min(axis=2)
-    pale = mask & (chroma < 48.0) & (luma > 62.0)
-    count = int(np.count_nonzero(pale))
+    red_channel, green_channel, blue_channel = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    red_paint = (red_channel > green_channel * 1.12) & (red_channel > blue_channel * 1.12)
+    yellow_paint = (red_channel > blue_channel * 1.28) & (green_channel > blue_channel * 1.18)
+    # Round-10 audit of the actual sidewall UV islands: the previous pass only
+    # caught low-chroma primer texels.  The donor's upper wall alternates those
+    # primer rectangles with very bright red/yellow scan paint, so even after
+    # hue binding it mipmapped into repeating pale vertical bands in Godot.
+    # Treat every bright paint/primer texel in this narrow above-window strip
+    # as manufactured outer paint, while excluding genuinely dark rubber,
+    # pillar shadow and mechanical detail.  This is intentionally stronger than
+    # the old pale-only test but still tightly constrained by the rasterized
+    # sidewall triangles; seats/glazing/interior atlas regions are unaffected.
+    paint_or_primer = mask & (luma > 56.0) & ((chroma < 118.0) | red_paint | yellow_paint)
+    count = int(np.count_nonzero(paint_or_primer))
     if count < 32:
         return 0
 
     if theme_key == "silver_arrow_bus":
-        target = np.array((174.0, 192.0, 205.0), dtype=np.float32)
+        # Exposure-safe blue-grey service white: bright enough to read as the
+        # white/blue Lanka Ashok family, but never paper-white primer.
+        target = np.array((162.0, 178.0, 190.0), dtype=np.float32)
     elif theme_key == "crimson_royal_bus":
-        target = np.array((126.0, 18.0, 22.0), dtype=np.float32)
+        target = np.array((118.0, 16.0, 20.0), dtype=np.float32)
     else:
-        target = np.array((20.0, 100.0, 62.0), dtype=np.float32)
-    median_luma = max(1.0, float(np.median(luma[pale])))
-    shade = np.clip(luma / median_luma, .55, 1.35)
-    # Keep 18% of the scan texel so dust/edge shading survives; the hue and
-    # broad exposure are bound to manufactured service paint rather than primer.
-    arr[pale] = arr[pale] * .18 + target[None, :] * shade[pale][:, None] * .82
+        target = np.array((18.0, 91.0, 56.0), dtype=np.float32)
+    median_luma = max(1.0, float(np.median(luma[paint_or_primer])))
+    # Compress the scan's harsh white/paint luminance ratio instead of carrying
+    # it into the recolor.  A 0.68-1.12 range preserves seams, rivets and wash
+    # shading but cannot recreate the rejected pale bands at evidence distance.
+    shade = np.clip(.88 + .44 * (luma / median_luma - 1.0), .68, 1.12)
+    # Bind hue strongly to service paint while retaining a small amount of the
+    # original texel for dirt/chroma irregularity.  The result is a continuous
+    # manufactured sidewall, not sidecar-like pasted ribbons or scan primer.
+    arr[paint_or_primer] = arr[paint_or_primer] * .10 + target[None, :] * shade[paint_or_primer][:, None] * .90
     material.baseColorTexture = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
     return count
 

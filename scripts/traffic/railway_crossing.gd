@@ -191,9 +191,12 @@ func _build_permanent_trackway() -> void:
 	# where its orientation is verified.
 
 	var ballast_mat: StandardMaterial3D = null
-	if ResourceLoader.exists("res://assets/textures/world/ballast_stones_material.tres"):
-		# Round-4 coarse crushed-stone ballast: individual stones are visible in
-		# the albedo/normal/AO set instead of the former broad smooth rock texture.
+	if ResourceLoader.exists("res://assets/textures/world/rail_ballast_round10_material.tres"):
+		# Round-10 angular crushed-ballast PBR: stronger aggregate normal/roughness
+		# response and oil/grime breakup in the exact close crossing lens.
+		ballast_mat = (load("res://assets/textures/world/rail_ballast_round10_material.tres") as StandardMaterial3D).duplicate() as StandardMaterial3D
+	elif ResourceLoader.exists("res://assets/textures/world/ballast_stones_material.tres"):
+		# Fallback round-4 coarse crushed-stone ballast.
 		ballast_mat = (load("res://assets/textures/world/ballast_stones_material.tres") as StandardMaterial3D).duplicate() as StandardMaterial3D
 	if ballast_mat == null:
 		ballast_mat = StandardMaterial3D.new()
@@ -344,6 +347,68 @@ func _integrate_round8_track_detail(track_root: Node3D) -> void:
 		detail.rotation.y = PI * 0.5 + float(spec[3])
 		detail.scale = Vector3.ONE * float(spec[4])
 		track_root.add_child(detail)
+
+	# Round-10 hero-track detail: continuous overlapping/flipped angular-ballast
+	# and embankment-ecology modules in the only close railway lens.  The modules
+	# are solid narrow geometry rather than alpha-card grass, so the verge cannot
+	# mip into the black rectangular fragments criticised in earlier rounds.
+	var rng10 := RandomNumberGenerator.new()
+	rng10.seed = 187322
+	for zi10: int in range(-12, 13):
+		var z10: float = float(zi10) * 3.78 + rng10.randf_range(-0.22, 0.22)
+		# Keep the paved crossing throat flush; ballast macro stones resume just
+		# beyond the carriageway, while ecology rows may continue farther out.
+		if absf(z10) > 8.4 and absf(z10) < 25.5:
+			for xb10: float in [-1.28, 1.28]:
+				_add_track_detail_instance(
+					track_root,
+					"rail_ballast_macro_detail_strip_round10_joined.glb",
+					xb10 + rng10.randf_range(-0.055, 0.055),
+					z10,
+					PI * 0.5 + (PI if zi10 % 2 == 0 else 0.0) + rng10.randf_range(-0.035, 0.035),
+					rng10.randf_range(0.94, 1.04)
+				)
+		for xe10: float in [-2.38, 2.38]:
+			if (zi10 + int(xe10)) % 2 == 0 or absf(z10) < 32.0:
+				_add_track_detail_instance(
+					track_root,
+					"rail_embankment_ecology_strip_round10_joined.glb",
+					xe10 + rng10.randf_range(-0.09, 0.09),
+					z10 + (1.82 if xe10 > 0.0 else -0.35),
+					PI * 0.5 + (0.0 if zi10 % 2 == 0 else PI) + rng10.randf_range(-0.07, 0.07),
+					rng10.randf_range(0.88, 1.06)
+				)
+
+
+func _add_track_detail_instance(track_root: Node3D, file_name: String, x_pos: float, z_pos: float, yaw: float, scale_v: float) -> void:
+	var path: String = "res://assets/models/environment/" + file_name
+	if track_root == null or not ResourceLoader.exists(path):
+		return
+	var packed: PackedScene = load(path) as PackedScene
+	if packed == null:
+		return
+	var inst: Node3D = packed.instantiate() as Node3D
+	if inst == null:
+		return
+	inst.name = "Round10" + file_name.get_basename().capitalize().replace(" ", "")
+	inst.position = Vector3(x_pos, 0.040, z_pos)
+	inst.rotation.y = yaw
+	inst.scale = Vector3.ONE * scale_v
+	# Dense strip modules are near-camera microdetail.  Cull the far tails and
+	# keep them out of the single close orthographic sun-shadow pass; their role
+	# is texture/grain and edge breakup, not casting kilometres of additional
+	# vegetation shadow into the software rasteriser.  Rails, train, posts and
+	# vehicles still cast.
+	var detail_stack: Array[Node] = [inst]
+	while not detail_stack.is_empty():
+		var dn: Node = detail_stack.pop_back()
+		if dn is MeshInstance3D:
+			var dmi: MeshInstance3D = dn as MeshInstance3D
+			dmi.visibility_range_end = 58.0
+			dmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for dc: Node in dn.get_children():
+			detail_stack.append(dc)
+	track_root.add_child(inst)
 
 
 

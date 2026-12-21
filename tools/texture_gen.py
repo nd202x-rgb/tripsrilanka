@@ -260,6 +260,20 @@ def configure_world_texture_imports() -> None:
         "vehicle_contact_shadow_round8", "pedestrian_contact_shadow_round8",
         "train_bogie_contact_shadow_round8", "architecture_base_grime_round8",
         "rail_ballast_oil_grime_round8", "road_shoulder_edge_grime_round8",
+        "palm_leaflet_", "palm_trunk_rings_round9", "coconut_husk_round9",
+        "grass_clump_grounded_round9", "verge_laterite_grass_blend_round9",
+        "tar_seam_strip_round9", "asphalt_crack_branch_round9",
+        "oil_stain_cluster_round9", "wall_streak_grime_round9",
+        "vehicle_contact_shadow_round9", "pedestrian_contact_shadow_round9",
+        "train_bogie_contact_shadow_round9", "concrete_weathered_round9",
+        "asphalt_macro_round10", "wheel_polish_macro_roughness_round10",
+        "rail_ballast_round10", "rail_oil_grime_round10",
+        "verge_ground_blend_round10", "shoulder_transition_round10",
+        "grass_blade_geometry_round10", "dry_grass_blade_geometry_round10",
+        "leaf_litter_pieces_round10", "curb_chipped_concrete_round10",
+        "corrugated_awning_metal_round10", "vehicle_contact_shadow_round10",
+        "pedestrian_contact_shadow_round10", "train_bogie_contact_shadow_round10",
+        "architecture_base_grime_round10", "palm_base_contact_round10",
     ]
     for path in OUT_DIR.glob("*.png.import"):
         if not any(path.name.startswith(prefix) for prefix in patterns):
@@ -3621,6 +3635,453 @@ def generate_round9_environment_inputs(size: int = 1024) -> None:
     print("[texture_gen] Round-9 palm/grounding/microdetail inputs written.")
 
 
+def generate_round10_environment_inputs(size: int = 1024) -> None:
+    """Round-10 close-range environment inputs driven by the post-cap critic.
+
+    These are deterministic scan-derived or procedural textures only.  The emphasis
+    is not another isolated billboard set: it supplies stronger close asphalt/ballast
+    microstructure, irregular continuous verge blends, solid-geometry foliage
+    gradients, chipped curb material, awning metal, and broken-edge contact/grime
+    decals that can ground vehicles, people, stalls and architecture in GL
+    Compatibility without relying on runtime albedo multipliers or postprocess tricks.
+    """
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    def rect_noise(width: int, height: int, seed: int,
+                   octaves: list[tuple[int, float]] | None = None) -> np.ndarray:
+        octaves = octaves or [(5, 0.46), (19, 0.34), (71, 0.20)]
+        base = tileable_fbm(max(width, height), octaves, seed=seed)
+        return reshape_tileable_noise(base, width, height)
+
+    def save_rgba(rgb: np.ndarray, alpha: np.ndarray, filename: str, blur: float = 0.0) -> None:
+        rgba = np.dstack([np.clip(rgb, 0, 255), np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
+        img = Image.fromarray(rgba, mode="RGBA")
+        if blur > 0.0:
+            img = img.filter(ImageFilter.GaussianBlur(blur))
+        img.save(OUT_DIR / filename, format="PNG", optimize=True)
+
+    def bleed_alpha(img: Image.Image) -> Image.Image:
+        try:
+            from scipy import ndimage  # BSD-3, build-time only
+        except Exception:
+            return img
+        arr = np.asarray(img, dtype=np.uint8).copy()
+        opaque = arr[:, :, 3] > 8
+        if not opaque.any() or opaque.all():
+            return img
+        _dist, indices = ndimage.distance_transform_edt(~opaque, return_indices=True)
+        for channel in range(3):
+            arr[:, :, channel] = arr[:, :, channel][indices[0], indices[1]]
+        return Image.fromarray(arr, mode="RGBA")
+
+    # ------------------------------------------------------------------
+    # Close asphalt macro PBR variant.  Asphalt030 remains the source scan,
+    # but close-range critic frames need stronger aggregate relief, tar-patch
+    # macro breakup, restrained dust and sparse physical cracking rather than
+    # a broad dark/smooth expanse.
+    # ------------------------------------------------------------------
+    try:
+        alb = Image.open(OUT_DIR / "asphalt_albedo.png").convert("RGB").resize((size, size), Image.Resampling.LANCZOS)
+        base_h = Image.open(OUT_DIR / "asphalt_height.png").convert("L").resize((size, size), Image.Resampling.BILINEAR)
+        base_r = Image.open(OUT_DIR / "asphalt_roughness.png").convert("L").resize((size, size), Image.Resampling.BILINEAR)
+        base_a = Image.open(OUT_DIR / "asphalt_ao.png").convert("L").resize((size, size), Image.Resampling.BILINEAR)
+    except FileNotFoundError:
+        fallback = tileable_fbm(size, [(5, 0.48), (23, 0.34), (97, 0.18)], seed=9100)
+        gray = Image.fromarray((fallback * 255).astype(np.uint8), mode="L")
+        alb = Image.merge("RGB", (gray.point(lambda v: int(v * 0.30 + 42)), gray.point(lambda v: int(v * 0.31 + 43)), gray.point(lambda v: int(v * 0.32 + 45))))
+        base_h = gray
+        base_r = gray.point(lambda v: 205)
+        base_a = gray.point(lambda v: 228)
+
+    arr = np.asarray(alb, dtype=np.float32)
+    arr, scan_high = enhance_scan_grain(arr, strength=0.72, sigma_px=0.9)
+    macro = tileable_fbm(size, [(3, 0.50), (9, 0.32), (27, 0.18)], seed=9101)
+    fine = tileable_fbm(size, [(61, 0.58), (151, 0.42)], seed=9102)
+    patch_mask = np.clip((macro - 0.54) * 2.2, 0.0, 1.0)
+    wear_mask = np.clip((tileable_fbm(size, [(7, 0.55), (29, 0.45)], seed=9103) - 0.60) * 1.75, 0.0, 1.0)
+    arr *= (0.90 + (macro - 0.5) * 0.20 + (fine - 0.5) * 0.095 - patch_mask * 0.075)[:, :, None]
+    # Mineral facets are lifted only where the scan already has high-frequency
+    # luminance detail, avoiding graphic/procedural speckle.
+    facets = np.clip((scan_high - 1.1) / 8.0, 0.0, 0.34)
+    arr += facets[:, :, None] * np.array([13.0, 12.0, 10.0], dtype=np.float32)[None, None, :]
+    dust = np.clip((tileable_fbm(size, [(4, 0.55), (23, 0.45)], seed=9104) - 0.61) * 1.6, 0.0, 0.30)
+    arr = arr * (1.0 - dust[:, :, None] * 0.28) + np.array([130.0, 103.0, 72.0])[None, None, :] * dust[:, :, None] * 0.16
+
+    # Sparse crack network drawn as jittered polylines, then softened into the
+    # albedo/height/AO instead of sitting as a hard black graphic overlay.
+    rng = np.random.default_rng(9105)
+    crack_img = Image.new("L", (size, size), 0)
+    cd = ImageDraw.Draw(crack_img)
+    for _ in range(22):
+        x = float(rng.uniform(0.04, 0.96) * size)
+        y = float(rng.uniform(0.04, 0.96) * size)
+        ang = float(rng.uniform(0, math.tau))
+        width = int(rng.integers(1, 3))
+        pts = [(x, y)]
+        for _step in range(int(rng.integers(5, 13))):
+            ang += float(rng.uniform(-0.50, 0.50))
+            step = float(rng.uniform(10, 28))
+            x += math.cos(ang) * step
+            y += math.sin(ang) * step
+            pts.append((x, y))
+        cd.line(pts, fill=int(rng.integers(105, 185)), width=width)
+        if rng.random() < 0.65:
+            branch = pts[int(rng.integers(1, len(pts)))]
+            bx, by = branch
+            bang = ang + float(rng.choice([-1.0, 1.0]) * rng.uniform(0.7, 1.5))
+            bpts = [(bx, by)]
+            for _step in range(int(rng.integers(3, 7))):
+                bx += math.cos(bang) * float(rng.uniform(8, 19))
+                by += math.sin(bang) * float(rng.uniform(8, 19))
+                bpts.append((bx, by))
+            cd.line(bpts, fill=int(rng.integers(80, 140)), width=1)
+    crack = np.asarray(crack_img.filter(ImageFilter.GaussianBlur(0.7)), dtype=np.float32) / 255.0
+    crack *= 0.72 + fine * 0.28
+    arr *= (1.0 - crack[:, :, None] * 0.27)
+    arr = np.clip(arr, 0, 255)
+    Image.fromarray(arr.astype(np.uint8), mode="RGB").save(OUT_DIR / "asphalt_macro_round10_albedo.png", format="PNG", optimize=True)
+
+    height = np.asarray(base_h, dtype=np.float32) / 255.0
+    height = height * 0.68 + macro * 0.16 + fine * 0.16 - crack * 0.13 - patch_mask * 0.025
+    height = np.clip(height, 0.0, 1.0)
+    normal = Image.fromarray(height_to_normal(height, strength=4.8), mode="RGB")
+    normal.save(OUT_DIR / "asphalt_macro_round10_normal.png", format="PNG", optimize=True)
+    rough = np.asarray(base_r, dtype=np.float32) / 255.0
+    rough = np.clip(0.80 + (rough - float(rough.mean())) * 1.9 + patch_mask * 0.055 + crack * 0.10 + (fine - 0.5) * 0.09 - wear_mask * 0.075, 0.66, 0.97)
+    Image.fromarray((rough * 255).astype(np.uint8), mode="L").save(OUT_DIR / "asphalt_macro_round10_roughness.png", format="PNG", optimize=True)
+    ao = np.asarray(base_a, dtype=np.float32) / 255.0
+    ao = np.clip(ao - crack * 0.14 - (1.0 - height) * 0.035, 0.55, 1.0)
+    Image.fromarray((ao * 255).astype(np.uint8), mode="L").save(OUT_DIR / "asphalt_macro_round10_ao.png", format="PNG", optimize=True)
+    Image.fromarray((height * 255).astype(np.uint8), mode="L").save(OUT_DIR / "asphalt_macro_round10_height.png", format="PNG", optimize=True)
+    pack_orm(Image.fromarray((ao * 255).astype(np.uint8), mode="L"), Image.fromarray((rough * 255).astype(np.uint8), mode="L"), "asphalt_macro_round10_orm.png")
+    write_material(OUT_DIR / "asphalt_macro_round10_material.tres", "asphalt_macro_round10", (5.0, 1.0, 1.0), 0.94, 0.95)
+
+    # Longitudinal wheel-polish roughness overlay for integration-time blending.
+    # It is directionally meaningful but restrained: polished tracks are lower
+    # roughness, while center/shoulder oil and dust counteract the effect.
+    w, h = size, size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    grain = rect_noise(w, h, 9110)
+    rough_overlay = np.full((h, w), 0.86, dtype=np.float32)
+    for cx in (0.19, 0.34, 0.66, 0.81):
+        band = np.exp(-((xn - cx) / 0.045) ** 2)
+        rough_overlay -= band * (0.11 + grain * 0.035)
+    center_oil = np.exp(-((xn - 0.5) / 0.08) ** 2) * 0.055
+    shoulder = (np.exp(-(xn / 0.055) ** 2) + np.exp(-((1.0 - xn) / 0.055) ** 2)) * 0.045
+    rough_overlay = np.clip(rough_overlay + center_oil + shoulder + (grain - 0.5) * 0.035, 0.58, 0.97)
+    Image.fromarray((rough_overlay * 255).astype(np.uint8), mode="L").save(OUT_DIR / "wheel_polish_macro_roughness_round10.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------------
+    # Railway ballast macro set: scan-derived stones with stronger individual
+    # relief plus centerline oil/weathering modulation.
+    # ------------------------------------------------------------------
+    try:
+        balb = Image.open(OUT_DIR / "ballast_stones_albedo.png").convert("RGB").resize((size, size), Image.Resampling.LANCZOS)
+        bh = Image.open(OUT_DIR / "ballast_stones_height.png").convert("L").resize((size, size), Image.Resampling.BILINEAR)
+        br = Image.open(OUT_DIR / "ballast_stones_roughness.png").convert("L").resize((size, size), Image.Resampling.BILINEAR)
+        ba = Image.open(OUT_DIR / "ballast_stones_ao.png").convert("L").resize((size, size), Image.Resampling.BILINEAR)
+    except FileNotFoundError:
+        noise = tileable_fbm(size, [(13, 0.55), (47, 0.45)], seed=9120)
+        gray = Image.fromarray((noise * 255).astype(np.uint8), mode="L")
+        balb = Image.merge("RGB", (gray.point(lambda v: int(v * 0.42 + 38)), gray.point(lambda v: int(v * 0.40 + 37)), gray.point(lambda v: int(v * 0.38 + 34))))
+        bh = gray
+        br = gray.point(lambda _v: 232)
+        ba = gray.point(lambda _v: 215)
+    arrb = np.asarray(balb, dtype=np.float32)
+    arrb, rock_high = enhance_scan_grain(arrb, strength=0.82, sigma_px=1.0)
+    stone_edges = np.clip(np.abs(rock_high) / 9.0, 0.0, 0.42)
+    arrb *= (0.88 + tileable_fbm(size, [(5, 0.55), (31, 0.45)], seed=9121)[:, :, None] * 0.22)
+    arrb += np.clip(rock_high / 8.0, 0.0, 0.3)[:, :, None] * 11.0
+    oil_center = np.exp(-((np.linspace(0, 1, size, dtype=np.float32)[None, :] - 0.5) / 0.18) ** 2)
+    oil_noise = tileable_fbm(size, [(9, 0.55), (41, 0.45)], seed=9122)
+    oil = np.clip(oil_center * (0.35 + oil_noise * 0.65) - 0.18, 0.0, 0.55)
+    arrb *= (1.0 - oil[:, :, None] * 0.28)
+    Image.fromarray(np.clip(arrb, 0, 255).astype(np.uint8), mode="RGB").save(OUT_DIR / "rail_ballast_round10_albedo.png", format="PNG", optimize=True)
+    bheight = np.asarray(bh, dtype=np.float32) / 255.0
+    bheight = np.clip(bheight * 0.70 + stone_edges * 0.28 - oil * 0.05, 0, 1)
+    Image.fromarray(height_to_normal(bheight, strength=6.0), mode="RGB").save(OUT_DIR / "rail_ballast_round10_normal.png", format="PNG", optimize=True)
+    brough = np.asarray(br, dtype=np.float32) / 255.0
+    brough = np.clip(0.88 + (brough - float(brough.mean())) * 1.4 + stone_edges * 0.04 - oil * 0.12, 0.68, 0.99)
+    Image.fromarray((brough * 255).astype(np.uint8), mode="L").save(OUT_DIR / "rail_ballast_round10_roughness.png", format="PNG", optimize=True)
+    bao = np.asarray(ba, dtype=np.float32) / 255.0
+    bao = np.clip(bao - (1.0 - bheight) * 0.10 - oil * 0.04, 0.42, 1.0)
+    Image.fromarray((bao * 255).astype(np.uint8), mode="L").save(OUT_DIR / "rail_ballast_round10_ao.png", format="PNG", optimize=True)
+    Image.fromarray((bheight * 255).astype(np.uint8), mode="L").save(OUT_DIR / "rail_ballast_round10_height.png", format="PNG", optimize=True)
+    pack_orm(Image.fromarray((bao * 255).astype(np.uint8), mode="L"), Image.fromarray((brough * 255).astype(np.uint8), mode="L"), "rail_ballast_round10_orm.png")
+    write_material(OUT_DIR / "rail_ballast_round10_material.tres", "rail_ballast_round10", (3.0, 1.0, 1.0), 0.96, 1.0)
+
+    # Narrow alpha oil/grime feather for crossing/yard local variation.
+    w, h = size, size // 4
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = rect_noise(w, h, 9124)
+    center = np.exp(-((yn - 0.5) / 0.16) ** 2) * (0.30 + grain * 0.45)
+    blobs = np.zeros((h, w), dtype=np.float32)
+    rng = np.random.default_rng(9125)
+    for _ in range(20):
+        cx, sx = rng.uniform(0.02, 0.98), rng.uniform(0.012, 0.05)
+        cy, sy = rng.uniform(0.32, 0.68), rng.uniform(0.05, 0.18)
+        blobs = np.maximum(blobs, np.exp(-(((xn - cx) / sx) ** 2 + ((yn - cy) / sy) ** 2) * 2.0) * rng.uniform(0.18, 0.48))
+    alpha = np.clip(center * 0.45 + blobs, 0, 0.68)
+    rgb = np.zeros((h, w, 3), dtype=np.float32) + np.array([18.0, 16.0, 14.0]) + grain[:, :, None] * 8.0
+    save_rgba(rgb, alpha, "rail_oil_grime_round10.png", 0.35)
+
+    # ------------------------------------------------------------------
+    # Continuous verge base, shoulder transition and solid-blade foliage inputs.
+    # ------------------------------------------------------------------
+    w, h = size, size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    yn = yy / h
+    grain = rect_noise(w, h, 9130)
+    macro_img = rect_noise(w, h, 9131, [(4, 0.55), (17, 0.45)])
+    boundary = 0.34 + (macro_img - 0.5) * 0.38
+    cover = np.clip((yn - boundary) * 5.2, 0.0, 1.0)
+    soil_shade = 0.66 + grain * 0.34
+    soil = np.zeros((h, w, 3), dtype=np.float32)
+    soil[:, :, 0] = 116 * soil_shade
+    soil[:, :, 1] = 66 * soil_shade
+    soil[:, :, 2] = 39 * soil_shade
+    grass_shade = 0.64 + grain * 0.39
+    grass = np.zeros((h, w, 3), dtype=np.float32)
+    grass[:, :, 0] = 51 * grass_shade
+    grass[:, :, 1] = 72 * grass_shade
+    grass[:, :, 2] = 29 * grass_shade
+    rgb = soil * (1.0 - cover[:, :, None]) + grass * cover[:, :, None]
+    img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").convert("RGBA")
+    draw = ImageDraw.Draw(img, "RGBA")
+    rng = np.random.default_rng(9132)
+    for _ in range(1050):
+        cx = float(rng.uniform(0, w)); cy = float(rng.uniform(0, h))
+        rr = float(rng.uniform(0.5, 2.7))
+        if rng.random() < 0.44:
+            col = (int(rng.uniform(80, 132)), int(rng.uniform(48, 82)), int(rng.uniform(24, 44)), int(rng.uniform(75, 155)))
+        else:
+            col = (int(rng.uniform(34, 74)), int(rng.uniform(55, 96)), int(rng.uniform(20, 38)), int(rng.uniform(75, 155)))
+        draw.ellipse([cx - rr, cy - rr * 0.72, cx + rr, cy + rr * 0.72], fill=col)
+    arr = np.asarray(img, dtype=np.uint8).copy()
+    alpha = np.ones((h, w), dtype=np.float32) * 0.96
+    alpha *= (1.0 - np.clip((yn - 0.88) / 0.12, 0, 1) * 0.88)
+    alpha *= 0.60 + np.clip((yn / 0.10), 0, 1) * 0.40
+    alpha *= 0.90 + grain * 0.10
+    arr[:, :, 3] = (np.clip(alpha, 0, 1) * 255).astype(np.uint8)
+    Image.fromarray(arr, mode="RGBA").save(OUT_DIR / "verge_ground_blend_round10.png", format="PNG", optimize=True)
+
+    # Asphalt-to-shoulder transition: dusty feather plus granular stone/organic edge.
+    w, h = size, size // 4
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    yn = yy / h
+    grain = rect_noise(w, h, 9135)
+    alpha = np.clip((yn - 0.12) / 0.72, 0, 1) * 0.58 * (0.65 + grain * 0.35)
+    # Ragged accumulation line near the asphalt edge.
+    line_noise = rect_noise(w, h, 9136)
+    alpha += np.exp(-((yn - (0.23 + (line_noise - 0.5) * 0.16)) / 0.12) ** 2) * 0.26
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 105 + grain * 38
+    rgb[:, :, 1] = 75 + grain * 27
+    rgb[:, :, 2] = 45 + grain * 17
+    save_rgba(rgb, np.clip(alpha, 0, 0.72), "shoulder_transition_round10.png", 0.35)
+
+    # Opaque tapered-blade gradients for geometric grass (no alpha-card mip collapse).
+    for filename, root, tip, seed in (
+        ("grass_blade_geometry_round10.png", (39, 58, 23), (112, 119, 48), 9140),
+        ("dry_grass_blade_geometry_round10.png", (77, 55, 27), (157, 122, 55), 9141),
+    ):
+        tw, th = 64, 256
+        yy, xx = np.mgrid[0:th, 0:tw].astype(np.float32)
+        v = yy / th
+        u = xx / tw
+        grain2 = rect_noise(tw, th, seed)
+        rgb = np.zeros((th, tw, 3), dtype=np.float32)
+        for c in range(3):
+            rgb[:, :, c] = root[c] * (1.0 - v) + tip[c] * v
+        center = np.exp(-((u - 0.5) / 0.09) ** 2)
+        rgb *= (0.82 + grain2[:, :, None] * 0.24)
+        rgb += center[:, :, None] * np.array([9.0, 10.0, 4.0])[None, None, :]
+        Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").convert("RGBA").save(OUT_DIR / filename, format="PNG", optimize=True)
+
+    # Leaf-litter pieces on transparent background for small geometric litter cards.
+    tex = 512
+    rng = np.random.default_rng(9145)
+    img = Image.new("RGBA", (tex, tex), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img, "RGBA")
+    for _ in range(170):
+        cx, cy = rng.uniform(25, tex - 25, 2)
+        length = rng.uniform(9, 28)
+        width = length * rng.uniform(0.20, 0.42)
+        ang = rng.uniform(0, math.tau)
+        ca, sa = math.cos(ang), math.sin(ang)
+        pts = []
+        for k in range(12):
+            t = k / 11.0
+            lx = (t - 0.5) * length
+            ly = math.sin(t * math.pi) * width * (0.65 + rng.uniform(-0.08, 0.08))
+            pts.append((cx + lx * ca - ly * sa, cy + lx * sa + ly * ca))
+        for k in range(11, -1, -1):
+            t = k / 11.0
+            lx = (t - 0.5) * length
+            ly = -math.sin(t * math.pi) * width * (0.65 + rng.uniform(-0.08, 0.08))
+            pts.append((cx + lx * ca - ly * sa, cy + lx * sa + ly * ca))
+        shade = rng.uniform(0.72, 1.18)
+        col = (int(103 * shade), int(68 * shade), int(31 * shade), int(rng.uniform(190, 245)))
+        draw.polygon(pts, fill=col)
+        if rng.random() < 0.65:
+            x0, y0 = pts[0]; x1, y1 = pts[11]
+            draw.line([(x0, y0), (x1, y1)], fill=(int(62 * shade), int(39 * shade), int(18 * shade), 120), width=1)
+    img = bleed_alpha(img.filter(ImageFilter.GaussianBlur(0.18)))
+    img.save(OUT_DIR / "leaf_litter_pieces_round10.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------------
+    # Chipped curb concrete and corrugated awning metal.
+    # ------------------------------------------------------------------
+    tex = 512
+    grain = tileable_fbm(tex, [(5, 0.42), (31, 0.36), (113, 0.22)], seed=9150)
+    shade = 0.70 + grain * 0.28
+    rgb = np.zeros((tex, tex, 3), dtype=np.float32)
+    rgb[:, :, 0] = 139 * shade
+    rgb[:, :, 1] = 133 * shade
+    rgb[:, :, 2] = 121 * shade
+    # Dark bottom grime is blended numerically rather than drawn scanline-by-scanline;
+    # Pillow's RGBA drawing path otherwise replaces even zero-alpha pixels.
+    yy01 = np.linspace(0.0, 1.0, tex, dtype=np.float32)[:, None]
+    grime_t = np.clip((yy01 - 0.62) / 0.38, 0.0, 1.0) * 0.30
+    grime_col = np.array([62.0, 58.0, 52.0], dtype=np.float32)[None, None, :]
+    rgb = rgb * (1.0 - grime_t[:, :, None]) + grime_col * grime_t[:, :, None]
+    img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").convert("RGBA")
+    draw = ImageDraw.Draw(img, "RGBA")
+    rng = np.random.default_rng(9151)
+    for _ in range(90):
+        cx, cy = rng.uniform(0, tex, 2)
+        rr = rng.uniform(1.0, 5.5)
+        col = (175, 168, 151, int(rng.uniform(45, 115))) if rng.random() < 0.5 else (65, 59, 50, int(rng.uniform(55, 130)))
+        draw.ellipse([cx - rr, cy - rr * rng.uniform(0.45, 1.0), cx + rr, cy + rr], fill=col)
+    for _ in range(15):
+        x, y = rng.uniform(0, tex), rng.uniform(0, tex)
+        ang = rng.uniform(0, math.tau)
+        pts = [(x, y)]
+        for _s in range(6):
+            ang += rng.uniform(-0.55, 0.55)
+            x += math.cos(ang) * rng.uniform(5, 14)
+            y += math.sin(ang) * rng.uniform(5, 14)
+            pts.append((x, y))
+        draw.line(pts, fill=(60, 55, 47, 105), width=1)
+    img.save(OUT_DIR / "curb_chipped_concrete_round10.png", format="PNG", optimize=True)
+
+    # Corrugated painted-metal awning: physical corrugation is in geometry too,
+    # but this texture supplies chipped paint, rust streaks and broad metal tone.
+    tex = 512
+    yy, xx = np.mgrid[0:tex, 0:tex].astype(np.float32)
+    u = xx / tex
+    v = yy / tex
+    grain = tileable_fbm(tex, [(7, 0.48), (43, 0.34), (131, 0.18)], seed=9155)
+    rib = 0.5 + 0.5 * np.sin(u * math.tau * 18.0)
+    shade = 0.72 + grain * 0.20 + rib * 0.08
+    rgb = np.zeros((tex, tex, 3), dtype=np.float32)
+    # Faded green/blue paint common on tropical shop awnings.
+    rgb[:, :, 0] = 50 * shade
+    rgb[:, :, 1] = 82 * shade
+    rgb[:, :, 2] = 77 * shade
+    img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").convert("RGBA")
+    draw = ImageDraw.Draw(img, "RGBA")
+    rng = np.random.default_rng(9156)
+    for _ in range(55):
+        x = rng.uniform(0, tex)
+        y0 = rng.uniform(0, tex * 0.45)
+        length = rng.uniform(tex * 0.12, tex * 0.7)
+        width = rng.uniform(1.5, 5.0)
+        alpha = int(rng.uniform(35, 105))
+        draw.polygon([(x - width, y0), (x + width, y0), (x + width * 1.8, min(tex, y0 + length)), (x - width * 1.2, min(tex, y0 + length))], fill=(105, 57, 29, alpha))
+    for _ in range(42):
+        cx, cy = rng.uniform(0, tex, 2)
+        rr = rng.uniform(1, 4)
+        draw.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=(137, 135, 112, int(rng.uniform(40, 95))))
+    img.save(OUT_DIR / "corrugated_awning_metal_round10.png", format="PNG", optimize=True)
+    height = rib * 0.72 + grain * 0.28
+    Image.fromarray(height_to_normal(height, strength=2.8), mode="RGB").save(OUT_DIR / "corrugated_awning_metal_round10_normal.png", format="PNG", optimize=True)
+
+    # ------------------------------------------------------------------
+    # Broken-edge contact shadows and architectural base grime.  Broad occlusion
+    # stays weak; pressure points carry most of the alpha, avoiding pasted blobs.
+    # ------------------------------------------------------------------
+    w, h = size, size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = rect_noise(w, h, 9160)
+    grain2 = rect_noise(w, h, 9161)
+    ex = np.abs((xn - 0.5) / 0.45)
+    ey = np.abs((yn - 0.5) / 0.31)
+    body = np.clip(1.0 - (ex ** 5.0 + ey ** 5.0), 0, 1)
+    alpha = body * 0.065 * (0.30 + grain * 0.70)
+    for tx in (0.14, 0.86):
+        for ty in (0.23, 0.77):
+            # Tires are elongated and broken by asphalt grain, not smooth discs.
+            lx = (xn - tx) / 0.058
+            ly = (yn - ty) / 0.095
+            alpha += np.exp(-(lx * lx + ly * ly) * 3.1) * 0.62 * (0.55 + grain2 * 0.45)
+    edge = np.clip((grain - 0.43) * 2.8, 0.30, 1.0)
+    alpha *= edge
+    rgb = np.zeros((h, w, 3), dtype=np.float32) + np.array([13.0, 11.0, 9.0]) + grain[:, :, None] * 7.0
+    save_rgba(rgb, np.clip(alpha, 0, 0.68), "vehicle_contact_shadow_round10.png", 0.18)
+
+    w = h = size // 2
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = rect_noise(w, h, 9162)
+    alpha = np.zeros((h, w), dtype=np.float32)
+    for cx, cy, ang in ((0.40, 0.45, -0.28), (0.61, 0.56, 0.22)):
+        ca, sa = math.cos(ang), math.sin(ang)
+        lx = (xn - cx) * ca - (yn - cy) * sa
+        ly = (xn - cx) * sa + (yn - cy) * ca
+        alpha += np.exp(-((lx / 0.092) ** 2 + (ly / 0.032) ** 2) * 3.2) * 0.46
+    alpha *= (0.54 + grain * 0.46) * np.clip((grain - 0.36) * 2.6, 0.34, 1.0)
+    rgb = np.zeros((h, w, 3), dtype=np.float32) + np.array([14.0, 12.0, 9.0])
+    save_rgba(rgb, np.clip(alpha, 0, 0.56), "pedestrian_contact_shadow_round10.png", 0.13)
+
+    w, h = size, size // 4
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    xn = xx / w
+    yn = yy / h
+    grain = rect_noise(w, h, 9164)
+    alpha = np.exp(-((yn - 0.52) / 0.08) ** 2) * 0.045 * grain
+    for tx, sx in ((0.07, 0.022), (0.14, 0.019), (0.33, 0.022), (0.40, 0.019), (0.61, 0.022), (0.68, 0.019), (0.87, 0.022), (0.94, 0.019)):
+        alpha += np.exp(-(((xn - tx) / sx) ** 2 + ((yn - 0.52) / 0.13) ** 2) * 3.1) * 0.56 * (0.58 + grain * 0.42)
+    rgb = np.zeros((h, w, 3), dtype=np.float32) + np.array([12.0, 10.0, 8.0])
+    save_rgba(rgb, np.clip(alpha, 0, 0.64), "train_bogie_contact_shadow_round10.png", 0.15)
+
+    # Architecture base grime/contact strip, horizontal tile.
+    w, h = size, size // 4
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    yn = yy / h
+    grain = rect_noise(w, h, 9166)
+    alpha = np.exp(-((yn - 0.18) / 0.18) ** 2) * 0.28 * (0.55 + grain * 0.45)
+    alpha += np.clip((0.34 - yn) / 0.34, 0, 1) * 0.10 * grain
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+    rgb[:, :, 0] = 47 + grain * 20
+    rgb[:, :, 1] = 38 + grain * 15
+    rgb[:, :, 2] = 27 + grain * 10
+    save_rgba(rgb, np.clip(alpha, 0, 0.42), "architecture_base_grime_round10.png", 0.30)
+
+    # Palm base occlusion/organic accumulation: radial but visibly irregular.
+    tex = size // 2
+    yy, xx = np.mgrid[0:tex, 0:tex].astype(np.float32)
+    xn = xx / tex
+    yn = yy / tex
+    rr = np.sqrt((xn - 0.5) ** 2 + (yn - 0.5) ** 2)
+    ang = np.arctan2(yn - 0.5, xn - 0.5)
+    grain = rect_noise(tex, tex, 9168)
+    radial = np.clip(1.0 - rr / 0.44, 0, 1) ** 1.8
+    spokes = 0.72 + 0.28 * np.sin(ang * 9.0 + grain * 3.0)
+    alpha = radial * spokes * (0.44 + grain * 0.24)
+    rgb = np.zeros((tex, tex, 3), dtype=np.float32) + np.array([18.0, 13.0, 8.0]) + grain[:, :, None] * 8.0
+    save_rgba(rgb, np.clip(alpha, 0, 0.52), "palm_base_contact_round10.png", 0.22)
+
+    configure_world_texture_imports()
+    print("[texture_gen] Round-10 scan-derived close surface, ecology and contact inputs written.")
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"[texture_gen] Generating PBR world textures into {OUT_DIR} ...")
@@ -3648,6 +4109,8 @@ def main() -> None:
     generate_round6_surface_detail_inputs(1024)
     generate_round7_contact_and_foliage_inputs(1024)
     generate_round8_environment_inputs(1024)
+    generate_round9_environment_inputs(1024)
+    generate_round10_environment_inputs(1024)
     generate_road_sign_a3(1024, 512)
     generate_bus_stop_sign(512, 1024)
     configure_world_texture_imports()

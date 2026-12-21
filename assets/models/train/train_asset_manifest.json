@@ -21,7 +21,7 @@
         "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
       },
       "verification": {
-        "bytes": 9111840,
+        "bytes": 10880608,
         "extents_xyz": [
           3.3791,
           4.6602,
@@ -60,7 +60,7 @@
         "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
       },
       "verification": {
-        "bytes": 9063404,
+        "bytes": 10246604,
         "extents_xyz": [
           2.8387,
           3.88,
@@ -82,5 +82,6 @@
         "door_nodes": 48
       }
     }
-  }
+  },
+  "round10_material_work": "mean-preserving side-panel weathering, stronger bogie/roof grime contrast, high-pass paint detail recovery, roughness variation and reinforced normal-map response baked for railway-camera readability"
 }

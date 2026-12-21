@@ -140,7 +140,10 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
                 pbr.metallicFactor = 0.06
                 pbr.roughnessFactor = 0.50
             if mat.normalTexture is not None:
-                mat.normalTexture.scale = 1.35
+                # Strong enough for bogie ribs, access panels and roof gear to
+                # survive the distant railway framing, still within the scan's
+                # authored relief rather than invented embossing.
+                mat.normalTexture.scale = 1.55
         elif name == "glass":
             # Lift the nearly black window factors and use true transparency so
             # cab/interior structure and reflections remain visible instead of a
@@ -269,18 +272,21 @@ def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Imag
     horizontal_wash = smooth_noise(18, 96, 1.0)
     wash = vertical_wash * .62 + horizontal_wash * .38
     fine = rng.normal(0.0, .35, (h, w)).astype(np.float32)
-    weather = np.clip(1.0 + broad * .078 + wash * .060 + fine * .026, .80, 1.19)
+    # Round-10: increase coherent low-frequency wash contrast enough to survive
+    # the railway-camera viewing distance.  The previous values were correct in
+    # the atlas but mipmapped back into an almost uniform green/silver wall.
+    weather = np.clip(1.0 + broad * .112 + wash * .086 + fine * .034, .74, 1.25)
     # Dust is sparse and tonal rather than a uniform black overlay.  Negative
     # broad-noise areas become slightly dirtier, imitating rain/wash accumulation.
-    dust_alpha = np.clip((-broad - .16) * .095 + np.clip(wash, 0.0, None) * .046, 0.0, .30)
+    dust_alpha = np.clip((-broad - .13) * .125 + np.clip(wash, 0.0, None) * .060, 0.0, .36)
 
     if locomotive:
         # Mint/teal locomotive paint in the corrected atlas.  Exclude yellow
         # railings/stripes and very dark mechanical regions with tight ratios.
         mask = (g > r * 1.10) & (g > b * 1.035) & (g > 38.0) & (r < 135.0) & (b < 135.0)
-        target = np.array((49.0, 94.0, 69.0), dtype=np.float32)
-        dust = np.array((55.0, 48.0, 34.0), dtype=np.float32)
-        shade_lo, shade_hi = .46, 1.48
+        target = np.array((43.0, 86.0, 61.0), dtype=np.float32)
+        dust = np.array((54.0, 47.0, 33.0), dtype=np.float32)
+        shade_lo, shade_hi = .46, 1.40
     else:
         # Bright neutral passenger-car paint only; blue-grey glazing and black
         # window rectangles are below the luminance gate while yellow/blue trim
@@ -294,7 +300,7 @@ def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Imag
         med = max(1.0, float(np.median(luma[mask])))
         shade = np.clip(luma / med, shade_lo, shade_hi)
         painted = target[None, None, :] * shade[:, :, None] * weather[:, :, None]
-        alpha_scalar = dust_alpha * (1.0 if locomotive else .55)
+        alpha_scalar = dust_alpha * (1.0 if locomotive else .72)
         alpha_flat = alpha_scalar[mask][:, None]
         arr[mask] = painted[mask] * (1.0 - alpha_flat) + dust[None, :] * alpha_flat
 
@@ -316,10 +322,23 @@ def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Imag
             alpha_flat_n = (dust_alpha * .48)[neutral][:, None]
             arr[neutral] = painted_n[neutral] * (1.0 - alpha_flat_n) + steel_dust[None, :] * alpha_flat_n
 
-    # Recover fine scan/panel edges after hue binding.  This is a restrained
-    # sharpening operation, not a high-contrast vector grime overlay.
+    # Recover fine scan/panel edges after hue binding.  Besides ordinary
+    # unsharp masking, amplify the existing high-pass luminance component inside
+    # paint/metal regions.  This makes real rivet lines, hatch seams, vents,
+    # springs and roof-equipment shadows readable from the railway evidence
+    # camera without inventing decals or whitening the train.
+    final_luma = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
+    luma_img = Image.fromarray(np.clip(final_luma, 0, 255).astype(np.uint8), "L")
+    smooth_luma = np.asarray(luma_img.filter(ImageFilter.GaussianBlur(1.35)), dtype=np.float32)
+    high_pass = final_luma - smooth_luma
+    detail_mask = ((final_luma > 28.0) & (chroma < 92.0)).astype(np.float32)
+    if locomotive:
+        detail_mask *= .68
+    else:
+        detail_mask *= .56
+    arr += high_pass[:, :, None] * detail_mask[:, :, None]
     out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
-    return out.filter(ImageFilter.UnsharpMask(radius=1.15, percent=32, threshold=4))
+    return out.filter(ImageFilter.UnsharpMask(radius=1.35, percent=42, threshold=3))
 
 
 def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool) -> None:
@@ -365,9 +384,16 @@ def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool) -> N
             # scan's authored metal/paint/glass separation.
             arr = np.asarray(img, dtype=np.float32)
             rng = np.random.default_rng(9317 if locomotive else 9318)
-            noise = rng.normal(0.0, 2.8, arr.shape[:2]).astype(np.float32)
-            arr[:, :, 0] -= np.clip(noise, 0.0, None) * .25
-            arr[:, :, 1] += noise
+            noise = rng.normal(0.0, 3.8, arr.shape[:2]).astype(np.float32)
+            hh, ww = arr.shape[:2]
+            coarse_src = rng.normal(0.0, 1.0, (72, 72)).astype(np.float32)
+            coarse_img = Image.fromarray(np.clip(coarse_src * 11.0 + 128.0, 0, 255).astype(np.uint8), "L").resize((ww, hh), Image.Resampling.BILINEAR)
+            coarse = (np.asarray(coarse_img).astype(np.float32) - 128.0) / 11.0
+            # Broad clearcoat/dust variation is what remains visible after
+            # mipmapping at train-camera distance; pixel noise alone vanishes.
+            rough_delta = noise + coarse * 7.5
+            arr[:, :, 0] -= np.clip(rough_delta, 0.0, None) * .34
+            arr[:, :, 1] += rough_delta
             img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
         replacements[image_index] = _png_bytes(img, quality=94 if image_name == "body_color" else 90)
     if not replacements:
@@ -451,6 +477,7 @@ def main() -> None:
         "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest wheel vertex at Y=0",
         "license_summary": "Inputs are tevy.dev CC0/public-domain LOD0 train models, staged in dequantized form.",
         "texture_note": "KTX2/BasisU source textures are decoded once at build time into PNG derivatives so exposure-safe albedo/roughness correction can be baked into the runtime GLB; geometry, pivots and hierarchy remain byte-identical.",
+        "round10_material_work": "mean-preserving side-panel weathering, stronger bogie/roof grime contrast, high-pass paint detail recovery, roughness variation and reinforced normal-map response baked for railway-camera readability",
         "outputs": {},
     }
     for spec in TRAIN_SPECS:

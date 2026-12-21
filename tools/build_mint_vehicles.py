@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import pygltflib
 import trimesh
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STAGING = Path("/home/ubuntu/cc0_graphics_staging")
@@ -633,25 +633,196 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
     compression = np.clip((luma - 188.0) / 67.0, 0.0, 1.0) * .24
     arr[clipped_neutral] *= (1.0 - compression[clipped_neutral])[:, None]
 
+    # Round-10 panel-detail recovery.  White Hiace/Prius/classic-sedan paint
+    # islands already contain faint scanned door seams, handle shadows and dirt,
+    # but the previous broad exposure compression left that microcontrast below
+    # the visual threshold at 720p.  Amplify only the high-pass component of
+    # existing texture luminance inside paint-like texels: real panel gaps and
+    # grime become legible without inventing stripes or globally darkening the
+    # vehicle.  Coloured paint receives a weaker version so liveries stay clean.
+    luma_before_detail = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
+    luma_img = Image.fromarray(np.clip(luma_before_detail, 0, 255).astype(np.uint8), "L")
+    blurred_luma = np.asarray(luma_img.filter(ImageFilter.GaussianBlur(2.1)), dtype=np.float32)
+    high_pass = luma_before_detail - blurred_luma
+    paint_detail_mask = ((luma_before_detail > 88.0) & (chroma_range < 68.0)).astype(np.float32)
+    coloured_detail_mask = ((luma_before_detail > 54.0) & (chroma_range >= 68.0)).astype(np.float32) * .42
+    detail_strength = paint_detail_mask * 1.05 + coloured_detail_mask * 1.18
+    arr += high_pass[:, :, None] * detail_strength[:, :, None]
+
+    # Bake scan-derived panel-gap occlusion into the albedo.  The Mint scans
+    # carry authentic door/hood/window-panel breaks in their normal maps, but in
+    # Compatibility rendering those high-frequency normal perturbations nearly
+    # disappear at traffic-camera distances.  Deriving the seam mask from the
+    # normal texture (rather than painting invented lines) preserves the CC0
+    # scan layout exactly while making door outlines, handles, bonnet edges and
+    # window separations readable on white vehicles.
+    scan_seam_mask = None
+    seam_normal_source = getattr(material, "normalTexture", None)
+    if seam_normal_source is not None:
+        seam_nimg = seam_normal_source.convert("RGB")
+        if seam_nimg.size != (w, h):
+            seam_nimg = seam_nimg.resize((w, h), Image.Resampling.BILINEAR)
+        seam_na = np.asarray(seam_nimg).astype(np.float32)
+        tangent_deviation = np.sqrt((seam_na[:, :, 0] - 128.0) ** 2 + (seam_na[:, :, 1] - 128.0) ** 2)
+        deviation01 = np.clip((tangent_deviation - 2.0) / 58.0, 0.0, 1.0)
+        deviation_img = Image.fromarray((deviation01 * 255.0).astype(np.uint8), "L")
+        broad_deviation = np.asarray(deviation_img.filter(ImageFilter.GaussianBlur(1.55)), dtype=np.float32) / 255.0
+        deviation_highpass = deviation01 - broad_deviation
+        scan_seam_mask = np.clip((deviation_highpass - 0.016) / 0.070, 0.0, 1.0)
+        scan_seam_mask = np.asarray(
+            Image.fromarray((scan_seam_mask * 255.0).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(0.48)),
+            dtype=np.float32,
+        ) / 255.0
+        occupied = luma_before_detail > 34.0
+        # The Ambassador-like classic scan has much shallower panel-gap normals
+        # than the Prius/Hiace scans.  Give it a stronger seam-occlusion bake;
+        # this is still scan-derived linework rather than a global albedo darkening.
+        seam_occlusion_strength = .34 if "classic_indian_sedan" in output_name else .205
+        arr *= (1.0 - scan_seam_mask * occupied.astype(np.float32) * seam_occlusion_strength)[:, :, None]
+
     # The green/yellow auto-rickshaw scan is especially uniform and toy-like.
-    # Mildly bind saturated green plastic panels toward their own luminance and
-    # add warm road-dust chroma variation; the original CC0 shapes, yellow trim,
-    # seat fabric, rubber and printed detail remain intact.
+    # Regrade bright fibreglass panels toward a slightly olive service green and
+    # lemon-yellow trim toward ochre while retaining the scan's own luminance.
+    # This creates readable canopy/body/trim separation instead of one saturated
+    # plastic toy colour, without copying or replacing the CC0 texture artwork.
     rickshaw_panel_mask = None
+    rickshaw_canopy_mask = None
     if "rickshaw" in output_name.lower():
         r = arr[:, :, 0]; g = arr[:, :, 1]; b = arr[:, :, 2]
-        green_panel = (g > r * 1.16) & (g > b * 1.22) & (g > 72.0) & ((arr.max(axis=2) - arr.min(axis=2)) > 34.0)
+        chroma_now = arr.max(axis=2) - arr.min(axis=2)
+        green_panel = (g > r * 1.16) & (g > b * 1.22) & (g > 72.0) & (chroma_now > 34.0)
+        yellow_trim = (r > 125.0) & (g > 92.0) & (b < 88.0) & (r > b * 1.55) & (g > b * 1.30)
+        dark_canopy = (g > r * 1.045) & (g > b * 1.025) & (g > 42.0) & (g < 128.0) & (chroma_now > 14.0) & ~green_panel
         rickshaw_panel_mask = green_panel
-        panel_luma = luma[:, :, None]
-        arr[green_panel] = arr[green_panel] * .88 + panel_luma[green_panel] * .12
-        # Avoid perfectly saturated toy green while retaining the recognisable
-        # Sri Lankan/South Asian green-yellow rickshaw identity.
-        arr[green_panel, 0] += 3.2
-        arr[green_panel, 2] += 2.2
+        rickshaw_canopy_mask = dark_canopy
+        panel_luma = luma_before_detail
+        if np.any(green_panel):
+            med = max(1.0, float(np.median(panel_luma[green_panel])))
+            shade = np.clip(panel_luma / med, .68, 1.20)
+            olive = np.array((54.0, 105.0, 45.0), dtype=np.float32)
+            arr[green_panel] = arr[green_panel] * .48 + olive[None, :] * shade[green_panel][:, None] * .52
+        if np.any(yellow_trim):
+            med_y = max(1.0, float(np.median(panel_luma[yellow_trim])))
+            shade_y = np.clip(panel_luma / med_y, .70, 1.16)
+            ochre = np.array((176.0, 127.0, 22.0), dtype=np.float32)
+            arr[yellow_trim] = arr[yellow_trim] * .56 + ochre[None, :] * shade_y[yellow_trim][:, None] * .44
+        if np.any(dark_canopy):
+            # Canopy cloth/vinyl stays darker and warmer than body panels, a
+            # separation the flat green scan did not communicate in dusk shots.
+            arr[dark_canopy, 0] += 5.0
+            arr[dark_canopy, 1] -= 3.5
+            arr[dark_canopy, 2] -= 4.0
+
+    # Object-space lower-body road dust.  Because the source vehicles are fused
+    # photogrammetry shells, texture-space noise alone cannot know which texels
+    # belong to lower exterior panels.  Rasterize only triangles near the outer
+    # lower envelope back into their own UV islands, blur the mask, then blend
+    # warm dust into paint-like texels.  Dark tyres/interior remain unaffected.
+    visual = getattr(mesh, "visual", None)
+    uv = getattr(visual, "uv", None)
+    lower_dust_mask = None
+    geometry_edge_mask = None
+    if uv is not None and len(uv) == len(mesh.vertices) and len(mesh.faces):
+        if "classic_indian_sedan" in output_name and len(mesh.face_adjacency):
+            # The classic scan's photographic albedo is unusually smooth.  Its
+            # mesh still carries genuine bonnet/door/window/trim breakups as
+            # sharper dihedral edges, so rasterize those scan-authored surface
+            # transitions back into their UV islands as restrained edge grime.
+            # This is deliberately limited to the classic rather than smearing
+            # every scan triangle boundary across all traffic vehicles.
+            sharp_faces = np.unique(mesh.face_adjacency[mesh.face_adjacency_angles > np.radians(24.0)].reshape(-1))
+            if len(sharp_faces):
+                edge_img = Image.new("L", (512, 512), 0)
+                edge_draw = ImageDraw.Draw(edge_img)
+                for face in mesh.faces[sharp_faces]:
+                    pts: list[tuple[float, float]] = []
+                    for vertex_index in face:
+                        u, v = uv[int(vertex_index)]
+                        pts.append((float(u) * 511.0, float(1.0 - v) * 511.0))
+                    if max(p[0] for p in pts) - min(p[0] for p in pts) > 256.0:
+                        continue
+                    if max(p[1] for p in pts) - min(p[1] for p in pts) > 256.0:
+                        continue
+                    edge_draw.polygon(pts, fill=255)
+                edge_small = np.asarray(edge_img.filter(ImageFilter.GaussianBlur(0.62)), dtype=np.float32) / 255.0
+                geometry_edge_mask = np.asarray(Image.fromarray((edge_small * 255.0).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+            # The scan is an Ambassador-like four-door sedan.  Three restrained,
+            # object-space vertical shutlines (rear-door trailing edge, B-pillar
+            # split and front-door/hood boundary) are rasterized through the same
+            # scan UVs.  They supplement rather than replace the scan-derived
+            # geometry edges above, solving the featureless white side-panel read
+            # without darkening the whole vehicle albedo.
+            panel_img = Image.new("L", (512, 512), 0)
+            panel_draw = ImageDraw.Draw(panel_img)
+            centers = mesh.triangles_center
+            bounds0, bounds1 = mesh.bounds
+            extents0 = np.maximum(bounds1 - bounds0, 1e-5)
+            zfrac = (centers[:, 2] - bounds0[2]) / extents0[2]
+            yfrac0 = (centers[:, 1] - bounds0[1]) / extents0[1]
+            side_faces = (np.abs(mesh.face_normals[:, 0]) > .48) & (yfrac0 > .22) & (yfrac0 < .70)
+            panel_faces = np.zeros(len(mesh.faces), dtype=bool)
+            for z_center in (.42, .62, .79):
+                panel_faces |= np.abs(zfrac - z_center) < .0035
+            panel_faces &= side_faces
+            for face in mesh.faces[panel_faces]:
+                pts: list[tuple[float, float]] = []
+                for vertex_index in face:
+                    u, v = uv[int(vertex_index)]
+                    pts.append((float(u) * 511.0, float(1.0 - v) * 511.0))
+                if max(p[0] for p in pts) - min(p[0] for p in pts) > 256.0:
+                    continue
+                if max(p[1] for p in pts) - min(p[1] for p in pts) > 256.0:
+                    continue
+                panel_draw.polygon(pts, fill=255)
+            panel_small = np.asarray(panel_img.filter(ImageFilter.GaussianBlur(0.34)), dtype=np.float32) / 255.0
+            panel_mask = np.asarray(Image.fromarray((panel_small * 255.0).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+            if geometry_edge_mask is None:
+                geometry_edge_mask = panel_mask * .62
+            else:
+                geometry_edge_mask = np.maximum(geometry_edge_mask, panel_mask * .62)
+        bounds = mesh.bounds
+        extents = np.maximum(bounds[1] - bounds[0], 1e-5)
+        centers = mesh.triangles_center
+        yfrac = (centers[:, 1] - bounds[0, 1]) / extents[1]
+        xedge = np.abs(centers[:, 0] - (bounds[0, 0] + bounds[1, 0]) * .5) / (extents[0] * .5)
+        zedge = np.abs(centers[:, 2] - (bounds[0, 2] + bounds[1, 2]) * .5) / (extents[2] * .5)
+        lower_outer = (yfrac < .43) & ((xedge > .42) | (zedge > .46))
+        if np.count_nonzero(lower_outer) > 16:
+            rw, rh = 512, 512
+            mask_img = Image.new("L", (rw, rh), 0)
+            draw = ImageDraw.Draw(mask_img)
+            for face in mesh.faces[lower_outer]:
+                pts: list[tuple[float, float]] = []
+                for vertex_index in face:
+                    u, v = uv[int(vertex_index)]
+                    pts.append((float(u) * (rw - 1), float(1.0 - v) * (rh - 1)))
+                if max(p[0] for p in pts) - min(p[0] for p in pts) > rw * .5:
+                    continue
+                if max(p[1] for p in pts) - min(p[1] for p in pts) > rh * .5:
+                    continue
+                draw.polygon(pts, fill=255)
+            lower_small = np.asarray(mask_img.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(2.2)), dtype=np.float32) / 255.0
+            lower_dust_mask = np.asarray(Image.fromarray((lower_small * 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+    if lower_dust_mask is not None:
+        luma_now = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
+        chroma_now = arr.max(axis=2) - arr.min(axis=2)
+        paintable = (luma_now > 58.0) & ((chroma_now < 76.0) | ((arr[:, :, 1] > arr[:, :, 0] * 1.08) & (arr[:, :, 1] > arr[:, :, 2] * 1.08)))
+        dust_alpha = lower_dust_mask * paintable.astype(np.float32) * np.clip(.105 + broad * .028 + medium * .018, 0.0, .17)
+        if "classic_indian_sedan" in output_name:
+            dust_alpha *= 1.45
+        dust_col = np.array((96.0, 78.0, 55.0), dtype=np.float32)
+        arr = arr * (1.0 - dust_alpha[:, :, None]) + dust_col[None, None, :] * dust_alpha[:, :, None]
+    if geometry_edge_mask is not None:
+        luma_edge = arr[:, :, 0] * .2126 + arr[:, :, 1] * .7152 + arr[:, :, 2] * .0722
+        chroma_edge = arr.max(axis=2) - arr.min(axis=2)
+        edge_paint = ((luma_edge > 52.0) & (chroma_edge < 96.0)).astype(np.float32)
+        edge_alpha = geometry_edge_mask * edge_paint * .18
+        arr *= (1.0 - edge_alpha)[:, :, None]
+
     base_out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
-    # Mild unsharp masking recovers edge/grime definition after WebP compression;
-    # it does not invent large vector-like detail.
-    base_out = base_out.filter(ImageFilter.UnsharpMask(radius=1.4, percent=24, threshold=4))
+    # Stronger but still texture-local unsharp masking recovers panel/grime
+    # definition after WebP compression; it does not invent vector-like detail.
+    base_out = base_out.filter(ImageFilter.UnsharpMask(radius=1.8, percent=38, threshold=3))
     material.baseColorTexture = base_out
 
     nrm = getattr(material, "normalTexture", None)
@@ -675,6 +846,17 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
         # roughness subtly but do not invent metallic paint/rubber regions.
         ma[:, :, 0] -= np.clip(rough_noise, 0.0, None) * 0.30
         ma[:, :, 1] += rough_noise
+        if scan_seam_mask is not None:
+            seam_for_orm = scan_seam_mask.copy()
+            if geometry_edge_mask is not None:
+                seam_for_orm = np.maximum(seam_for_orm, geometry_edge_mask * .58)
+            if seam_for_orm.shape != (mh, mw):
+                seam_for_orm = np.asarray(Image.fromarray((seam_for_orm * 255.0).astype(np.uint8), "L").resize((mw, mh), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+            # Panel gaps are narrow occlusion cavities.  This keeps the same
+            # seams legible in overcast/ambient light instead of depending only
+            # on grazing normal-map response.
+            ma[:, :, 0] -= seam_for_orm * 24.0
+            ma[:, :, 1] += seam_for_orm * 7.0
         # Dielectric glass/clearcoat response: midtone low-chroma scan regions
         # (the brown/grey glazed UV islands and polished painted panels) should
         # carry a tighter specular highlight than matte plastic.  Keep metallic
@@ -687,6 +869,16 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
         ma[:, :, 1][mid_neutral] -= 18.0
         ma[:, :, 2][mid_neutral] = np.minimum(ma[:, :, 2][mid_neutral], 24.0)
         ma[:, :, 0][mid_neutral] -= 3.0
+        # Bright vehicle paint is a thin clearcoat over a diffuse base, not a
+        # polished plastic mirror.  GL Compatibility cannot supply meaningful
+        # environment reflections, so overly smooth bright paint collapses into
+        # a featureless white highlight.  Keep it dielectric and moderately
+        # rough while the texture high-pass carries door seams/trim/grime.
+        bright_paint = (luma > 148.0) & (chroma_range < 58.0)
+        if bright_paint.shape != (mh, mw):
+            bright_paint = np.asarray(Image.fromarray(bright_paint.astype(np.uint8) * 255, "L").resize((mw, mh), Image.Resampling.NEAREST)) > 0
+        ma[:, :, 1][bright_paint] += 22.0
+        ma[:, :, 2][bright_paint] = np.minimum(ma[:, :, 2][bright_paint], 8.0)
         if "pedestrian" in output_name or output_name.startswith(("waiting_", "tea_seller", "old_", "woman_", "young_")):
             # Scanned cloth/skin must stay matte.  Force the ORM texels toward
             # cotton/skin response instead of allowing glossy scan-plastic
@@ -703,6 +895,13 @@ def weather_mint_pbr_textures(mesh: trimesh.Trimesh, output_name: str) -> None:
                 panel_mask = np.asarray(Image.fromarray(panel_mask.astype(np.uint8) * 255, "L").resize((mw, mh), Image.Resampling.NEAREST)) > 0
             ma[:, :, 1][panel_mask] += 30.0
             ma[:, :, 2][panel_mask] = np.minimum(ma[:, :, 2][panel_mask], 10.0)
+        if rickshaw_canopy_mask is not None:
+            canopy_mask = rickshaw_canopy_mask
+            if canopy_mask.shape != (mh, mw):
+                canopy_mask = np.asarray(Image.fromarray(canopy_mask.astype(np.uint8) * 255, "L").resize((mw, mh), Image.Resampling.NEAREST)) > 0
+            # Canopy vinyl/cloth is rougher and warmer than the fibreglass body.
+            ma[:, :, 1][canopy_mask] += 46.0
+            ma[:, :, 2][canopy_mask] = 0.0
         material.metallicRoughnessTexture = Image.fromarray(np.clip(ma, 0, 255).astype(np.uint8), "RGB")
 
 
