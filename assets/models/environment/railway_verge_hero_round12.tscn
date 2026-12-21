@@ -1,0 +1,28 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/rail_verge_macro_mat_round12_a.glb" id="1_rail_verge_macro_mat_rou"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/rail_verge_macro_mat_round12_b.glb" id="2_rail_verge_macro_mat_rou"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/utility_pole_wire_round12.glb" id="3_utility_pole_wire_round1"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/bamboo_clump.glb" id="4_bamboo_clump"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/grass_clump.glb" id="5_grass_clump"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_litter_cluster_round12.glb" id="6_coconut_litter_cluster_r"]
+
+[node name="railway_verge_hero_round12" type="Node3D"]
+
+[node name="RailVergeA" parent="." instance=ExtResource("1_rail_verge_macro_mat_rou")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, -2.000, 0.000, 0.000)
+
+[node name="RailVergeB" parent="." instance=ExtResource("2_rail_verge_macro_mat_rou")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 2.000, 0.000, 0.060)
+
+[node name="UtilityPole" parent="." instance=ExtResource("3_utility_pole_wire_round1")]
+transform = Transform3D(0.999200, 0, -0.039989, 0, 1.000000, 0, 0.039989, 0, 0.999200, 2.900, 0.000, 1.240)
+
+[node name="BambooMidground" parent="." instance=ExtResource("4_bamboo_clump")]
+transform = Transform3D(0.676348, 0, 0.246886, 0, 0.720000, 0, -0.246886, 0, 0.676348, -1.150, 0.000, 1.550)
+
+[node name="GrassAccent" parent="." instance=ExtResource("5_grass_clump")]
+transform = Transform3D(0.783376, 0, -0.242327, 0, 0.820000, 0, 0.242327, 0, 0.783376, 1.250, 0.000, 1.180)
+
+[node name="LitterAccent" parent="." instance=ExtResource("6_coconut_litter_cluster_r")]
+transform = Transform3D(0.789824, 0, 0.431483, 0, 0.900000, 0, -0.431483, 0, 0.789824, 0.000, 0.000, 0.720)

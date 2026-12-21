@@ -1,0 +1,20 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_palm_realistic_a_round14_olive.glb" id="1_coconut_palm_realistic_a"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/palm_base_skirt_round13.glb" id="2_palm_base_skirt_round13"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/undergrowth_thicket_round13_b.glb" id="3_undergrowth_thicket_roun"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/grass_verge_run_round13_a.glb" id="4_grass_verge_run_round13_"]
+
+[node name="palm_thicket_ecology_round13" type="Node3D"]
+
+[node name="ScanCoconut" parent="." instance=ExtResource("1_coconut_palm_realistic_a")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.000, 0.000)
+
+[node name="BaseSkirt" parent="." instance=ExtResource("2_palm_base_skirt_round13")]
+transform = Transform3D(0.968912, 0, -0.247404, 0, 1.000000, 0, 0.247404, 0, 0.968912, 0.000, 0.000, 0.000)
+
+[node name="ThicketBackdrop" parent="." instance=ExtResource("3_undergrowth_thicket_roun")]
+transform = Transform3D(1.038210, 0, -0.156910, 0, 1.050000, 0, 0.156910, 0, 1.038210, -0.600, 0.000, -1.900)
+
+[node name="VergeForeground" parent="." instance=ExtResource("4_grass_verge_run_round13_")]
+transform = Transform3D(0.563624, 0, -0.205739, 0, 0.600000, 0, 0.205739, 0, 0.563624, 0.800, 0.000, 1.700)

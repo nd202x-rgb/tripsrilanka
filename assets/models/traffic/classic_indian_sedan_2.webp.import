@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://5dscf5tn45fq"
+path="res://.godot/imported/classic_indian_sedan_2.webp-bdf9249121cf0e8ac353ae748abb8a0f.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "c82e71b231f8619bb0f6f1b3115bcffa"
+}
+
+[deps]
+
+source_file="res://assets/models/traffic/classic_indian_sedan_2.webp"
+dest_files=["res://.godot/imported/classic_indian_sedan_2.webp-bdf9249121cf0e8ac353ae748abb8a0f.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

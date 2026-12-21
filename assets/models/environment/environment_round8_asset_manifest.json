@@ -1,0 +1,602 @@
+{
+  "generated_by": "tools/build_environment_round8_assets.py",
+  "license_summary": "Round-8 procedural meshes/cards/textures are deterministic project-generated assets. Palm variants are derivatives of staged Mint.gg CC0 GLBs with embedded scan payload regraded in-place; wrapper scenes instance existing CC0 scan derivatives without payload duplication. No reference-image pixels or copyrighted assets are used.",
+  "round8_palm_material_variants": [
+    {
+      "generated_by": "tools/build_environment_round8_assets.py",
+      "output": "assets/models/environment/coconut_palm_realistic_a_round8_olive.glb",
+      "source_asset": "assets/models/environment/coconut_palm_realistic_a.glb",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "use": "primary close/mid 11m coconut palm replacement; olive material correction for hero corridors",
+      "dimensions_m": [
+        5.709,
+        11.0,
+        5.679
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "material_changes": {
+        "diffuse": "baked selective olive/desaturation of high-saturation foliage plus exposure-safe grey-brown trunk value correction",
+        "orm": "subtle scan-derived cavity, roughness floor, metalness clamp",
+        "doubleSided": true,
+        "runtime_albedo_multiplier": "none required or recommended",
+        "alpha": "scan geometry already carries leaf silhouettes; transparent procedural foliage remains on separate alpha-mask cards"
+      },
+      "validation": {
+        "tangent_attributes_preserved": true,
+        "ground_min_y_m": 0.0,
+        "payload_images_reencoded": "embedded JPEG diffuse/ORM only; normal texture bytes and geometry accessors preserved"
+      }
+    },
+    {
+      "generated_by": "tools/build_environment_round8_assets.py",
+      "output": "assets/models/environment/coconut_palm_realistic_b_round8_olive.glb",
+      "source_asset": "assets/models/environment/coconut_palm_realistic_b.glb",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "use": "shorter/ragged close/mid coconut palm replacement with corrected double-sided olive scan material",
+      "dimensions_m": [
+        5.645,
+        8.8,
+        5.38
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "material_changes": {
+        "diffuse": "baked selective olive/desaturation of high-saturation foliage plus exposure-safe grey-brown trunk value correction",
+        "orm": "subtle scan-derived cavity, roughness floor, metalness clamp",
+        "doubleSided": true,
+        "runtime_albedo_multiplier": "none required or recommended",
+        "alpha": "scan geometry already carries leaf silhouettes; transparent procedural foliage remains on separate alpha-mask cards"
+      },
+      "validation": {
+        "tangent_attributes_preserved": true,
+        "ground_min_y_m": 0.0,
+        "payload_images_reencoded": "embedded JPEG diffuse/ORM only; normal texture bytes and geometry accessors preserved"
+      }
+    },
+    {
+      "generated_by": "tools/build_environment_round8_assets.py",
+      "output": "assets/models/environment/date_palm_realistic_round8_olive.glb",
+      "source_asset": "assets/models/environment/date_palm_realistic.glb",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "use": "occasional ragged date-palm species variation; green portions muted while dry orange fronds remain natural",
+      "dimensions_m": [
+        5.64,
+        8.5,
+        5.421
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "material_changes": {
+        "diffuse": "baked selective olive/desaturation of high-saturation foliage plus exposure-safe grey-brown trunk value correction",
+        "orm": "subtle scan-derived cavity, roughness floor, metalness clamp",
+        "doubleSided": true,
+        "runtime_albedo_multiplier": "none required or recommended",
+        "alpha": "scan geometry already carries leaf silhouettes; transparent procedural foliage remains on separate alpha-mask cards"
+      },
+      "validation": {
+        "tangent_attributes_preserved": true,
+        "ground_min_y_m": 0.0,
+        "payload_images_reencoded": "embedded JPEG diffuse/ORM only; normal texture bytes and geometry accessors preserved"
+      }
+    },
+    {
+      "generated_by": "tools/build_environment_round8_assets.py",
+      "output": "assets/models/environment/fan_palm_realistic_round8_olive.glb",
+      "source_asset": "assets/models/environment/fan_palm_realistic.glb",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "use": "occasional dense fan-palm garden/frontage accent with restrained olive material response",
+      "dimensions_m": [
+        3.323,
+        7.5,
+        3.414
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "material_changes": {
+        "diffuse": "baked selective olive/desaturation of high-saturation foliage plus exposure-safe grey-brown trunk value correction",
+        "orm": "subtle scan-derived cavity, roughness floor, metalness clamp",
+        "doubleSided": true,
+        "runtime_albedo_multiplier": "none required or recommended",
+        "alpha": "scan geometry already carries leaf silhouettes; transparent procedural foliage remains on separate alpha-mask cards"
+      },
+      "validation": {
+        "tangent_attributes_preserved": true,
+        "ground_min_y_m": 0.0,
+        "payload_images_reencoded": "embedded JPEG diffuse/ORM only; normal texture bytes and geometry accessors preserved"
+      }
+    },
+    {
+      "generated_by": "tools/build_environment_round8_assets.py",
+      "output": "assets/models/environment/foxtail_palm_midground_round8_olive.glb",
+      "source_asset": "assets/models/environment/foxtail_palm_midground.glb",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "use": "slender midground foxtail variation; use sparingly behind closer coconut/broadleaf layers",
+      "dimensions_m": [
+        5.516,
+        9.0,
+        5.51
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "material_changes": {
+        "diffuse": "baked selective olive/desaturation of high-saturation foliage plus exposure-safe grey-brown trunk value correction",
+        "orm": "subtle scan-derived cavity, roughness floor, metalness clamp",
+        "doubleSided": true,
+        "runtime_albedo_multiplier": "none required or recommended",
+        "alpha": "scan geometry already carries leaf silhouettes; transparent procedural foliage remains on separate alpha-mask cards"
+      },
+      "validation": {
+        "tangent_attributes_preserved": true,
+        "ground_min_y_m": 0.0,
+        "payload_images_reencoded": "embedded JPEG diffuse/ORM only; normal texture bytes and geometry accessors preserved"
+      }
+    }
+  ],
+  "round8_assets": [
+    {
+      "output": "assets/models/environment/dense_tropical_grass_strip_round8.glb",
+      "dimensions_m": [
+        4.393,
+        0.717,
+        1.187
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "4m continuous close verge grass layer; tile with small yaw/scale variation along hero road/rail edges",
+      "texture": "assets/textures/world/tropical_grass_blades_round8.png",
+      "alpha_mode": "MASK",
+      "integration_note": "intended as visual ground cover only; do not use as collision or dense long-distance multimesh geometry"
+    },
+    {
+      "output": "assets/models/environment/dense_dry_bunchgrass_strip_round8.glb",
+      "dimensions_m": [
+        4.287,
+        0.627,
+        1.305
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "4m continuous close verge grass layer; tile with small yaw/scale variation along hero road/rail edges",
+      "texture": "assets/textures/world/dry_bunchgrass_blades_round8.png",
+      "alpha_mode": "MASK",
+      "integration_note": "intended as visual ground cover only; do not use as collision or dense long-distance multimesh geometry"
+    },
+    {
+      "output": "assets/models/environment/fern_undergrowth_cluster_round8.glb",
+      "dimensions_m": [
+        1.616,
+        0.989,
+        1.555
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 2,
+      "materials": 2,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "close foreground fern/understorey occluder for verge layers, palm bases and railway embankments",
+      "textures": [
+        "assets/textures/world/fern_understorey_card_round8.png",
+        "assets/textures/world/tropical_grass_blades_round8.png"
+      ],
+      "alpha_mode": "MASK"
+    },
+    {
+      "output": "assets/models/environment/mixed_verge_undergrowth_strip_round8.glb",
+      "dimensions_m": [
+        4.191,
+        0.644,
+        1.182
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 4,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "4m continuous mixed grass/dry-grass/leaf-litter/small-stone verge layer for hero road edges",
+      "integration_note": "tile sparingly end-to-end with lateral jitter; this is close/mid detail, not a kilometre-wide multimesh substitute",
+      "alpha_mode": "MASK for foliage/litter; opaque procedural stones"
+    },
+    {
+      "output": "assets/models/environment/rail_ballast_detail_strip_round8.glb",
+      "dimensions_m": [
+        4.0,
+        0.413,
+        1.427
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 3,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "4m close rail-ballast stone/oil/weed detail strip for Ja-Ela crossing and visible track edges",
+      "integration_note": "place beside/under existing rails without covering rail head glints or changing train collision/path logic",
+      "alpha_mode": "BLEND grime feather, MASK weed cards, opaque stones"
+    },
+    {
+      "output": "assets/models/environment/rail_verge_weed_strip_round8.glb",
+      "dimensions_m": [
+        4.128,
+        0.558,
+        0.882
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 4,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "4m mixed dry/green weeds, grit and leaf accumulation for railway verges and embankment shoulders",
+      "integration_note": "tile only in visible crossing approaches; avoid covering rails, signage or barrier mechanisms"
+    },
+    {
+      "output": "assets/models/environment/foreground_weed_stone_cluster_round8.glb",
+      "dimensions_m": [
+        1.37,
+        0.759,
+        1.29
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 4,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "compact close foreground occluder/edge detail for low road-level cinematic compositions",
+      "integration_note": "use one or two per hero frame edge rather than repeating as a visible pattern"
+    },
+    {
+      "output": "assets/models/environment/street_vendor_crate_cluster_round8.glb",
+      "dimensions_m": [
+        1.466,
+        0.583,
+        1.1
+      ],
+      "ground_min_y_m": -0.0,
+      "embedded_images": 3,
+      "materials": 3,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "small layered street-edge clutter for market/shopfront/bus-stop scan compositions",
+      "procedural_material": "weathered wood/basket/sack noise, generated in-pipeline; no reference imagery",
+      "integration_note": "place beside stalls or shuttered scan frontage at parcel scale; not in roadway or pedestrian door paths"
+    },
+    {
+      "output": "assets/models/environment/broken_curb_rubble_cluster_round8.glb",
+      "dimensions_m": [
+        1.264,
+        0.14,
+        0.672
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 3,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "irregular curb damage/rubble/leaf-grit accent for worn pavement edges",
+      "integration_note": "use sparsely at scan frontage corners and bus-stop curb ends; never in the driving lane"
+    },
+    {
+      "output": "assets/models/environment/guardrail_post_weeded_detail_round8.glb",
+      "dimensions_m": [
+        0.794,
+        0.78,
+        0.653
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 3,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "single close guardrail-post foreground occluder with reflector, weeds and base litter",
+      "integration_note": "align with round-7 W-beam runs or place just outside frame edge for reference-style foreground layering"
+    },
+    {
+      "output": "assets/models/environment/vehicle_contact_shadow_card_round8.glb",
+      "dimensions_m": [
+        4.7,
+        0.0,
+        2.02
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "car/van underside contact card with stronger localized tire pressure and faint body occlusion",
+      "texture": "assets/textures/world/vehicle_contact_shadow_round8.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/bus_contact_shadow_card_round8.glb",
+      "dimensions_m": [
+        11.85,
+        0.0,
+        2.58
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "long bus/lorry underside contact card; use restrained opacity under Lanka buses",
+      "texture": "assets/textures/world/vehicle_contact_shadow_round8.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/pedestrian_contact_shadow_card_round8.glb",
+      "dimensions_m": [
+        0.68,
+        0.0,
+        0.58
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "small two-foot pedestrian contact card with toe/sole pressure",
+      "texture": "assets/textures/world/pedestrian_contact_shadow_round8.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/train_bogie_contact_shadow_strip_round8.glb",
+      "dimensions_m": [
+        12.0,
+        0.0,
+        0.82
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "12m locomotive/passenger-car bogie and rail contact strip",
+      "texture": "assets/textures/world/train_bogie_contact_shadow_round8.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/architecture_base_grime_strip_round8.glb",
+      "dimensions_m": [
+        4.0,
+        0.0,
+        1.05
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "4m wall/foundation ground-feather grime strip",
+      "texture": "assets/textures/world/architecture_base_grime_round8.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/rail_ballast_oil_grime_strip_round8.glb",
+      "dimensions_m": [
+        4.0,
+        0.0,
+        1.38
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "4m modular ballast oil/grime feather without stones",
+      "texture": "assets/textures/world/rail_ballast_oil_grime_round8.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/road_shoulder_edge_grime_strip_round8.glb",
+      "dimensions_m": [
+        4.0,
+        0.0,
+        1.2
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "4m ragged asphalt-to-shoulder dust/grime transition",
+      "texture": "assets/textures/world/road_shoulder_edge_grime_round8.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    }
+  ],
+  "round8_composition_wrappers": [
+    {
+      "output": "assets/models/environment/hero_coconut_palm_cluster_round8_a.tscn",
+      "use": "olive corrected 11m coconut palm with continuous grass/fern/litter grounding for the Fort/Pettah hero verge",
+      "license": "wrapper composition only; referenced CC0 scan payloads are instanced in-place and procedural clutter is project-generated",
+      "source_scan_assets": [
+        "grass_clump.glb",
+        "mossy_rocks.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "drop-in close/mid tropical cluster: use instead of procedural fan palms; rotate and vary spacing, never clone as a wall"
+    },
+    {
+      "output": "assets/models/environment/hero_coconut_palm_cluster_round8_b.tscn",
+      "use": "shorter olive coconut palm and drier understorey variation for imperfect asymmetrical close corridors",
+      "license": "wrapper composition only; referenced CC0 scan payloads are instanced in-place and procedural clutter is project-generated",
+      "source_scan_assets": [
+        "banana_plant.glb",
+        "meadow_grass_patch.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "drop-in close/mid tropical cluster: use instead of procedural fan palms; rotate and vary spacing, never clone as a wall"
+    },
+    {
+      "output": "assets/models/environment/hero_mixed_palm_cluster_round8_date.tscn",
+      "use": "ragged date-palm/coconut species mix for breaking silhouette repetition near buildings",
+      "license": "wrapper composition only; referenced CC0 scan payloads are instanced in-place and procedural clutter is project-generated",
+      "source_scan_assets": [
+        "bracken_fern.glb",
+        "granite_boulder.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "drop-in close/mid tropical cluster: use instead of procedural fan palms; rotate and vary spacing, never clone as a wall; use only occasionally because date palm has a distinctive silhouette"
+    },
+    {
+      "output": "assets/models/environment/hero_fan_palm_garden_cluster_round8.tscn",
+      "use": "dense fan-palm/foxtail garden-edge cluster for occasional semi-urban frontage occlusion",
+      "license": "wrapper composition only; referenced CC0 scan payloads are instanced in-place and procedural clutter is project-generated",
+      "source_scan_assets": [
+        "tree_fern.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "drop-in close/mid tropical cluster: use instead of procedural fan palms; rotate and vary spacing, never clone as a wall; fan palm is visually strong, so use as an occasional garden accent rather than the main coconut row"
+    },
+    {
+      "output": "assets/models/environment/scan_pettah_market_frontage_round8.tscn",
+      "use": "scan-dominant irregular market/frontage composition for Pettah edges with physical clutter occluding seams",
+      "license": "wrapper composition only; referenced CC0 scan payloads are instanced in-place and procedural clutter is project-generated",
+      "source_scan_assets": [
+        "street_fruit_vendor_cart.glb",
+        "street_tea_stall.glb",
+        "streetscape_asian_shophouse_row.glb",
+        "streetscape_indian_market_row.glb",
+        "streetscape_open_air_market.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "reference composition only: integration may use components directly; offsets intentionally break repeated rectangular-row rhythm"
+    },
+    {
+      "output": "assets/models/environment/scan_railway_node_detail_round8.tscn",
+      "use": "scan railway/station context with ballast detail, weeds, stall clutter and grounded architecture for Ja-Ela edges",
+      "license": "wrapper composition only; referenced CC0 scan payloads are instanced in-place and procedural clutter is project-generated",
+      "source_scan_assets": [
+        "railway_bus_station_canopy.glb",
+        "railway_station_brick.glb",
+        "street_food_cart_a.glb",
+        "streetscape_open_air_market.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "reference composition only: rotate/register against actual track/platform orientation and keep rails/train paths unchanged"
+    },
+    {
+      "output": "assets/models/environment/guardrail_foreground_assembly_round8.tscn",
+      "use": "weathered guardrail leading-line assembly with weeded posts, shoulder grime and leaf litter for low cinematic foregrounds",
+      "license": "wrapper composition only; referenced CC0 scan payloads are instanced in-place and procedural clutter is project-generated",
+      "source_scan_assets": [],
+      "scan_payload_duplicated": false,
+      "composition_note": "align local X with road tangent; use at frame edges/curves as a reference-like leading line without entering collision lanes"
+    }
+  ],
+  "texture_inputs": [
+    {
+      "output": "assets/textures/world/tropical_grass_blades_round8.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.3245,
+      "alpha_max": 0.9961,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/dry_bunchgrass_blades_round8.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.3019,
+      "alpha_max": 0.9961,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/fern_understorey_card_round8.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.1505,
+      "alpha_max": 0.9569,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/leaf_litter_fine_scatter_round8.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.0268,
+      "alpha_max": 0.8588,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/vehicle_contact_shadow_round8.png",
+      "size": [
+        1024,
+        512
+      ],
+      "alpha_mean": 0.0602,
+      "alpha_max": 0.5098,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/pedestrian_contact_shadow_round8.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.0069,
+      "alpha_max": 0.5922,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/train_bogie_contact_shadow_round8.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.0279,
+      "alpha_max": 0.549,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/architecture_base_grime_round8.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.0735,
+      "alpha_max": 0.5765,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/rail_ballast_oil_grime_round8.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.0825,
+      "alpha_max": 0.4667,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/road_shoulder_edge_grime_round8.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.0722,
+      "alpha_max": 0.3451,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    }
+  ],
+  "integration_notes": [
+    "Use the round8_olive palm GLBs in close/mid hero corridors instead of procedural CoconutPalms; retain procedural palms only as distant silhouettes if needed.",
+    "The palm scan payload is geometry-authored rather than a rectangular alpha billboard: doubleSided plus baked olive diffuse/ORM correction is the intended material fix. Do not apply runtime albedo multipliers.",
+    "Dense grass/verge strips are modular 4m close-range layers. Tile with lateral jitter and mix with scanned grass/fern/banana/bamboo; do not stretch them into flat walls.",
+    "Round-8 contact cards strengthen localized tire/foot/bogie pressure while keeping broad occlusion faint. Place millimetres above the receiver and use restrained opacity in GL Compatibility.",
+    "Rail ballast/oil/weed strips are visual detail only and must not cover rail-head glints, crossing equipment, collision or train paths.",
+    "Architecture compositions are optional scan-dominant reference arrangements. Their purpose is to occlude seams and procedural rectangular masses with real scan frontage, stalls, grime, curb damage and vegetation rather than adding more clean boxes.",
+    "Guardrail foreground assembly provides a low road-level leading line/occluder matching the reference language; align local X with road tangent and keep it outside collision lanes.",
+    "All foliage cards use alpha MASK with color-bled transparent RGB to avoid black mip fringes. Preserve mipmaps and do not premultiply alpha."
+  ],
+  "validation": {
+    "glb_bounds_grounding": "every generated GLB is checked non-empty and min_y >= -0.015m by the shared exporter",
+    "palm_variants": "TANGENT attributes verified after export; geometry accessors unchanged, only embedded diffuse/ORM image bytes and material doubleSided flags changed",
+    "embedded_pbr": "procedural GLBs embed generated textures; scan palm variants retain diffuse/normal/ORM embedded payloads",
+    "tangents": "alpha-card/contact assets intentionally use non-normal-mapped materials; scan palm variants preserve existing tangent arrays",
+    "godot_runtime": "Godot 4.3 GL Compatibility/xvfb probe instantiated palm variants and all modular detail/contact assets successfully and saved a 1280x720 render without script or resource errors.",
+    "godot_wrappers": "All 7 round8 composition wrappers loaded and instantiated successfully with non-zero MeshInstance3D counts (43-236 meshes each).",
+    "headless_parse": "godot4 --headless --path . --quit exited 0 after generation/import."
+  }
+}

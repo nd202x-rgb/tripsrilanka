@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://brof05lhxrrpw"
+path="res://.godot/imported/guardrail_foreground_detail_round11_0.png-ca8f1bd0fead4dc16c8358c5ea957626.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "9e3b89a1dd11e96529ed4d25df788b95"
+}
+
+[deps]
+
+source_file="res://assets/models/environment/guardrail_foreground_detail_round11_0.png"
+dest_files=["res://.godot/imported/guardrail_foreground_detail_round11_0.png-ca8f1bd0fead4dc16c8358c5ea957626.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

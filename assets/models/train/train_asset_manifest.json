@@ -1,0 +1,90 @@
+{
+  "generator": "tools/build_train_assets.py",
+  "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest wheel vertex at Y=0",
+  "license_summary": "Inputs are tevy.dev CC0/public-domain LOD0 train models, staged in dequantized form.",
+  "texture_note": "KTX2/BasisU source textures are freshly decoded through an isolated temporary Godot import at build time into PNG derivatives so exposure-safe albedo/roughness correction is deterministic rather than compounding across reimports; geometry, pivots and hierarchy remain byte-identical.",
+  "round10_material_work": "mean-preserving side-panel weathering, stronger bogie/roof grime contrast, high-pass paint detail recovery, roughness variation and reinforced normal-map response baked for railway-camera readability",
+  "round11_material_work": "scan-normal-derived panel/door/bogie crevice occlusion baked into albedo and ORM, warm oily seam residue, reinforced authored normal relief, restrained patchy clearcoat response and continued exposure-safe paint weathering",
+  "round12_material_work": "stronger coherent rain-wash/dust variation, deeper scan-derived seam occlusion in albedo and ORM, reinforced authored normal relief, tighter dielectric paint clearcoat, and transparent glass with a restrained residual sky-reflection lift so windows retain interior depth instead of giant black rectangles",
+  "round14_material_work": "world-face-aware procedural Sri Lankan waist stripes, dark number panels, red/ivory lower-end warning chevrons, oily lower-frame and bogie shading, subtle roof-equipment value separation, stronger scan-derived crevice occlusion and satin dielectric locomotive clearcoat; no copied railway livery artwork",
+  "outputs": {
+    "assets/models/train/diesel_locomotive.glb": {
+      "kind": "detailed grimy diesel locomotive LOD0",
+      "source_file": "diesel-locomotive-lod0.dequant.glb",
+      "source_url": "https://tevy.dev/models/diesel-locomotive/v1/lod0.glb",
+      "source_sha256": "db2106b04d8784d5b6ba636556763cf447963f9298e242dad7142a09fc41d016",
+      "license": "CC0/public domain (tevy.dev)",
+      "normalization": {
+        "method": "single-root transform patched; geometry, pivots and hierarchy preserved while textures are replaced with corrected PNG derivatives",
+        "material_readability": "trace warm fill only; strengthened normal response; exposure-safe grey passenger-car paint; mostly dielectric locomotive clearcoat; restrained non-clipping lamps; alpha-blended lifted glass without GL transmission whiteout; legible dark chrome",
+        "yaw_degrees": 180.0,
+        "ground_translation_y": -0.6060456120179509,
+        "source_min_y": 0.6060456120179509,
+        "scale": "unchanged real-world source scale",
+        "tangents": "MikkTSpace TANGENT attributes generated with gltf-transform; hierarchy preserved",
+        "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
+      },
+      "verification": {
+        "bytes": 10193920,
+        "extents_xyz": [
+          3.3791,
+          4.6602,
+          19.9
+        ],
+        "min_y": 0.0,
+        "center_xz": [
+          0.0,
+          0.0
+        ],
+        "geometry_count": 19,
+        "material_count": 7,
+        "image_count": 3,
+        "image_mime_types": [
+          "image/png"
+        ],
+        "tangent_primitives": 11,
+        "wheelset_nodes": 12,
+        "door_nodes": 6
+      }
+    },
+    "assets/models/train/metro_train_car.glb": {
+      "kind": "detailed metro/passenger train car LOD0",
+      "source_file": "metro-train-car-lod0.dequant.glb",
+      "source_url": "https://tevy.dev/models/metro-train-car/v1/lod0.glb",
+      "source_sha256": "ace04b767bb2521f1e9bf58fd2ad422cfdeb1a715712a891279dbc1717a84fec",
+      "license": "CC0/public domain (tevy.dev)",
+      "normalization": {
+        "method": "single-root transform patched; geometry, pivots and hierarchy preserved while textures are replaced with corrected PNG derivatives",
+        "material_readability": "trace warm fill only; strengthened normal response; exposure-safe grey passenger-car paint; mostly dielectric locomotive clearcoat; restrained non-clipping lamps; alpha-blended lifted glass without GL transmission whiteout; legible dark chrome",
+        "yaw_degrees": 180.0,
+        "ground_translation_y": -0.6059587533073518,
+        "source_min_y": 0.6059587533073518,
+        "scale": "unchanged real-world source scale",
+        "tangents": "MikkTSpace TANGENT attributes generated with gltf-transform; hierarchy preserved",
+        "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
+      },
+      "verification": {
+        "bytes": 9696508,
+        "extents_xyz": [
+          2.8387,
+          3.88,
+          19.64
+        ],
+        "min_y": 0.0,
+        "center_xz": [
+          0.0,
+          0.04
+        ],
+        "geometry_count": 39,
+        "material_count": 7,
+        "image_count": 3,
+        "image_mime_types": [
+          "image/png"
+        ],
+        "tangent_primitives": 23,
+        "wheelset_nodes": 8,
+        "door_nodes": 48
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://chv6moyn0qkwy"
+path="res://.godot/imported/fan_palm_realistic_round12_varied_diffuse.jpg-bb98712b6c55d01ab3d9cf7a04fd931a.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "ad3e979481bc16fdec79f8db88560ecf"
+}
+
+[deps]
+
+source_file="res://assets/models/environment/fan_palm_realistic_round12_varied_diffuse.jpg"
+dest_files=["res://.godot/imported/fan_palm_realistic_round12_varied_diffuse.jpg-bb98712b6c55d01ab3d9cf7a04fd931a.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

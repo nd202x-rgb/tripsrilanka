@@ -1,0 +1,31 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_small_retail_shop.glb" id="1_streetscape_small_retail"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/street_tea_stall.glb" id="2_street_tea_stall"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/architecture_base_contact_strip_round7.glb" id="3_architecture_base_contac"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/leaf_litter_patch_round7.glb" id="4_leaf_litter_patch_round7"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/grass_clump.glb" id="5_grass_clump"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/mossy_rocks.glb" id="6_mossy_rocks"]
+
+[node name="scan_shophouse_street_edge_a_round7" type="Node3D"]
+
+[node name="MainRetailScan" parent="." instance=ExtResource("1_streetscape_small_retail")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.000, 0.000)
+
+[node name="TeaStallScan" parent="." instance=ExtResource("2_street_tea_stall")]
+transform = Transform3D(0.867434, 0, 0.387372, 0, 0.950000, 0, -0.387372, 0, 0.867434, 5.700, 0.000, 1.650)
+
+[node name="FacadeContactA" parent="." instance=ExtResource("3_architecture_base_contac")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, -2.050, 0.008, -2.720)
+
+[node name="FacadeContactB" parent="." instance=ExtResource("3_architecture_base_contac")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 2.050, 0.008, -2.720)
+
+[node name="LeafEdge" parent="." instance=ExtResource("4_leaf_litter_patch_round7")]
+transform = Transform3D(1.013167, 0, -0.428360, 0, 1.100000, 0, 0.428360, 0, 1.013167, -3.250, 0.000, -2.050)
+
+[node name="ScanGrassCorner" parent="." instance=ExtResource("5_grass_clump")]
+transform = Transform3D(0.882060, 0, -0.178802, 0, 0.900000, 0, 0.178802, 0, 0.882060, 3.550, 0.032, -2.400)
+
+[node name="SmallRockAccent" parent="." instance=ExtResource("6_mossy_rocks")]
+transform = Transform3D(0.418024, 0, 0.430414, 0, 0.600000, 0, -0.430414, 0, 0.418024, -4.150, 0.028, 2.100)

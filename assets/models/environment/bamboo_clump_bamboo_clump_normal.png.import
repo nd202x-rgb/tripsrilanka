@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cnx6vy1ct05t7"
+path="res://.godot/imported/bamboo_clump_bamboo_clump_normal.png-f1d3f95c484686163afeea9d764596bb.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "9605bab32d64a85fc10a261743a4bc9b"
+}
+
+[deps]
+
+source_file="res://assets/models/environment/bamboo_clump_bamboo_clump_normal.png"
+dest_files=["res://.godot/imported/bamboo_clump_bamboo_clump_normal.png-f1d3f95c484686163afeea9d764596bb.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

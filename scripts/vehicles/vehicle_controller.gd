@@ -6,6 +6,7 @@ extends VehicleBody3D
 ## genuine 3-wheel Bajaj RE Tuk-Tuk physics. Forward direction is -Z.
 
 signal telemetry_updated(data: Dictionary)
+signal vehicle_collision(body: Node, impact_speed_kmh: float)
 
 @export var vehicle_id: String = "ashok_leyland_viking"
 
@@ -26,6 +27,8 @@ var headlight_lights: Array[SpotLight3D] = []
 var headlight_mesh: MeshInstance3D
 var taillight_mesh: MeshInstance3D
 var indicator_mesh: MeshInstance3D
+var indicator_left_mesh: MeshInstance3D
+var indicator_right_mesh: MeshInstance3D
 
 # Powertrain & telemetry state
 var speed_kmh: float = 0.0
@@ -98,7 +101,11 @@ func setup_vehicle(vid: String) -> void:
 	handbrake_engaged = false
 	horn_active = false
 
-	# Collision body
+	# Collision body / impact reporting for traffic interactions and challenge scoring
+	contact_monitor = true
+	max_contacts_reported = 8
+	if not body_entered.is_connected(_on_body_entered):
+		body_entered.connect(_on_body_entered)
 	var col_shape: CollisionShape3D = get_node_or_null("ChassisCollision") as CollisionShape3D
 	if col_shape == null:
 		col_shape = CollisionShape3D.new()
@@ -122,7 +129,10 @@ func setup_vehicle(vid: String) -> void:
 		if packed != null:
 			var inst: Node3D = packed.instantiate() as Node3D
 			inst.name = "VehicleModel"
+			VehicleMaterialTuner.tune_vehicle_materials(inst, model_path)
 			visual_root.add_child(inst)
+			var collision_size: Vector3 = spec.get("collision_size", Vector3(1.8, 2.0, 5.0)) as Vector3
+			VehicleMaterialTuner.add_contact_shadow_card(visual_root, collision_size.z, collision_size.x)
 			_bind_model_nodes(inst)
 	else:
 		push_warning("VehicleController: Model not found at %s" % model_path)
@@ -144,6 +154,8 @@ func _bind_model_nodes(root: Node) -> void:
 	headlight_mesh = null
 	taillight_mesh = null
 	indicator_mesh = null
+	indicator_left_mesh = null
+	indicator_right_mesh = null
 
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
@@ -175,6 +187,14 @@ func _bind_model_nodes(root: Node) -> void:
 					if n3 is MeshInstance3D:
 						indicator_mesh = n3 as MeshInstance3D
 						_ensure_unique_light_material(indicator_mesh)
+				"Indicator_Left", "Indicator_L":
+					if n3 is MeshInstance3D:
+						indicator_left_mesh = n3 as MeshInstance3D
+						_ensure_unique_light_material(indicator_left_mesh)
+				"Indicator_Right", "Indicator_R":
+					if n3 is MeshInstance3D:
+						indicator_right_mesh = n3 as MeshInstance3D
+						_ensure_unique_light_material(indicator_right_mesh)
 		for child: Node in n.get_children():
 			stack.append(child)
 
@@ -267,7 +287,10 @@ func _update_headlight_mesh_emission() -> void:
 			var smat: StandardMaterial3D = hmat as StandardMaterial3D
 			smat.emission_enabled = true
 			smat.emission = Color(1.0, 0.96, 0.84)
-			smat.emission_energy_multiplier = 4.2 if headlights_on else 0.18
+			# Keep the lamp lenses slightly hot enough to read as lit at dusk, but
+			# below bloom clipping; at high energy they become shapeless white cards
+			# in the road-level evidence instead of physical rectangular headlamps.
+			smat.emission_energy_multiplier = 1.32 if headlights_on else 0.18
 
 
 func toggle_doors() -> void:
@@ -523,10 +546,19 @@ func _animate_visuals(delta: float, braking: bool) -> void:
 	if door_rear_node != null and is_instance_valid(door_rear_node):
 		door_rear_node.position = door_rear_base_pos + Vector3(-0.14 * door_anim_progress, 0.0, 0.58 * door_anim_progress)
 
-	# Blink turn signals
+	# Blink turn signals: independent left/right meshes on Phase 3 buses, legacy combined fallback otherwise
 	indicator_blink_timer += delta
-	var blink_on: bool = (indicator_left_on or indicator_right_on) and (fmod(indicator_blink_timer, 0.7) < 0.35)
-	if indicator_mesh != null and is_instance_valid(indicator_mesh) and indicator_mesh.get_surface_override_material_count() > 0:
+	var blink_phase_on: bool = fmod(indicator_blink_timer, 0.7) < 0.35
+	var blink_on: bool = (indicator_left_on or indicator_right_on) and blink_phase_on
+	if indicator_left_mesh != null or indicator_right_mesh != null:
+		for pair: Array in [[indicator_left_mesh, indicator_left_on], [indicator_right_mesh, indicator_right_on]]:
+			var side_mesh: MeshInstance3D = pair[0] as MeshInstance3D
+			var side_on: bool = bool(pair[1])
+			if side_mesh != null and is_instance_valid(side_mesh) and side_mesh.get_surface_override_material_count() > 0:
+				var smat: Material = side_mesh.get_active_material(0)
+				if smat is StandardMaterial3D:
+					(smat as StandardMaterial3D).emission_energy_multiplier = 3.4 if (side_on and blink_phase_on) else 0.22
+	elif indicator_mesh != null and is_instance_valid(indicator_mesh) and indicator_mesh.get_surface_override_material_count() > 0:
 		var imat: Material = indicator_mesh.get_active_material(0)
 		if imat is StandardMaterial3D:
 			(imat as StandardMaterial3D).emission_energy_multiplier = 3.2 if blink_on else 0.25
@@ -536,6 +568,11 @@ func _animate_visuals(delta: float, braking: bool) -> void:
 		var tmat: Material = taillight_mesh.get_active_material(0)
 		if tmat is StandardMaterial3D:
 			(tmat as StandardMaterial3D).emission_energy_multiplier = 3.5 if braking else (1.1 if headlights_on else 0.35)
+
+
+func _on_body_entered(body: Node) -> void:
+	if speed_kmh > 1.5:
+		vehicle_collision.emit(body, speed_kmh)
 
 
 func get_telemetry() -> Dictionary:

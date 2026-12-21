@@ -1,0 +1,34 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_asian_shophouse_row_round9_corrected.glb" id="1_streetscape_asian_shopho"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_corner_grocery_round10_corrected.glb" id="2_streetscape_corner_groce"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_small_retail_round10_corrected.glb" id="3_streetscape_small_retail"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/architecture_depth_detail_round12.glb" id="4_architecture_depth_detai"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/architecture_threshold_grime_card_round11.glb" id="5_architecture_threshold_g"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_litter_cluster_round12.glb" id="6_coconut_litter_cluster_r"]
+
+[node name="scan_architecture_hero_terrace_round12" type="Node3D"]
+
+[node name="AsianShophouseScan" parent="." instance=ExtResource("1_streetscape_asian_shopho")]
+transform = Transform3D(-0.999800, 0, 0.019999, 0, 1.000000, 0, -0.019999, 0, -0.999800, -6.000, 0.000, 0.200)
+
+[node name="CornerGroceryScan" parent="." instance=ExtResource("2_streetscape_corner_groce")]
+transform = Transform3D(-0.999388, 0, -0.034993, 0, 1.000000, 0, 0.034993, 0, -0.999388, 0.050, 0.000, -0.040)
+
+[node name="SmallRetailScan" parent="." instance=ExtResource("3_streetscape_small_retail")]
+transform = Transform3D(-0.989691, 0, 0.024747, 0, 0.990000, 0, -0.024747, 0, -0.989691, 5.150, 0.000, 0.130)
+
+[node name="GroceryDepthDetail" parent="." instance=ExtResource("4_architecture_depth_detai")]
+transform = Transform3D(0.819498, 0, 0.028694, 0, 0.820000, 0, -0.028694, 0, 0.819498, 0.150, 0.000, -2.480)
+
+[node name="ShophouseThreshold" parent="." instance=ExtResource("5_architecture_threshold_g")]
+transform = Transform3D(0.999800, 0, -0.019999, 0, 1.000000, 0, 0.019999, 0, 0.999800, -5.950, 0.008, -3.820)
+
+[node name="GroceryThreshold" parent="." instance=ExtResource("5_architecture_threshold_g")]
+transform = Transform3D(0.999388, 0, 0.034993, 0, 1.000000, 0, -0.034993, 0, 0.999388, 0.050, 0.008, -2.620)
+
+[node name="RetailThreshold" parent="." instance=ExtResource("5_architecture_threshold_g")]
+transform = Transform3D(0.999688, 0, -0.024997, 0, 1.000000, 0, 0.024997, 0, 0.999688, 5.150, 0.008, -2.780)
+
+[node name="StreetLitter" parent="." instance=ExtResource("6_coconut_litter_cluster_r")]
+transform = Transform3D(0.673061, 0, -0.566912, 0, 0.880000, 0, 0.566912, 0, 0.673061, -0.400, 0.000, -2.120)

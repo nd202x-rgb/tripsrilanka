@@ -1,0 +1,1220 @@
+{
+  "generator": "tools/build_mint_vehicles.py",
+  "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest vertex at Y=0",
+  "round11_material_work": "pedestrian white-cloth highlight shoulder/warp-weft detail and skin-vs-cotton roughness separation; satin rather than over-matte vehicle clearcoat; stronger scan-derived seams/lower-body dust and rickshaw fibreglass/canopy breakup",
+  "round12_material_work": "corrected bright-paint ORM roughness sign so vehicle clearcoat is genuinely satin rather than increasingly matte; earlier/stronger selective white-cloth highlight rolloff; tangent-space warp/weft microstructure and stronger fold recovery for scanned pedestrians; restrained rickshaw fibreglass roughness; slightly deeper scan-derived vehicle seam occlusion",
+  "license_summary": "All inputs are Mint.gg CC0 1.0 GLBs with embedded PBR textures.",
+  "sources": {
+    "mint_silver_sedan.glb": {
+      "sha256": "2d8ddf500d0c52fba30eb434afc0cf8d1efec6136ce9acc344c4c94a64041e63",
+      "source_url": "https://mint.gg/free-3d-models/silver-sedan-car",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_compact_hatchback.glb": {
+      "sha256": "2c76a7b21e214308b4b941ce457a7cd5acee422e5bf0030657a0c7c5e064c62f",
+      "source_url": "https://mint.gg/free-3d-models/teal-compact-hatchback",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_delivery_van.glb": {
+      "sha256": "c3ee05226957ba82ae948b67933f40a586e00145b873397116b0ccf344b3828e",
+      "source_url": "https://mint.gg/free-3d-models/white-delivery-van",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_decorated_truck.glb": {
+      "sha256": "1b72ade1c383ca4756d4ea1c02212acf279a70b574c86c407690b05e538747c5",
+      "source_url": "https://mint.gg/free-3d-models/pakistani-decorated-truck",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_commuter_motorcycle.glb": {
+      "sha256": "1354db680d7574aedd3e92696de48b984e748afbe19e692a3c5a26885564e181",
+      "source_url": "https://mint.gg/free-3d-models/red-commuter-motorcycle",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_city_transit_bus.glb": {
+      "sha256": "2498c2f138bc887eabe8faaaef969f859dd99b82ba788be438095f773dac713f",
+      "source_url": "https://mint.gg/free-3d-models/city-transit-bus",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_regional_vehicles/classic-indian-sedan-car.glb": {
+      "sha256": "9ebe01d0b4a2b403eb3247b6aa4cf8070e2241cd83339c17e76f6600a69b6058",
+      "source_url": "https://mint.gg/free-3d-models/classic-indian-sedan-car",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_auto_rickshaw.glb": {
+      "sha256": "05b14288bd131c524a3383235c74b6b2820af9f111710b0b24b364ea0075bc11",
+      "source_url": "https://mint.gg/free-3d-models/auto-rickshaw",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_pedestrian_man.glb": {
+      "sha256": "02bedaa10f19ccaf907e8f7de7accdd09a6fc9393e8c4fb6f2c5b79b3d2a2ab2",
+      "source_url": "https://mint.gg/free-3d-models/walking-pedestrian-man",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_pedestrian_woman.glb": {
+      "sha256": "492eaed08a7a494749ae00959265510eee9c36f00a163425486fb5c4467fd1f9",
+      "source_url": "https://mint.gg/free-3d-models/walking-pedestrian-woman",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_people/indian-tea-seller.glb": {
+      "sha256": "e6c533c69e25a75a6a1d08edf42c86ab55df5f323f2f0b6b65498983ab8cf436",
+      "source_url": "https://mint.gg/free-3d-models/indian-tea-seller",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_people/realistic-young-indian-woman.glb": {
+      "sha256": "81ffd14852ba5aa9b86ed8e12b11929e2cf5c99b02be6c99a3df9363e5cb5e66",
+      "source_url": "https://mint.gg/free-3d-models/realistic-young-indian-woman",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_people/indian-woman-in-saree.glb": {
+      "sha256": "ce2791150c9eb3dd3e83b4316768febe49e0a3ea5931a0231b32ea8a309781f9",
+      "source_url": "https://mint.gg/free-3d-models/indian-woman-in-saree",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_people/indian-old-woman-in-sari.glb": {
+      "sha256": "3b2f04751a1882c2ba6e799f79de8d4deb3c14c4e8a078fd36590c6fd00865a6",
+      "source_url": "https://mint.gg/free-3d-models/indian-old-woman-in-sari",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    },
+    "mint_people/indian-old-man-in-dhoti.glb": {
+      "sha256": "03e29462c874cb5415b1036deb163300f7f5567fe25394daa337fa7d2b3964f5",
+      "source_url": "https://mint.gg/free-3d-models/indian-old-man-in-dhoti",
+      "license": "CC0 1.0 (public domain; commercial use allowed; no attribution required)"
+    }
+  },
+  "outputs": {
+    "assets/models/traffic/toyota_prius.glb": {
+      "kind": "traffic sedan",
+      "source": "mint_silver_sedan.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.8303651213645935,
+          0.6260630488395691,
+          1.898152232170105
+        ],
+        "scale_xyz": [
+          2.119549526728286,
+          2.363979159516337,
+          2.3601900438080987
+        ],
+        "normalized_extents_xyz": [
+          1.7599999999999998,
+          1.48,
+          4.48
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_FL",
+              "pivot_xyz": [
+                -0.6623,
+                0.3348,
+                -1.4241
+              ],
+              "local_extents_xyz": [
+                0.2401,
+                0.656,
+                0.6724
+              ],
+              "faces": 1521,
+              "components": 30
+            },
+            {
+              "node": "Wheel_FR",
+              "pivot_xyz": [
+                0.6618,
+                0.3402,
+                -1.4248
+              ],
+              "local_extents_xyz": [
+                0.2416,
+                0.6804,
+                0.6751
+              ],
+              "faces": 1575,
+              "components": 28
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.6638,
+                0.3435,
+                1.2688
+              ],
+              "local_extents_xyz": [
+                0.2424,
+                0.6701,
+                0.6614
+              ],
+              "faces": 1547,
+              "components": 26
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.6619,
+                0.3441,
+                1.2689
+              ],
+              "local_extents_xyz": [
+                0.241,
+                0.6686,
+                0.6622
+              ],
+              "faces": 1452,
+              "components": 24
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 1406
+        }
+      },
+      "verification": {
+        "bytes": 1868900,
+        "extents_xyz": [
+          1.76,
+          1.48,
+          4.48
+        ],
+        "min_y": -0.0,
+        "geometry_count": 13,
+        "normal_primitives": 13,
+        "tangent_primitives": 9,
+        "primitive_count": 13,
+        "image_count": 4
+      }
+    },
+    "assets/models/traffic/suzuki_alto.glb": {
+      "kind": "traffic hatchback",
+      "source": "mint_compact_hatchback.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.9164064526557922,
+          0.7427090406417847,
+          1.8989726305007935
+        ],
+        "scale_xyz": [
+          1.6150039054296106,
+          1.9792407518424087,
+          1.790441813320584
+        ],
+        "normalized_extents_xyz": [
+          1.48,
+          1.47,
+          3.4
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_FL",
+              "pivot_xyz": [
+                -0.5667,
+                0.3028,
+                -0.9704
+              ],
+              "local_extents_xyz": [
+                0.2069,
+                0.6036,
+                0.6036
+              ],
+              "faces": 1723,
+              "components": 33
+            },
+            {
+              "node": "Wheel_FR",
+              "pivot_xyz": [
+                0.5672,
+                0.3037,
+                -0.976
+              ],
+              "local_extents_xyz": [
+                0.2088,
+                0.6074,
+                0.6074
+              ],
+              "faces": 1602,
+              "components": 31
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.533,
+                0.3113,
+                1.1563
+              ],
+              "local_extents_xyz": [
+                0.2693,
+                0.6196,
+                0.6196
+              ],
+              "faces": 1650,
+              "components": 39
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.5346,
+                0.3025,
+                1.1507
+              ],
+              "local_extents_xyz": [
+                0.2701,
+                0.6048,
+                0.6048
+              ],
+              "faces": 1739,
+              "components": 34
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 928
+        }
+      },
+      "verification": {
+        "bytes": 1650136,
+        "extents_xyz": [
+          1.48,
+          1.47,
+          3.4
+        ],
+        "min_y": 0.0,
+        "geometry_count": 13,
+        "normal_primitives": 13,
+        "tangent_primitives": 9,
+        "primitive_count": 13,
+        "image_count": 4
+      }
+    },
+    "assets/models/traffic/toyota_hiace.glb": {
+      "kind": "traffic van",
+      "source": "mint_delivery_van.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.8012378215789795,
+          0.8644683361053467,
+          1.8980218172073364
+        ],
+        "scale_xyz": [
+          2.1217171159617156,
+          2.2904251287217896,
+          2.4762623682141696
+        ],
+        "normalized_extents_xyz": [
+          1.7000000000000002,
+          1.98,
+          4.700000000000001
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_FL",
+              "pivot_xyz": [
+                -0.6102,
+                0.2952,
+                -1.5893
+              ],
+              "local_extents_xyz": [
+                0.1899,
+                0.5854,
+                0.5854
+              ],
+              "faces": 927,
+              "components": 12
+            },
+            {
+              "node": "Wheel_FR",
+              "pivot_xyz": [
+                0.6058,
+                0.2959,
+                -1.589
+              ],
+              "local_extents_xyz": [
+                0.1899,
+                0.5836,
+                0.5836
+              ],
+              "faces": 955,
+              "components": 13
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.6103,
+                0.2908,
+                1.4642
+              ],
+              "local_extents_xyz": [
+                0.1881,
+                0.5799,
+                0.5799
+              ],
+              "faces": 890,
+              "components": 16
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.6053,
+                0.291,
+                1.463
+              ],
+              "local_extents_xyz": [
+                0.19,
+                0.582,
+                0.582
+              ],
+              "faces": 903,
+              "components": 13
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 1100
+        }
+      },
+      "verification": {
+        "bytes": 1680216,
+        "extents_xyz": [
+          1.7,
+          1.98,
+          4.7
+        ],
+        "min_y": -0.0,
+        "geometry_count": 13,
+        "normal_primitives": 13,
+        "tangent_primitives": 9,
+        "primitive_count": 13,
+        "image_count": 4
+      }
+    },
+    "assets/models/traffic/lorry_truck.glb": {
+      "kind": "decorated South Asian lorry",
+      "source": "mint_decorated_truck.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.7502692937850952,
+          1.3801509141921997,
+          1.901132345199585
+        ],
+        "scale_xyz": [
+          2.8656377354233546,
+          2.137447412210447,
+          3.261214305072018
+        ],
+        "normalized_extents_xyz": [
+          2.1499999999999995,
+          2.95,
+          6.200000000000001
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_FL",
+              "pivot_xyz": [
+                -0.832,
+                0.3387,
+                -1.782
+              ],
+              "local_extents_xyz": [
+                0.3444,
+                0.6721,
+                0.6721
+              ],
+              "faces": 377,
+              "components": 8
+            },
+            {
+              "node": "Wheel_FR",
+              "pivot_xyz": [
+                0.6974,
+                0.3371,
+                -1.782
+              ],
+              "local_extents_xyz": [
+                0.6283,
+                0.6743,
+                0.6743
+              ],
+              "faces": 382,
+              "components": 11
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.6559,
+                0.3377,
+                1.6127
+              ],
+              "local_extents_xyz": [
+                0.6036,
+                0.6707,
+                0.6707
+              ],
+              "faces": 404,
+              "components": 10
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.6657,
+                0.3387,
+                1.6151
+              ],
+              "local_extents_xyz": [
+                0.5983,
+                0.6701,
+                0.6701
+              ],
+              "faces": 414,
+              "components": 13
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 3926
+        }
+      },
+      "verification": {
+        "bytes": 3404464,
+        "extents_xyz": [
+          2.15,
+          2.95,
+          6.2
+        ],
+        "min_y": 0.0,
+        "geometry_count": 13,
+        "normal_primitives": 13,
+        "tangent_primitives": 9,
+        "primitive_count": 13,
+        "image_count": 4
+      }
+    },
+    "assets/models/traffic/motorcycle.glb": {
+      "kind": "commuter motorcycle",
+      "source": "mint_commuter_motorcycle.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.95489501953125,
+          1.2890836000442505,
+          1.9023517370224
+        ],
+        "scale_xyz": [
+          0.7540095877277085,
+          0.8921066096570647,
+          1.0776135454365037
+        ],
+        "normalized_extents_xyz": [
+          0.72,
+          1.15,
+          2.05
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_Front",
+              "pivot_xyz": [
+                0.0002,
+                0.297,
+                -0.7281
+              ],
+              "local_extents_xyz": [
+                0.2501,
+                0.5938,
+                0.5938
+              ],
+              "faces": 2303,
+              "components": 59
+            },
+            {
+              "node": "Wheel_Rear",
+              "pivot_xyz": [
+                0.0015,
+                0.2773,
+                0.6673
+              ],
+              "local_extents_xyz": [
+                0.2776,
+                0.5546,
+                0.5546
+              ],
+              "faces": 2693,
+              "components": 108
+            }
+          ],
+          "axle_adjustments": [
+            {
+              "end": "front",
+              "nodes": [
+                "Wheel_Front"
+              ],
+              "dz": -0.04861,
+              "reason": "preserve exact vehicle length after circular tire correction"
+            }
+          ],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 2518
+        }
+      },
+      "verification": {
+        "bytes": 2314980,
+        "extents_xyz": [
+          0.72,
+          1.15,
+          2.05
+        ],
+        "min_y": 0.0,
+        "geometry_count": 7,
+        "normal_primitives": 7,
+        "tangent_primitives": 5,
+        "primitive_count": 7,
+        "image_count": 4
+      }
+    },
+    "assets/models/traffic/sltb_city_bus.glb": {
+      "kind": "city transit bus",
+      "source": "mint_city_transit_bus.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.6108389496803284,
+          0.7152928709983826,
+          1.8936288356781006
+        ],
+        "scale_xyz": [
+          3.8962806828960894,
+          4.263987694638853,
+          5.148844280515282
+        ],
+        "normalized_extents_xyz": [
+          2.38,
+          3.05,
+          9.75
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_FL",
+              "pivot_xyz": [
+                -1.0121,
+                0.5061,
+                -2.5213
+              ],
+              "local_extents_xyz": [
+                0.3457,
+                1.0055,
+                1.0055
+              ],
+              "faces": 675,
+              "components": 14
+            },
+            {
+              "node": "Wheel_FR",
+              "pivot_xyz": [
+                1.0069,
+                0.5053,
+                -2.5235
+              ],
+              "local_extents_xyz": [
+                0.3468,
+                1.0075,
+                1.0075
+              ],
+              "faces": 716,
+              "components": 12
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.7486,
+                0.5199,
+                2.2451
+              ],
+              "local_extents_xyz": [
+                0.7715,
+                1.0374,
+                1.0374
+              ],
+              "faces": 1224,
+              "components": 34
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.7478,
+                0.5106,
+                2.2411
+              ],
+              "local_extents_xyz": [
+                0.772,
+                1.0212,
+                1.0212
+              ],
+              "faces": 1196,
+              "components": 29
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 1484
+        }
+      },
+      "verification": {
+        "bytes": 1637188,
+        "extents_xyz": [
+          2.38,
+          3.05,
+          9.75
+        ],
+        "min_y": 0.0,
+        "geometry_count": 13,
+        "normal_primitives": 13,
+        "tangent_primitives": 9,
+        "primitive_count": 13,
+        "image_count": 4
+      }
+    },
+    "assets/models/traffic/classic_indian_sedan.glb": {
+      "kind": "classic South Asian sedan",
+      "source": "mint_regional_vehicles/classic-indian-sedan-car.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.860224723815918,
+          0.8552536368370056,
+          1.9051721096038818
+        ],
+        "scale_xyz": [
+          1.9762277843618314,
+          1.8474051812785413,
+          2.283258283108312
+        ],
+        "normalized_extents_xyz": [
+          1.7,
+          1.58,
+          4.35
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_FL",
+              "pivot_xyz": [
+                -0.5926,
+                0.3163,
+                -1.4239
+              ],
+              "local_extents_xyz": [
+                0.0248,
+                0.3699,
+                0.3699
+              ],
+              "faces": 114,
+              "components": 2
+            },
+            {
+              "node": "Wheel_FR",
+              "pivot_xyz": [
+                0.592,
+                0.3108,
+                -1.4306
+              ],
+              "local_extents_xyz": [
+                0.0252,
+                0.3793,
+                0.3793
+              ],
+              "faces": 128,
+              "components": 4
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.6401,
+                0.3069,
+                1.2844
+              ],
+              "local_extents_xyz": [
+                0.3562,
+                0.5646,
+                0.5646
+              ],
+              "faces": 201,
+              "components": 6
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.7162,
+                0.3384,
+                1.3364
+              ],
+              "local_extents_xyz": [
+                0.2502,
+                0.5334,
+                0.5334
+              ],
+              "faces": 128,
+              "components": 3
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 1002
+        }
+      },
+      "verification": {
+        "bytes": 1734036,
+        "extents_xyz": [
+          1.7,
+          1.58,
+          4.35
+        ],
+        "min_y": 0.0,
+        "geometry_count": 13,
+        "normal_primitives": 13,
+        "tangent_primitives": 9,
+        "primitive_count": 13,
+        "image_count": 4
+      }
+    },
+    "assets/models/vehicles/mint_auto_rickshaw.glb": {
+      "kind": "auto rickshaw",
+      "source": "mint_auto_rickshaw.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.9335904717445374,
+          1.410965085029602,
+          1.9021482467651367
+        ],
+        "scale_xyz": [
+          1.4781641862960397,
+          1.233198481281693,
+          1.3353323035255624
+        ],
+        "normalized_extents_xyz": [
+          1.38,
+          1.74,
+          2.54
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 180.0,
+        "wheel_split": {
+          "wheel_nodes": [
+            {
+              "node": "Wheel_F",
+              "pivot_xyz": [
+                0.0025,
+                0.2321,
+                -1.0322
+              ],
+              "local_extents_xyz": [
+                0.2446,
+                0.4642,
+                0.4756
+              ],
+              "faces": 1102,
+              "components": 25
+            },
+            {
+              "node": "Wheel_RL",
+              "pivot_xyz": [
+                -0.5928,
+                0.2311,
+                0.8418
+              ],
+              "local_extents_xyz": [
+                0.1944,
+                0.4237,
+                0.4237
+              ],
+              "faces": 688,
+              "components": 9
+            },
+            {
+              "node": "Wheel_RR",
+              "pivot_xyz": [
+                0.59,
+                0.2304,
+                0.8415
+              ],
+              "local_extents_xyz": [
+                0.1943,
+                0.4252,
+                0.4347
+              ],
+              "faces": 606,
+              "components": 6
+            }
+          ],
+          "axle_adjustments": [],
+          "method": "vertex-connected components split into centered Wheel_* pivot nodes; UVs/PBR textures preserved",
+          "source_component_count": 1815
+        }
+      },
+      "verification": {
+        "bytes": 1734480,
+        "extents_xyz": [
+          1.38,
+          1.74,
+          2.54
+        ],
+        "min_y": 0.0,
+        "geometry_count": 10,
+        "normal_primitives": 10,
+        "tangent_primitives": 7,
+        "primitive_count": 10,
+        "image_count": 4
+      }
+    },
+    "assets/models/passengers/waiting_pedestrian_man.glb": {
+      "kind": "waiting pedestrian man",
+      "source": "mint_pedestrian_man.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.7163030505180359,
+          1.9022005796432495,
+          0.8558788895606995
+        ],
+        "scale_xyz": [
+          0.9620436559551515,
+          0.9620436559551515,
+          0.9620436559551515
+        ],
+        "normalized_extents_xyz": [
+          0.6891148054921988,
+          1.83,
+          0.8233928559678108
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 1708832,
+        "extents_xyz": [
+          0.6891,
+          1.83,
+          0.8234
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
+    },
+    "assets/models/passengers/waiting_pedestrian_woman.glb": {
+      "kind": "waiting pedestrian woman",
+      "source": "mint_pedestrian_woman.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.8228716850280762,
+          1.8977534770965576,
+          0.5885111689567566
+        ],
+        "scale_xyz": [
+          0.9221429554050344,
+          0.9221429554050344,
+          0.9221429554050344
+        ],
+        "normalized_extents_xyz": [
+          0.7588053275509108,
+          1.75,
+          0.5426914286306551
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 1330632,
+        "extents_xyz": [
+          0.7588,
+          1.75,
+          0.5427
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
+    },
+    "assets/models/passengers/waiting_tea_seller.glb": {
+      "kind": "tea seller/vendor standing man",
+      "source": "mint_people/indian-tea-seller.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          1.027279257774353,
+          1.9063851833343506,
+          0.5637349486351013
+        ],
+        "scale_xyz": [
+          0.9022310994841269,
+          0.9022310994841269,
+          0.9022310994841269
+        ],
+        "normalized_extents_xyz": [
+          0.9268432942189924,
+          1.7200000000000002,
+          0.5086192025246753
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 2364484,
+        "extents_xyz": [
+          0.9268,
+          1.72,
+          0.5086
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
+    },
+    "assets/models/passengers/waiting_young_woman.glb": {
+      "kind": "young woman in casual dress",
+      "source": "mint_people/realistic-young-indian-woman.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.6559045910835266,
+          1.9013900756835938,
+          0.3823263347148895
+        ],
+        "scale_xyz": [
+          0.8835640942303756,
+          0.8835640942303756,
+          0.8835640942303756
+        ],
+        "normalized_extents_xyz": [
+          0.5795337459222611,
+          1.6799999999999997,
+          0.3378098216327808
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 1527544,
+        "extents_xyz": [
+          0.5795,
+          1.68,
+          0.3378
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
+    },
+    "assets/models/passengers/waiting_woman_saree.glb": {
+      "kind": "woman in saree",
+      "source": "mint_people/indian-woman-in-saree.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.5611089468002319,
+          1.8961350917816162,
+          0.3483585715293884
+        ],
+        "scale_xyz": [
+          0.8965605917892027,
+          0.8965605917892027,
+          0.8965605917892027
+        ],
+        "normalized_extents_xyz": [
+          0.5030681694014322,
+          1.6999999999999997,
+          0.3123245670452298
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 1258960,
+        "extents_xyz": [
+          0.5031,
+          1.7,
+          0.3123
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
+    },
+    "assets/models/passengers/waiting_old_woman_sari.glb": {
+      "kind": "elderly woman in sari",
+      "source": "mint_people/indian-old-woman-in-sari.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.7836173176765442,
+          1.9072446823120117,
+          0.4862785339355469
+        ],
+        "scale_xyz": [
+          0.8389065204053622,
+          0.8389065204053622,
+          0.8389065204053622
+        ],
+        "normalized_extents_xyz": [
+          0.657381677301413,
+          1.6,
+          0.40794223285169046
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 2189420,
+        "extents_xyz": [
+          0.6574,
+          1.6,
+          0.4079
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
+    },
+    "assets/models/passengers/waiting_old_man_dhoti.glb": {
+      "kind": "elderly man in dhoti",
+      "source": "mint_people/indian-old-man-in-dhoti.glb",
+      "normalization": {
+        "source_extents_xyz": [
+          0.7548978924751282,
+          1.9123433828353882,
+          0.641598641872406
+        ],
+        "scale_xyz": [
+          0.8785033143519978,
+          0.8785033143519978,
+          0.8785033143519978
+        ],
+        "normalized_extents_xyz": [
+          0.6631803005367382,
+          1.68,
+          0.5636465333686491
+        ],
+        "min_y": 0.0,
+        "yaw_degrees": 0.0
+      },
+      "verification": {
+        "bytes": 1918968,
+        "extents_xyz": [
+          0.6632,
+          1.68,
+          0.5636
+        ],
+        "min_y": 0.0,
+        "geometry_count": 1,
+        "normal_primitives": 1,
+        "tangent_primitives": 1,
+        "primitive_count": 1,
+        "image_count": 3
+      }
+    },
+    "assets/models/passengers/casual_walker_animated.glb": {
+      "kind": "rigged animated pedestrian",
+      "normalization": {
+        "method": "single-root scale/ground translation patched; skeleton, idle/look_around/walk/wave clips and KTX2 textures preserved; MikkTSpace tangents baked",
+        "source": "casual-walker-lod0.dequant.glb",
+        "source_url": "https://tevy.dev/models/casual-walker/v1/lod0.glb",
+        "license": "CC0/public domain (tevy.dev)",
+        "target_height_m": 1.8,
+        "animations": [
+          "idle",
+          "look_around",
+          "walk",
+          "wave"
+        ]
+      },
+      "verification": {
+        "bytes": 3043748,
+        "extents_xyz": [
+          1.3766,
+          1.8,
+          0.3826
+        ],
+        "min_y": 0.0
+      }
+    },
+    "assets/models/passengers/casual_walker_animated_warm.glb": {
+      "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
+      "description": "warm brown/ochre crowd variant",
+      "base_color_factor": [
+        0.96,
+        0.78,
+        0.58,
+        1.0
+      ],
+      "height_scale": 0.965,
+      "animations": [
+        "idle",
+        "look_around",
+        "walk",
+        "wave"
+      ],
+      "license": "CC0/public domain derivative of tevy.dev casual-walker"
+    },
+    "assets/models/passengers/casual_walker_animated_cool.glb": {
+      "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
+      "description": "cool blue-grey crowd variant",
+      "base_color_factor": [
+        0.66,
+        0.78,
+        0.95,
+        1.0
+      ],
+      "height_scale": 1.0,
+      "animations": [
+        "idle",
+        "look_around",
+        "walk",
+        "wave"
+      ],
+      "license": "CC0/public domain derivative of tevy.dev casual-walker"
+    },
+    "assets/models/passengers/casual_walker_animated_deep.glb": {
+      "kind": "rigged animated pedestrian wardrobe/skin-tone variant",
+      "description": "deep earth-tone crowd variant",
+      "base_color_factor": [
+        0.6,
+        0.55,
+        0.48,
+        1.0
+      ],
+      "height_scale": 1.035,
+      "animations": [
+        "idle",
+        "look_around",
+        "walk",
+        "wave"
+      ],
+      "license": "CC0/public domain derivative of tevy.dev casual-walker"
+    }
+  }
+}

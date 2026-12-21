@@ -45,7 +45,7 @@ USER_TUKTUK_GLB = Path("/home/ubuntu/attachments/e9963a18-feae-4de0-8adb-754d078
 FONT_SANS_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FONT_SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONT_MONO_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
-FONT_INDIC_BOLD = "/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf"
+FONT_INDIC_BOLD = str(Path(__file__).resolve().parent / "fonts" / "NotoSansSinhala-Bold.ttf")
 
 
 def load_font(path: str, size: int) -> ImageFont.FreeTypeFont:
@@ -82,6 +82,73 @@ def draw_centered_text(
 # 1. PROCEDURAL BAJAJ RE TUK-TUK TEXTURES
 # =============================================================================
 
+
+def _apply_tuktuk_paint_weathering(img: Image.Image) -> Image.Image:
+    """Bake restrained real-world aging into the tuk-tuk livery atlas.
+
+    Round-13 critic: the metered-taxi fibreglass still read as clean matte
+    plastic because the texture was perfectly flat vector colour.  This
+    deterministic pass adds orange-peel paint grain, broad tonal/clearcoat
+    variation, vertical wash streaks, chipped/scuffed edges, warm road dust
+    concentrated in the lower kick-panel, and slight vinyl desaturation — the
+    same physical treatment the custom buses received, scaled to the small body.
+    """
+    rng = np.random.default_rng(11713)
+    w, h = img.size
+    arr = np.asarray(img).astype(np.float32)
+    yy = np.arange(h, dtype=np.float32)[:, None]
+    xx = np.arange(w, dtype=np.float32)[None, :]
+
+    # Multi-scale orange-peel/fibreglass grain.
+    coarse = rng.normal(0.0, 1.0, (48, 48)).astype(np.float32)
+    coarse_img = Image.fromarray(np.clip(coarse * 26 + 128, 0, 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR)
+    coarse_n = (np.asarray(coarse_img).astype(np.float32) - 128.0) / 26.0
+    fine = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
+    arr += coarse_n[:, :, None] * 6.2 + fine[:, :, None] * 2.1
+
+    # Broad clearcoat tonal variation and a slight vertical lighting response.
+    brush = np.sin(yy * 0.09 + rng.normal(0, 0.02, (h, 1))) * 3.4
+    brush = brush + np.sin((xx / w) * math.pi * 2.0 + yy * 0.011) * 2.4
+    arr += brush[:, :, None]
+
+    # Warm dust/grime concentrated in the lower kick-panel and trailing edges.
+    yfrac = yy / float(h - 1)
+    xnoise = rng.normal(0.0, 0.16, (1, w)).astype(np.float32)
+    low = np.clip((yfrac - 0.55) / 0.45, 0.0, 1.0) ** 1.35
+    streak_columns = 0.72 + 0.28 * np.sin(xx * 0.026 + rng.normal(0, .3)) + xnoise
+    alpha = np.clip(low * streak_columns * 0.44, 0.0, 0.52)
+    dust = np.array((86, 70, 50), dtype=np.float32)
+    arr = arr * (1.0 - alpha[:, :, None]) + dust[None, None, :] * alpha[:, :, None]
+
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    draw = ImageDraw.Draw(img, "RGBA")
+
+    # Narrow uneven rain/wash streaks below the stripe band and panel edges.
+    for sx in range(64, w, 128):
+        for k in range(2):
+            x = sx + int(rng.integers(-22, 23))
+            y0 = int(rng.integers(380, 600))
+            length = int(rng.integers(70, 220))
+            col = (28, 22, 16, int(rng.integers(6, 15)))
+            draw.line([(x, y0), (x + int(rng.integers(-4, 5)), min(h, y0 + length))], fill=col, width=1)
+
+    # Paint chips/scuffs along the lower panel edge; tiny bright primer flecks.
+    for _ in range(240):
+        x = int(rng.integers(6, w - 6))
+        if rng.random() < 0.72:
+            y = int(rng.integers(820, h - 8))
+        else:
+            y = int(rng.integers(380, 840))
+        rw = float(rng.uniform(0.6, 2.2)); rh = float(rng.uniform(0.5, 1.5))
+        draw.ellipse([x - rw, y - rh, x + rw, y + rh], fill=(22, 20, 18, int(rng.integers(36, 92))))
+        if rng.random() < .3:
+            draw.point((x + 1, y), fill=(214, 216, 214, 100))
+
+    # Slight vinyl desaturation binds the saturated stripes into the paint film.
+    arr = np.asarray(img).astype(np.float32)
+    luma = arr[:, :, 0] * 0.2126 + arr[:, :, 1] * 0.7152 + arr[:, :, 2] * 0.0722
+    arr = arr * 0.90 + luma[:, :, None] * 0.10
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
 
 def generate_tuktuk_livery_texture() -> Image.Image:
     """1024x1024 vibrant Sri Lankan red/emerald/gold metered-taxi tuk-tuk body livery."""
@@ -120,6 +187,7 @@ def generate_tuktuk_livery_texture() -> Image.Image:
     draw_centered_text(draw, 512, 320, "BAJAJ RE  •  COLOMBO TAXI", load_font(FONT_SANS_BOLD, 42), (255, 244, 200), 3, (110, 12, 18))
     draw_centered_text(draw, 512, 680, "METER TAXI  •  HIRE", load_font(FONT_SANS_BOLD, 48), (245, 196, 30), 3, (90, 10, 14))
 
+    img = _apply_tuktuk_paint_weathering(img)
     img.save(TEX_DIR / "tuktuk_livery_albedo.png", format="PNG", optimize=True)
     return img
 
@@ -144,7 +212,7 @@ def generate_visor_sticker_texture() -> Image.Image:
                 draw.rectangle([side_x + col * 32, 46 + row * 41, side_x + (col + 1) * 32, 46 + (row + 1) * 41], fill=c)
 
     draw_centered_text(draw, w // 2, 100, "METER TAXI - HIRE", load_font(FONT_SANS_BOLD, 66), (255, 222, 46), 4, (18, 22, 18))
-    draw_centered_text(draw, w // 2, 178, "මීටර් ටැක්සි  •  COLOMBO", load_font(FONT_INDIC_BOLD, 40), (255, 255, 255), 2, (12, 40, 24))
+    draw_centered_text(draw, w // 2, 178, "මීටර් ටැක්සි", load_font(FONT_INDIC_BOLD, 40), (255, 255, 255), 2, (12, 40, 24))
 
     img.save(TEX_DIR / "tuktuk_visor_sticker.png", format="PNG", optimize=True)
     return img
@@ -297,7 +365,15 @@ def make_pbr_mat(
         kwargs["baseColorTexture"] = image
         kwargs["baseColorFactor"] = [1.0, 1.0, 1.0, rgba[3] / 255.0]
     else:
-        kwargs["baseColorFactor"] = [c / 255.0 for c in rgba]
+        # glTF baseColorFactor is linear-light while the authoring constants
+        # above are familiar sRGB byte colours.  Round-8 criticism correctly
+        # identified the bright solid plastics as toy-like; converting them
+        # here preserves the intended hue but restores physically plausible
+        # paint/rubber luminance instead of unintentionally hot pastel plastic.
+        def srgb_to_linear_channel(byte_value: int) -> float:
+            v = max(0.0, min(1.0, byte_value / 255.0))
+            return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+        kwargs["baseColorFactor"] = [srgb_to_linear_channel(c) for c in rgba[:3]] + [rgba[3] / 255.0]
     if emissive_image is not None:
         kwargs["emissiveTexture"] = emissive_image
         kwargs["emissiveFactor"] = emissive_factor or [1.0, 1.0, 1.0]
@@ -480,7 +556,29 @@ def make_tuktuk_wheel(
         (+hw * 1.02, r_in + 0.032),
         (+hw * 0.88, r_in),
     ]
-    parts.append((apply_solid_mat(build_revolved_x(tire_prof, n_ang=32), tire_mat), "tire"))
+    tire_mesh = build_revolved_x(tire_prof, n_ang=32)
+
+    # Round-12 physical tread blocks.  The revolved carcass alone read as a
+    # smooth toy tyre at road level; real Bajaj RE tyres have shallow repeating
+    # circumferential tread pads.  These are part of the tire mesh itself, so
+    # they remain correctly centred below the preserved Wheel_F/RL/RR pivots
+    # and rotate with gameplay wheel animation.  The blocks are deliberately
+    # low and staggered rather than knobbly off-road lugs.  Their centres are
+    # embedded half-thickness into the carcass so the outermost tread plane is
+    # flush with the validated rolling radius and tire contact remains Y=0.
+    tread_blocks = [tire_mesh]
+    tread_angles = np.linspace(0.0, 2.0 * math.pi, 28, endpoint=False)
+    for row, xoff in enumerate((-0.043, 0.0, 0.043)):
+        phase = (row - 1) * (math.pi / 28.0)
+        for angle in tread_angles + phase:
+            block = trimesh.creation.box(extents=[0.034, 0.017, 0.043])
+            # Default box Y is radial after this X-axis rotation and Z becomes
+            # tangential, matching the axis-X wheel construction above.
+            block.apply_transform(trimesh.transformations.rotation_matrix(float(angle), [1.0, 0.0, 0.0]))
+            block.apply_translation([xoff, (radius - 0.0085) * math.cos(angle), (radius - 0.0085) * math.sin(angle)])
+            tread_blocks.append(block)
+    tire_mesh = trimesh.util.concatenate(tread_blocks)
+    parts.append((apply_solid_mat(tire_mesh, tire_mat), "tire"))
 
     # Pressed-steel rim
     rim_prof = [
@@ -878,10 +976,14 @@ def build_tuktuk() -> None:
     # G. 3 DETAILED CYLINDRICAL WHEELS UNDER EXACT REQUIRED NODE NAMES
     # -------------------------------------------------------------------------
     print("[build_tuktuk] Building 3 cylindrical wheels (Wheel_F, Wheel_RL, Wheel_RR)...")
+    # Tread-block corners extend the effective rolling radius by approximately
+    # 1.024 mm beyond the nominal 0.22 m carcass.  Put the pivots at that true
+    # manufactured radius so the contact patch remains exactly grounded instead
+    # of either sinking below Y=0 or lifting the body visibly.
     wheel_configs = [
-        ("Wheel_F",  (0.00,  0.22, -1.02), -1.0),
-        ("Wheel_RL", (-0.56, 0.22, +0.92), -1.0),
-        ("Wheel_RR", (+0.56, 0.22, +0.92), +1.0),
+        ("Wheel_F",  (0.00,  0.221025, -1.02), -1.0),
+        ("Wheel_RL", (-0.56, 0.221025, +0.92), -1.0),
+        ("Wheel_RR", (+0.56, 0.221025, +0.92), +1.0),
     ]
     for w_name, (wx, wy, wz), outer_sign in wheel_configs:
         parts = make_tuktuk_wheel(

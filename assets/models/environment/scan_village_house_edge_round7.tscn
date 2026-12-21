@@ -1,0 +1,39 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/residential_bangladeshi_village_house.glb" id="1_residential_bangladeshi_"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/residential_colonial_style_house.glb" id="2_residential_colonial_sty"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/street_tea_stall.glb" id="3_street_tea_stall"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/architecture_base_contact_strip_round7.glb" id="4_architecture_base_contac"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/stall_contact_shadow_card_round7.glb" id="5_stall_contact_shadow_car"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/banana_plant.glb" id="6_banana_plant"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/grass_clump.glb" id="7_grass_clump"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/leaf_litter_patch_round7.glb" id="8_leaf_litter_patch_round7"]
+
+[node name="scan_village_house_edge_round7" type="Node3D"]
+
+[node name="VillageHouseScan" parent="." instance=ExtResource("1_residential_bangladeshi_")]
+transform = Transform3D(0.972952, 0, -0.117318, 0, 0.980000, 0, 0.117318, 0, 0.972952, -4.050, 0.000, 0.000)
+
+[node name="ColonialHouseScan" parent="." instance=ExtResource("2_residential_colonial_sty")]
+transform = Transform3D(0.956930, 0, 0.076718, 0, 0.960000, 0, -0.076718, 0, 0.956930, 4.350, 0.000, 0.250)
+
+[node name="TeaStallScan" parent="." instance=ExtResource("3_street_tea_stall")]
+transform = Transform3D(0.806447, 0, -0.399553, 0, 0.900000, 0, 0.399553, 0, 0.806447, 0.100, 0.000, -3.850)
+
+[node name="VillageBaseContact" parent="." instance=ExtResource("4_architecture_base_contac")]
+transform = Transform3D(0.992809, 0, -0.119712, 0, 1.000000, 0, 0.119712, 0, 0.992809, -4.050, 0.008, -2.300)
+
+[node name="ColonialBaseContact" parent="." instance=ExtResource("4_architecture_base_contac")]
+transform = Transform3D(0.996802, 0, 0.079915, 0, 1.000000, 0, -0.079915, 0, 0.996802, 4.350, 0.008, -2.760)
+
+[node name="StallContact" parent="." instance=ExtResource("5_stall_contact_shadow_car")]
+transform = Transform3D(0.896052, 0, -0.443948, 0, 1.000000, 0, 0.443948, 0, 0.896052, 0.100, 0.006, -3.850)
+
+[node name="BananaScanAccent" parent="." instance=ExtResource("6_banana_plant")]
+transform = Transform3D(0.892404, 0, 0.325753, 0, 0.950000, 0, -0.325753, 0, 0.892404, -7.550, 0.000, -1.200)
+
+[node name="GrassSeamA" parent="." instance=ExtResource("7_grass_clump")]
+transform = Transform3D(0.657764, 0, -0.554027, 0, 0.860000, 0, 0.554027, 0, 0.657764, -0.850, 0.032, -1.900)
+
+[node name="LeafLitterEdge" parent="." instance=ExtResource("8_leaf_litter_patch_round7")]
+transform = Transform3D(0.597085, 0, -1.040908, 0, 1.200000, 0, 1.040908, 0, 0.597085, 1.650, 0.000, -2.150)

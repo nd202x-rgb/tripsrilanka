@@ -1,0 +1,24 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/fan_palm_realistic_round8_olive.glb" id="1_fan_palm_realistic_round"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/foxtail_palm_midground_round8_olive.glb" id="2_foxtail_palm_midground_r"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/mixed_verge_undergrowth_strip_round8.glb" id="3_mixed_verge_undergrowth_"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/tree_fern.glb" id="4_tree_fern"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/leaf_litter_patch_round7.glb" id="5_leaf_litter_patch_round7"]
+
+[node name="hero_fan_palm_garden_cluster_round8" type="Node3D"]
+
+[node name="FanPalm" parent="." instance=ExtResource("1_fan_palm_realistic_round")]
+transform = Transform3D(0.901661, 0, 0.182776, 0, 0.920000, 0, -0.182776, 0, 0.901661, -0.350, 0.000, 0.000)
+
+[node name="FoxtailBehind" parent="." instance=ExtResource("2_foxtail_palm_midground_r")]
+transform = Transform3D(-0.650932, 0, -0.307714, 0, 0.720000, 0, 0.307714, 0, -0.650932, 1.050, 0.000, -1.050)
+
+[node name="MixedUndergrowth" parent="." instance=ExtResource("3_mixed_verge_undergrowth_")]
+transform = Transform3D(0.488474, 0, 0.178307, 0, 0.520000, 0, -0.178307, 0, 0.488474, 0.000, 0.000, 0.560)
+
+[node name="ScanTreeFern" parent="." instance=ExtResource("4_tree_fern")]
+transform = Transform3D(0.046687, 0, -0.658347, 0, 0.660000, 0, 0.658347, 0, 0.046687, -1.120, 0.000, 0.650)
+
+[node name="FineLitter" parent="." instance=ExtResource("5_leaf_litter_patch_round7")]
+transform = Transform3D(1.078073, 0, -0.218536, 0, 1.100000, 0, 0.218536, 0, 1.078073, 0.620, 0.000, -0.440)

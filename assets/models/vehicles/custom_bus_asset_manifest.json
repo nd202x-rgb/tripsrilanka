@@ -1,0 +1,142 @@
+{
+  "generator": "tools/build_custom_buses.py",
+  "license_summary": "CC0 tevy.dev city-bus mesh and CC0 Mint.gg Indian-state-transport shell derivatives plus original procedurally generated liveries, textures, mechanical detail and occupant geometry. No copyrighted/reference-game assets are used.",
+  "base_asset": {
+    "file": "assets/models/cc0_bases/city-bus.norm.glb",
+    "source": "tevy.dev city-bus CC0/public-domain model, locally normalized",
+    "license": "CC0/public domain"
+  },
+  "coordinate_contract": "forward -Z, up +Y, tire contact patches at Y=0, target 10.30 x 2.44 x 3.15 m",
+  "rig_compatibility": {
+    "required_nodes_preserved": [
+      "Wheel_FL",
+      "Wheel_FR",
+      "Wheel_RL",
+      "Wheel_RR",
+      "Door_Front",
+      "Door_Rear",
+      "SteeringWheel"
+    ],
+    "wheel_hardware": "treaded tire, steel rim, brake rotor, lug nuts and ventilation detail are child nodes below the preserved wheel pivots",
+    "door_note": "sliding door node names and step nodes remain independent for vehicle_controller.gd animation"
+  },
+  "round3_visual_work": [
+    "donor body panels cut at the exact physics wheel positions to expose real wheel-arch openings",
+    "coplanar opaque donor glazing overlay converted to transparent smoked reflections",
+    "articulated seated driver/passenger interior silhouettes added behind glazing",
+    "underbody axles/chassis/driveshaft/fuel tank/muffler, mudflaps and windshield wipers added",
+    "lamp/LED/neon emission reduced below clipping and purple decorative livery replaced with muted gold/rust/teal",
+    "matching half-resolution metallic/roughness and micro-normal maps add clearcoat wear, panel relief and roughness variation",
+    "solid procedural material colors converted from authored sRGB to glTF linear factors for physically plausible rubber, skin, trim and paint response"
+  ],
+  "round4_visual_work": [
+    "toy-like emissive lamp boxes augmented with physically layered optical assemblies: recessed buckets, bezel rings, chrome reflectors, convex Fresnel-ringed clear lenses and satellite indicator lamps at all four corners",
+    "broad flat side glass broken into manufactured glazed units with rubber gasket frames, central sliding-sash mullions, stainless lip trim and rain gutter rails",
+    "lower panels given pressed sheet-metal swage ribs that pause at wheel arches and door apertures",
+    "articulated coach mirrors (steel tube arms, chamfered housings, angled mirror-glass faces), paired front windshield wipers, roof marker lamps, fuel filler flap and front grille lattice added; twin air horns are retained only on the decorated private bus",
+    "all additions are static visual geometry; Wheel_FL/FR/RL/RR, Door_Front, Door_Rear and SteeringWheel rig nodes are untouched"
+  ],
+  "round5_visual_work": [
+    "crowned parabolic roof cap with rolled side edges replaces the slab roofline silhouette; separate brow tubes are omitted because they read as floating roof-rack rails",
+    "blackened window pillar covers and continuous sill band break the uniform glass cage into separate deeply tinted sashes",
+    "dark top shadow reveals seat the glazing visually deeper into the body shell",
+    "modern donor roof AC pods and luggage rails are removed; only two low non-AC ventilation/emergency hatches break the clean Lanka service-bus roof plane",
+    "glazing opacity/specularity rebalanced toward solar-film tinted glass while preserving driver-cockpit outward visibility",
+    "livery micro-normal panel grooves/press lines and weathering chips/grime/streaks strengthened against the flat vector-decal read"
+  ],
+  "round6_visual_work": [
+    "historical hybrid-scan normalization, exact forward -Z orientation, axle aperture warping, donor-wheel removal, sliding-door openings and windscreen openings are retained only as enabling techniques",
+    "the round-6 curved tourist/intercity coach shells themselves are explicitly retired from the playable fleet following the user's Lanka Ashok correction",
+    "all playable bus meshes carry baked MikkTSpace TANGENT attributes and 2048px WebP textures for reliable Forward+/Vulkan normal-map response",
+    "glass is dielectric transparent material rather than metalness/emission-based Compatibility workaround; scan ORM/baseColor/normal texture response is preserved"
+  ],
+  "round7_visual_work": [
+    "user-requested Lanka Ashok Leyland direction replaces all rejected round-6 curved tourist/intercity coach shells",
+    "upright CC0 Indian-state-transport donor is tightly HSV/luminance recolored into white-blue Lanka Ashok, red SLTB-style, and green/gold decorated private-bus families while preserving baked seams/grime",
+    "donor roof cargo pile, white metal luggage rack and fused scan roof deck removed; a clean lifted procedural crowned roof and original high destination pods/trilingual route boards are added",
+    "original procedural split-windshield rubber framing, centre pillar, rectangular black horizontal-slat grille, quad round headlamps, orange indicators, circular emblem, broad lower valance and Lanka Ashok wordmark define the front silhouette",
+    "silver lightning and crimson royal flame/tiger decoration retired in favor of authentic straight white/blue service stripes, restrained red SLTB-style bands, and original colorful private-bus ornament"
+  ],
+  "round8_visual_work": [
+    "all crumpled scan triangles inside every repeated rectangular side-window sash are opened so the existing transparent glazing, seats, passengers, rubber gaskets and center mullions create genuine recessed interior parallax without jagged white scan shards",
+    "the scan's fused upper luggage-rack/cant-rail zone, the donor's ribbed curved-coach roof sheet, separate brow tubes and ceiling-height light tubes are omitted on service buses, leaving a clean non-AC Lanka service-bus crown rather than floating white longitudinal tubes",
+    "outer livery and straight service-stripe ribbons are registered to the wider upright scan sheet metal rather than the narrower legacy donor glass plane, eliminating triangular clipping holes along the sides",
+    "scan ORM textures receive mean-preserving occlusion/roughness breakup and subtle orange-peel normal variation instead of a uniformly smooth plastic clearcoat",
+    "solid-color upright fascia, front bands, broad valance and side service stripes now use original procedural brushed-painted-metal textures with restrained grain, edge scuffs, wash streaks and lower road-dust accumulation",
+    "front windshield opacity/metalness is reduced toward dielectric solar glass so driver, cabin depth and occupants remain visible without losing warm-sky specular response"
+  ],
+  "round9_visual_work": [
+    "individual sliding side-window sashes are rebuilt at the outer upright-scan surface with broad textured body-colour structural pillars, geometric rubber perimeter seals, slim metal sash beads, horizontal meeting rails and separate transparent dusk-reflective glass panes, eliminating the continuous-black-band read while preserving door apertures and rig nodes",
+    "destination-board artwork uses a wide aspect-correct 1536px canvas, larger high-contrast route numerals/English text, brighter trilingual lettering and a less destructive LED dot mask for 720p legibility without bloom",
+    "repeating pale vertical UV/panel artifacts in the procedural livery atlas and micro-normal grooves are substantially reduced; seams/rivets are subtler and less cadence-perfect"
+  ],
+  "round10_visual_work": [
+    "upper donor-scan sidewall primer/paint texels are rethemed with luminance-following colour so the repeating pale vertical scan banding no longer floats above the red, silver-blue or green liveries",
+    "texture-only passenger cloth, skin, plates and trim retain dielectric scalar material factors instead of being forced through the opaque catch-all metal/roughness correction",
+    "seated occupants use original procedural cloth weave/skin-grain textures, object-space UVs and rounded overlapping torso/shoulder/neck volumes for readable non-capsule material separation"
+  ],
+  "round11_visual_work": [
+    "duplicated generic curved-coach front lamp clusters are removed from the playable Lanka shells; the retained compatibility light nodes are small optical cores rather than broad emissive rectangles",
+    "quad round headlamps are rebuilt as recessed stamped buckets, rubber lips, concentric reflector rings, warm bulbs and correctly forward-convex fluted clear lenses",
+    "layered scan/reflection/sash glazing opacity is reduced toward dielectric solar glass so seats, grab poles, cabin depth and occupants are visibly parallaxed instead of a uniform black sheet",
+    "tires, wheel tubs, arch moldings and door edge seals use original procedural tread/sidewall scuff/road-dust rubber textures with object/cylindrical UVs rather than flat black plastic",
+    "animated sliding doors sit on the actual outer scan/vinyl sheet metal and carry parented grab handles, latch plates, rubber edge seals and yellow step nosing while preserving Door_Front/Door_Rear node names and motion",
+    "passenger-side livery vinyl is split around both sliding-door apertures so the moving leaves are never hidden by a static opaque decal plane",
+    "crumpled photogrammetry around the front-left door/window corner is excised and replaced by the manufactured door, sash, valance and continuous body-colour cant-rail layers",
+    "the crowned roof edge rolls down to meet that cant rail, and thin-sheet normals are no longer cancelled by duplicate reversed triangles, eliminating floating dark strip/roof-rack artifacts without reintroducing curved-coach roof pods",
+    "painted sheet metal is now dielectric (low metallicness) and carries standards-based KHR_materials_clearcoat metadata where supported, avoiding metallic-plastic scalar hacks"
+  ],
+  "round12_visual_work": [
+    "split-windshield construction is strengthened with layered deep rubber, a painted metal centre pillar, fasteners and thin inner metal beads so the authentic two-pane front remains legible at 720p",
+    "destination pods receive a deeper bezel/sun hood, larger forward trilingual route face and clear protective lens while using the same original procedural Sinhala/Tamil/English artwork",
+    "individual side-window rhythm is reinforced with slim muted-aluminium or restrained-brass vertical sash caps and split horizontal meeting rails; glazing alpha is slightly reduced to preserve interior parallax instead of collapsing to a continuous black band",
+    "lower fronts gain separate rubber impact strips, bottom lips, corner steps and recessed bolt heads; decorated private buses receive original procedural brow jewels/scallops/bumper diamonds rather than copied reference stickers",
+    "coach mirrors are corrected from deep sideways slabs into shallow black vertical pods with rear-facing split mirror glass, matching how a right-hand-drive Sri Lankan driver actually uses them",
+    "painted sheet metal uses stronger standards-based clearcoat metadata with restrained roughness, keeping dielectric paint physically plausible under warm-sky illumination"
+  ],
+  "upright_lanka_shells": {},
+  "outputs": {
+    "assets/models/vehicles/silver_arrow_bus.glb": {
+      "sha256": "b2bdf94cdf650c4be42effc9161ac4553640c2c98aab7f7e3580a9de64a539d4",
+      "bytes": 5978592,
+      "theme": "silver_arrow_bus",
+      "forward_plus_validation": {
+        "normal_primitives": 160,
+        "tangent_primitives": 160,
+        "primitive_count": 160,
+        "required_nodes_present": true,
+        "upright_lanka_shell_present": true,
+        "rejected_curved_coach_shell_present": false,
+        "image_count": 37
+      }
+    },
+    "assets/models/vehicles/emerald_express_bus.glb": {
+      "sha256": "4056e8b9756c6334c3451b271d80ab3c49a6d7c4ea519c96bf386ce998123b36",
+      "bytes": 6127336,
+      "theme": "emerald_express_bus",
+      "forward_plus_validation": {
+        "normal_primitives": 187,
+        "tangent_primitives": 187,
+        "primitive_count": 187,
+        "required_nodes_present": true,
+        "upright_lanka_shell_present": true,
+        "rejected_curved_coach_shell_present": false,
+        "image_count": 42
+      }
+    },
+    "assets/models/vehicles/crimson_royal_bus.glb": {
+      "sha256": "72c8f408af292cd34f78ed2f0e02c890939c39fb493625f2f226df80e9881fa3",
+      "bytes": 5877608,
+      "theme": "crimson_royal_bus",
+      "forward_plus_validation": {
+        "normal_primitives": 160,
+        "tangent_primitives": 160,
+        "primitive_count": 160,
+        "required_nodes_present": true,
+        "upright_lanka_shell_present": true,
+        "rejected_curved_coach_shell_present": false,
+        "image_count": 37
+      }
+    }
+  }
+}

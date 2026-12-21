@@ -1,0 +1,24 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/trackbed_oil_strip_round13.glb" id="1_trackbed_oil_strip_round"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/shoulder_erosion_apron_round14_b.glb" id="2_shoulder_erosion_apron_r"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/rock_cutting_embankment_round14_b.glb" id="3_rock_cutting_embankment_"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/polyhaven_undergrowth_round14_a.glb" id="4_polyhaven_undergrowth_ro"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/polyhaven_undergrowth_round14_b.glb" id="5_polyhaven_undergrowth_ro"]
+
+[node name="railway_verge_depth_round14" type="Node3D"]
+
+[node name="TrackbedOil" parent="." instance=ExtResource("1_trackbed_oil_strip_round")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.000, 0.000)
+
+[node name="ShoulderErosion" parent="." instance=ExtResource("2_shoulder_erosion_apron_r")]
+transform = Transform3D(0.820000, 0, -0.000000, 0, 0.820000, 0, 0.000000, 0, 0.820000, 0.000, 0.000, 1.020)
+
+[node name="RockEdge" parent="." instance=ExtResource("3_rock_cutting_embankment_")]
+transform = Transform3D(0.720000, 0, -0.000000, 0, 0.720000, 0, 0.000000, 0, 0.720000, -1.200, 0.000, 2.100)
+
+[node name="FernMassA" parent="." instance=ExtResource("4_polyhaven_undergrowth_ro")]
+transform = Transform3D(0.901661, 0, -0.182776, 0, 0.920000, 0, 0.182776, 0, 0.901661, -2.200, 0.000, 1.300)
+
+[node name="FernMassB" parent="." instance=ExtResource("5_polyhaven_undergrowth_ro")]
+transform = Transform3D(0.873672, 0, 0.105347, 0, 0.880000, 0, -0.105347, 0, 0.873672, 1.500, 0.000, 1.360)

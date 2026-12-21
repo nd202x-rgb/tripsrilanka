@@ -222,15 +222,15 @@ static func get_routes() -> Dictionary:
 		"route_187": {
 			"id": "route_187",
 			"number": "187",
-			"name": "Route 187: Colombo Fort - Katunayake Airport",
+			"name": "Route 187: Colombo Fort – Katunayake – Negombo",
 			"operator": "Private Express / Lanka Ashok Leyland",
-			"stops": ["stop_galle_face", "stop_fort", "stop_pettah", "stop_wattala", "stop_ja_ela", "stop_katunayake"],
+			"stops": ["stop_galle_face", "stop_fort", "stop_pettah", "stop_wattala", "stop_ja_ela", "stop_katunayake", "stop_negombo"],
 			"reward_lkr": 4500,
 		},
 		"route_240": {
 			"id": "route_240",
 			"number": "240",
-			"name": "Route 240: Pettah - Negombo Coastal",
+			"name": "Route 240: Pettah – Wattala – Ja-Ela – Negombo",
 			"operator": "Western Province Private Bus",
 			"stops": ["stop_pettah", "stop_peliyagoda", "stop_wattala", "stop_ja_ela", "stop_katunayake", "stop_negombo"],
 			"reward_lkr": 6500,
@@ -238,7 +238,7 @@ static func get_routes() -> Dictionary:
 		"sltb_01": {
 			"id": "sltb_01",
 			"number": "SLTB 01",
-			"name": "SLTB 01: Galle Face - Colombo - Negombo Depot",
+			"name": "SLTB 01 Express Colombo – Negombo",
 			"operator": "Sri Lanka Transport Board (CTB)",
 			"stops": ["stop_galle_face", "stop_fort", "stop_pettah", "stop_peliyagoda", "stop_wattala", "stop_ja_ela", "stop_katunayake", "stop_negombo"],
 			"reward_lkr": 7500,

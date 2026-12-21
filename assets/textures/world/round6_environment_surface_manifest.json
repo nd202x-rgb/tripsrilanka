@@ -1,0 +1,160 @@
+{
+  "generated_by": "tools/build_environment_round6_assets.py",
+  "license_summary": "ambientCG CC0 photogrammetry derivatives plus fully procedural generated detail/decals; no lane markings baked into asphalt albedo",
+  "surface_texture_sets": [
+    {
+      "texture_prefix": "asphalt",
+      "use": "ambientCG Asphalt030 marking-free road tile",
+      "integration_scale_note": "2.2m physical scan tile; repeat in both road axes and never stretch one tile across carriageway",
+      "maps": {
+        "albedo": "assets/textures/world/asphalt_albedo.png",
+        "normal": "assets/textures/world/asphalt_normal.png",
+        "roughness": "assets/textures/world/asphalt_roughness.png",
+        "ao": "assets/textures/world/asphalt_ao.png",
+        "height": "assets/textures/world/asphalt_height.png",
+        "orm": "assets/textures/world/asphalt_orm.png"
+      }
+    },
+    {
+      "texture_prefix": "asphalt_variant",
+      "use": "weathered Asphalt030 splat/blend variant",
+      "integration_scale_note": "blend at 20-60m macro scale using asphalt_macro_blend.png",
+      "maps": {
+        "albedo": "assets/textures/world/asphalt_variant_albedo.png",
+        "normal": "assets/textures/world/asphalt_variant_normal.png",
+        "roughness": "assets/textures/world/asphalt_variant_roughness.png",
+        "ao": "assets/textures/world/asphalt_variant_ao.png",
+        "height": "assets/textures/world/asphalt_variant_height.png",
+        "orm": "assets/textures/world/asphalt_variant_orm.png"
+      }
+    },
+    {
+      "texture_prefix": "concrete_sidewalk",
+      "use": "ambientCG Concrete034 matte sidewalk",
+      "integration_scale_note": "rectangular 2:1 texture; use for sidewalk paving",
+      "maps": {
+        "albedo": "assets/textures/world/concrete_sidewalk_albedo.png",
+        "normal": "assets/textures/world/concrete_sidewalk_normal.png",
+        "roughness": "assets/textures/world/concrete_sidewalk_roughness.png",
+        "ao": "assets/textures/world/concrete_sidewalk_ao.png",
+        "height": "assets/textures/world/concrete_sidewalk_height.png",
+        "orm": "assets/textures/world/concrete_sidewalk_orm.png"
+      }
+    },
+    {
+      "texture_prefix": "concrete_curb",
+      "use": "darkened Concrete034 curb/gutter variant",
+      "integration_scale_note": "use on vertical curbs/gutters and crossing concrete with curb_contact_grime at bottom edge",
+      "maps": {
+        "albedo": "assets/textures/world/concrete_curb_albedo.png",
+        "normal": "assets/textures/world/concrete_curb_normal.png",
+        "roughness": "assets/textures/world/concrete_curb_roughness.png",
+        "ao": "assets/textures/world/concrete_curb_ao.png",
+        "height": "assets/textures/world/concrete_curb_height.png"
+      }
+    },
+    {
+      "texture_prefix": "grass_tropical",
+      "use": "ambientCG Grass004 olive tropical verge",
+      "integration_scale_note": "blend dry patches with grass_macro_blend; use height for relief/normal breakup",
+      "maps": {
+        "albedo": "assets/textures/world/grass_tropical_albedo.png",
+        "normal": "assets/textures/world/grass_tropical_normal.png",
+        "roughness": "assets/textures/world/grass_tropical_roughness.png",
+        "ao": "assets/textures/world/grass_tropical_ao.png",
+        "height": "assets/textures/world/grass_tropical_height.png"
+      }
+    },
+    {
+      "texture_prefix": "laterite_soil",
+      "use": "ambientCG Ground054-derived red kabook soil",
+      "integration_scale_note": "use granular height/normal; avoid saturated uniform red shoulders",
+      "maps": {
+        "albedo": "assets/textures/world/laterite_soil_albedo.png",
+        "normal": "assets/textures/world/laterite_soil_normal.png",
+        "roughness": "assets/textures/world/laterite_soil_roughness.png",
+        "ao": "assets/textures/world/laterite_soil_ao.png",
+        "height": "assets/textures/world/laterite_soil_height.png"
+      }
+    },
+    {
+      "texture_prefix": "rock_ground",
+      "use": "ambientCG Rock035-derived weathered rock/cutting",
+      "integration_scale_note": "use displacement height and strong normal response",
+      "maps": {
+        "albedo": "assets/textures/world/rock_ground_albedo.png",
+        "normal": "assets/textures/world/rock_ground_normal.png",
+        "roughness": "assets/textures/world/rock_ground_roughness.png",
+        "ao": "assets/textures/world/rock_ground_ao.png",
+        "height": "assets/textures/world/rock_ground_height.png"
+      }
+    },
+    {
+      "texture_prefix": "ballast_stones",
+      "use": "procedural/Rock035-modulated railway ballast",
+      "integration_scale_note": "use matching height map plus oily grime variation; repeat narrowly along track",
+      "maps": {
+        "albedo": "assets/textures/world/ballast_stones_albedo.png",
+        "normal": "assets/textures/world/ballast_stones_normal.png",
+        "roughness": "assets/textures/world/ballast_stones_roughness.png",
+        "ao": "assets/textures/world/ballast_stones_ao.png",
+        "height": "assets/textures/world/ballast_stones_height.png"
+      }
+    },
+    {
+      "texture_prefix": "leaf_litter",
+      "use": "procedural tropical leaf litter",
+      "integration_scale_note": "use at vegetation bases/undergrowth rather than bare grass",
+      "maps": {
+        "albedo": "assets/textures/world/leaf_litter_albedo.png",
+        "normal": "assets/textures/world/leaf_litter_normal.png",
+        "roughness": "assets/textures/world/leaf_litter_roughness.png",
+        "ao": "assets/textures/world/leaf_litter_ao.png"
+      }
+    }
+  ],
+  "round6_detail_inputs": [
+    {
+      "output": "assets/textures/world/asphalt_close_detail_height.png",
+      "use": "sub-metre scan-correlated asphalt relief input",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/asphalt_close_detail_normal.png",
+      "use": "sub-metre asphalt aggregate normal detail; blend subtly with base Asphalt030 normal",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/asphalt_close_detail_roughness_variation.png",
+      "use": "signed asphalt roughness variation; 0.5 neutral, not an absolute roughness replacement",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/asphalt_cavity_detail_mask.png",
+      "use": "pore/cavity mask for darkening and AO breakup",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/ground_contact_grime_decal.png",
+      "use": "tileable ragged contact grime for curb/vegetation/infrastructure bases",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/verge_edge_accumulation_decal.png",
+      "use": "x-tileable granular soil/grit/leaf strip for asphalt-shoulder transitions",
+      "present": true
+    },
+    {
+      "output": "assets/textures/world/curb_contact_grime_decal.png",
+      "use": "x-tileable vertical curb-bottom dirt/water staining strip",
+      "present": true
+    }
+  ],
+  "implementation_notes": [
+    "Do not bake lane markings into asphalt; markings must remain separate geometry/decals.",
+    "Use close-detail maps at roughly 0.35-0.8m tiling only as subtle modulation; the base scan remains the primary PBR surface.",
+    "Blend asphalt/asphalt_variant with asphalt_macro_blend at large scale and break road edges with verge_edge_accumulation rather than uniform rectangles.",
+    "Use ballast_stones_height with its matching normal/AO/roughness; add oily darkening locally instead of flattening the whole track bed.",
+    "Use grass/laterite/rock heights for terrain relief or parallax decisions; do not stretch one grass tile over broad verges without grass_macro_blend."
+  ]
+}

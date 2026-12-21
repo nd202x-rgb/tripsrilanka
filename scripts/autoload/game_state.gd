@@ -18,6 +18,9 @@ var owned_vehicles: Dictionary = {
 	"ashok_leyland_viking": true,
 	"sltb_red_bus": true,
 	"bajaj_re_tuktuk": true,
+	"silver_arrow_bus": true,
+	"emerald_express_bus": true,
+	"crimson_royal_bus": true,
 }
 
 var customizations: Dictionary = {
@@ -44,6 +47,33 @@ var customizations: Dictionary = {
 		"wheel_color": "#2E3238",
 		"interior_light_color": "#FF6D00",
 		"destination_text": "COLOMBO HIRE",
+		"engine_level": 1,
+		"brake_level": 1,
+		"suspension_level": 1,
+	},
+	"silver_arrow_bus": {
+		"paint_color": "#C9D2DC",
+		"wheel_color": "#E8EEF4",
+		"interior_light_color": "#00D4FF",
+		"destination_text": "187 SILVER ARROW LUXURY",
+		"engine_level": 1,
+		"brake_level": 1,
+		"suspension_level": 1,
+	},
+	"emerald_express_bus": {
+		"paint_color": "#2BD82B",
+		"wheel_color": "#7B2FBE",
+		"interior_light_color": "#B13BFF",
+		"destination_text": "240 EMERALD EXPRESS",
+		"engine_level": 1,
+		"brake_level": 1,
+		"suspension_level": 1,
+	},
+	"crimson_royal_bus": {
+		"paint_color": "#A81212",
+		"wheel_color": "#D4A017",
+		"interior_light_color": "#FF5030",
+		"destination_text": "01 CRIMSON ROYAL SPECIAL",
 		"engine_level": 1,
 		"brake_level": 1,
 		"suspension_level": 1,

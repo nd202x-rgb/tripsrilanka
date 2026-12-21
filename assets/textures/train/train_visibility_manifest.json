@@ -1,0 +1,6 @@
+{
+  "source": "diesel_locomotive_albedo_source.png extracted from CC0 tevy diesel-locomotive-lod0.glb",
+  "output": "diesel_locomotive_albedo_lifted.png",
+  "method": "shadow gamma 0.62, 0.90 gain, 0.018 floor, 0.82 highlight cap",
+  "license": "CC0 derivative of the documented tevy diesel locomotive asset"
+}

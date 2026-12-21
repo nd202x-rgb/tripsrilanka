@@ -1,0 +1,431 @@
+{
+  "generated_by": "tools/build_environment_round13_assets.py",
+  "license_summary": "All round-13 assets are original procedural generation or derivatives of staged ambientCG/Mint.gg CC0 inputs. No reference-image pixels, copyrighted artwork, non-commercial assets or runtime albedo multipliers are used.",
+  "round13_assets": [
+    {
+      "output": "assets/models/environment/grass_verge_run_round13_a.glb",
+      "dimensions_m": [
+        8.0,
+        0.631,
+        1.943
+      ],
+      "ground_min_y_m": -0.004,
+      "embedded_images": 5,
+      "materials": 3,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "8m continuous dense grass verge run for road/rail edges in close/mid corridors; replaces isolated spiky alpha tufts",
+      "orientation": "local X follows the road/rail; local -Z is the road side and +Z the outer vegetated shoulder",
+      "integration_note": "chain A/B variants end-to-end with small yaw/height jitter and overlap 0.2-0.4m so no seam or repeat reads; do not use as a floating plane \u2014 butt the -Z edge into the shoulder dust strip",
+      "alpha_behavior": "fully opaque geometry skin and blades; no alpha cards anywhere in this asset"
+    },
+    {
+      "output": "assets/models/environment/grass_verge_run_round13_b.glb",
+      "dimensions_m": [
+        8.027,
+        0.635,
+        2.056
+      ],
+      "ground_min_y_m": -0.004,
+      "embedded_images": 5,
+      "materials": 3,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "8m continuous dense grass verge run for road/rail edges in close/mid corridors; replaces isolated spiky alpha tufts",
+      "orientation": "local X follows the road/rail; local -Z is the road side and +Z the outer vegetated shoulder",
+      "integration_note": "chain A/B variants end-to-end with small yaw/height jitter and overlap 0.2-0.4m so no seam or repeat reads; do not use as a floating plane \u2014 butt the -Z edge into the shoulder dust strip",
+      "alpha_behavior": "fully opaque geometry skin and blades; no alpha cards anywhere in this asset"
+    },
+    {
+      "output": "assets/models/environment/undergrowth_thicket_round13_a.glb",
+      "dimensions_m": [
+        3.907,
+        1.463,
+        1.671
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 5,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "continuous dense broadleaf undergrowth volume for verge/midground layering, palm-base occlusion and hiding procedural rows' ground lines",
+      "integration_note": "chain A/B or mirror with 0.3-0.6m overlap for continuous belts; never place as isolated single clumps in hero view \u2014 continuity is the point",
+      "alpha_behavior": "alpha MASK broadleaf cards with 0.38 cutoff (no semi-transparent sorting issues in GL Compatibility); base core and litter are opaque geometry"
+    },
+    {
+      "output": "assets/models/environment/undergrowth_thicket_round13_b.glb",
+      "dimensions_m": [
+        3.811,
+        1.406,
+        1.962
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 5,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "continuous dense broadleaf undergrowth volume for verge/midground layering, palm-base occlusion and hiding procedural rows' ground lines",
+      "integration_note": "chain A/B or mirror with 0.3-0.6m overlap for continuous belts; never place as isolated single clumps in hero view \u2014 continuity is the point",
+      "alpha_behavior": "alpha MASK broadleaf cards with 0.38 cutoff (no semi-transparent sorting issues in GL Compatibility); base core and litter are opaque geometry"
+    },
+    {
+      "output": "assets/models/environment/shoulder_dust_strip_round13_a.glb",
+      "dimensions_m": [
+        8.0,
+        0.025,
+        1.1
+      ],
+      "ground_min_y_m": 0.0012,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "tightly conformed road-edge dust/shoulder transition; kills over-clean lane edges without floating decals",
+      "orientation": "local X follows the road; V=0 edge is asphalt side, V=1 shoulder side \u2014 align to actual lane edge",
+      "integration_note": "float only 1-7mm above asphalt, chain with 0.2m overlaps and use A/B flip irregularly; pair with grass verge run butted to its outer edge"
+    },
+    {
+      "output": "assets/models/environment/shoulder_dust_strip_round13_b.glb",
+      "dimensions_m": [
+        8.0,
+        0.025,
+        1.1
+      ],
+      "ground_min_y_m": 0.0012,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "tightly conformed road-edge dust/shoulder transition; kills over-clean lane edges without floating decals",
+      "orientation": "local X follows the road; V=0 edge is asphalt side, V=1 shoulder side \u2014 align to actual lane edge",
+      "integration_note": "float only 1-7mm above asphalt, chain with 0.2m overlaps and use A/B flip irregularly; pair with grass verge run butted to its outer edge"
+    },
+    {
+      "output": "assets/models/environment/embedded_wear_overlay_round13_a.glb",
+      "dimensions_m": [
+        3.6,
+        0.016,
+        4.0
+      ],
+      "ground_min_y_m": 0.0012,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "lane-scale embedded wheel-track polish and crack-repair receiver for hero asphalt; aligns wheel bands to actual traffic wheel paths",
+      "orientation": "local X across the lane, local Z along travel; wheel bands at +/-0.9m of lane center when X spans the lane",
+      "integration_note": "use sparingly on the closest 2-3 asphalt modules only, alternating A/B; never stack with round-12 repair overlays on the same module \u2014 choose one per patch"
+    },
+    {
+      "output": "assets/models/environment/embedded_wear_overlay_round13_b.glb",
+      "dimensions_m": [
+        3.6,
+        0.015,
+        4.0
+      ],
+      "ground_min_y_m": 0.0012,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "lane-scale embedded wheel-track polish and crack-repair receiver for hero asphalt; aligns wheel bands to actual traffic wheel paths",
+      "orientation": "local X across the lane, local Z along travel; wheel bands at +/-0.9m of lane center when X spans the lane",
+      "integration_note": "use sparingly on the closest 2-3 asphalt modules only, alternating A/B; never stack with round-12 repair overlays on the same module \u2014 choose one per patch"
+    },
+    {
+      "output": "assets/models/environment/trackbed_oil_strip_round13.glb",
+      "dimensions_m": [
+        8.0,
+        0.01,
+        1.35
+      ],
+      "ground_min_y_m": 0.0012,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "oily granular trackbed variation strip between/around rails; breaks the clean monolithic rail corridor look",
+      "orientation": "local X follows the rails; center band is the oily accumulation zone",
+      "integration_note": "conform within millimetres of the ballast top and repeat end-to-end; combine with round-12 verge mats rather than duplicating their shoulder detail"
+    },
+    {
+      "output": "assets/models/environment/veranda_occluder_round13.glb",
+      "dimensions_m": [
+        4.06,
+        3.201,
+        2.258
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 6,
+      "materials": 6,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "deep veranda/arcade foreground occluder producing real parallax, deep warm shade and street-edge silhouette in front of scan-dominant facades",
+      "orientation": "local X follows the facade; detail and overhang project toward local -Z (street); place the fascia line along the scan facade frontage",
+      "integration_note": "use at most once per hero street composition aligned to a real scan bay rhythm; never tile uniformly on every building and never use it to decorate procedural rectangular rows back into dominance"
+    },
+    {
+      "output": "assets/models/environment/palm_base_skirt_round13.glb",
+      "dimensions_m": [
+        1.6,
+        0.762,
+        1.657
+      ],
+      "ground_min_y_m": -0.00903,
+      "embedded_images": 6,
+      "materials": 5,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "dense organic skirt for scan palm trunk bases; hides smooth trunk/ground intersections in close hero corridors",
+      "integration_note": "center exactly on the scan palm trunk at ground level; rotate/scale modestly per instance and omit on distant palms"
+    },
+    {
+      "output": "assets/models/environment/eroded_contact_card_large_round13.glb",
+      "dimensions_m": [
+        3.2,
+        0.0,
+        2.2
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "large eroded irregular contact occlusion for buses, trains, stalls and scan architecture bases",
+      "texture": "assets/textures/world/eroded_contact_shadow_round13.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/eroded_contact_card_small_round13.glb",
+      "dimensions_m": [
+        1.1,
+        0.0,
+        1.1
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "small eroded contact occlusion for pedestrians, poles, columns, signposts and clutter",
+      "texture": "assets/textures/world/eroded_contact_shadow_round13.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/stone_litter_decal_round13.glb",
+      "dimensions_m": [
+        2.2,
+        0.0,
+        2.2
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "small mineral/leaf litter scatter for road edges, verges, thresholds and foreground texture breaks",
+      "texture": "assets/textures/world/stone_litter_ground_round13.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND"
+    },
+    {
+      "output": "assets/models/environment/warm_haze_card_round13.glb",
+      "dimensions_m": [
+        60.0,
+        9.0,
+        0.0
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "restrained warm luminous haze layer for distant road/vegetation horizons; preserves readable mid/background detail instead of dark murk",
+      "integration_note": "place far down corridors behind real geometry, keep opacity low (the texture alpha is already <=0.32), never stack multiple cards in one sightline and never place in front of hero subjects"
+    }
+  ],
+  "round13_wrapper_scenes": [
+    {
+      "output": "assets/models/environment/verge_shoulder_hero_round13.tscn",
+      "use": "continuous road-edge reference composition: verge grass run, conformed shoulder dust, embedded wear overlay, thicket belt and litter",
+      "license": "wrapper composition only; referenced scan derivatives remain CC0 and procedural detail is project-generated",
+      "source_assets": [
+        "embedded_wear_overlay_round13_a.glb",
+        "grass_verge_run_round13_a.glb",
+        "grass_verge_run_round13_b.glb",
+        "shoulder_dust_strip_round13_a.glb",
+        "stone_litter_decal_round13.glb",
+        "undergrowth_thicket_round13_a.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "verge skins overlap slightly and the dust strip bridges asphalt into the vegetated edge so no clean procedural lane edge or floating squiggle remains; thicket belts continue rather than appearing as isolated tufts"
+    },
+    {
+      "output": "assets/models/environment/scan_veranda_street_round13.tscn",
+      "use": "scan-dominant street reference composition: corrected photogrammetry frontage with a deep veranda occluder, contact grounding and litter",
+      "license": "wrapper composition only; referenced scan derivatives remain CC0 and procedural detail is project-generated",
+      "source_assets": [
+        "eroded_contact_card_large_round13.glb",
+        "stone_litter_decal_round13.glb",
+        "streetscape_asian_shophouse_row_round9_corrected.glb",
+        "streetscape_corner_grocery_round10_corrected.glb",
+        "veranda_occluder_round13.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "the scan and veranda create layered real parallax; procedural shop/colonial rows must be absent, pushed back or fully occluded in this composition"
+    },
+    {
+      "output": "assets/models/environment/palm_thicket_ecology_round13.tscn",
+      "use": "close palm reference composition: round12 scan coconut dominant with organic base skirt, continuous thicket backdrop and verge foreground",
+      "license": "wrapper composition only; referenced scan derivatives remain CC0 and procedural detail is project-generated",
+      "source_assets": [
+        "coconut_palm_realistic_a_round12_varied.glb",
+        "grass_verge_run_round13_a.glb",
+        "palm_base_skirt_round13.glb",
+        "undergrowth_thicket_round13_b.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "the scan palm trunk base disappears into continuous vegetation rather than meeting bare ground; no procedural fan/ribbon palm is needed anywhere in this composition"
+    }
+  ],
+  "texture_inputs": [
+    {
+      "output": "assets/textures/world/verge_grass_continuous_round13_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/verge_grass_continuous_round13_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/verge_grass_continuous_round13_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/undergrowth_atlas_round13.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 0.5378,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/shoulder_dust_accumulation_round13.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.1192,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/embedded_asphalt_wear_round13.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 0.0383,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/trackbed_oily_round13_albedo.png",
+      "size": [
+        1024,
+        512
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/trackbed_oily_round13_normal.png",
+      "size": [
+        1024,
+        512
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/trackbed_oily_round13_roughness.png",
+      "size": [
+        1024,
+        512
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/eroded_contact_shadow_round13.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.0558,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/veranda_undercroft_round13.png",
+      "size": [
+        1024,
+        512
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/weathered_zinc_round13.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/weathered_zinc_round13_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/stone_litter_ground_round13.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.0099,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    },
+    {
+      "output": "assets/textures/world/warm_haze_card_round13.png",
+      "size": [
+        512,
+        256
+      ],
+      "alpha_mean": 0.1134,
+      "license": "original procedural or ambientCG CC0 scan derivative"
+    }
+  ],
+  "integration_priorities": [
+    "Use grass_verge_run_round13 chains as continuous vegetated edge skins in every camera-visible corridor; retire isolated spiky alpha grass tufts from close/mid views and reserve them for distance only.",
+    "undergrowth_thicket_round13 belts must overlap into continuous masses at palm bases, scan architecture ground lines and verge backs \u2014 they exist to hide the procedural-scan ground intersections and bare trunk bases that still read prototype-like.",
+    "palm_base_skirt_round13 belongs centered on every close scan palm so smooth cylindrical trunk bottoms never meet bare ground; combine with round12 scan palm variants rather than any procedural fan/ribbon palm.",
+    "shoulder_dust_strip_round13 and embedded_wear_overlay_round13 are conformed surface detail, floating only millimetres above asphalt with tapered edges; they replace both over-clean lane edges and floating black tire squiggles. Do not stack them on the same patch as round-12 repair overlays \u2014 choose one system per asphalt module.",
+    "trackbed_oil_strip_round13 adds the oily granular variation the clean rail corridor lacks; align the center band to the rail line and combine with round-12 verge mats.",
+    "veranda_occluder_round13 creates real parallax/deep shade in front of scan-dominant facades; use it once per hero composition aligned to scan bays so procedural rectangular rows can be pushed back, occluded or retired \u2014 never use it as wallpaper on procedural rows.",
+    "eroded contact cards replace hard ellipse/blob shadows under vehicles, pedestrians, columns and clutter; keep millimetric offsets and restrained opacity.",
+    "warm_haze_card_round13 is a distant-depth tool only: place far down corridors behind real geometry at low opacity for warm luminous aerial perspective; never in front of hero subjects and never stacked."
+  ],
+  "validation": {
+    "grounding": "all GLBs checked non-empty and min_y >= -0.015m by the shared exporter",
+    "alpha": "vegetation uses alpha MASK at 0.38 cutoff or fully opaque geometry; BLEND is restricted to low-alpha dust/wear/contact/haze receivers",
+    "embedded_pbr": "procedural GLBs embed generated textures with real-world scale; normals forced for deterministic GL Compatibility shading",
+    "import_sidecars": "round13 GLB sidecars disable automatic LOD generation when present so authored close detail is not collapsed"
+  }
+}

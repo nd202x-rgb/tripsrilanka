@@ -1,0 +1,35 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_corner_grocery_store.glb" id="1_streetscape_corner_groce"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_roadside_dhaba.glb" id="2_streetscape_roadside_dha"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/street_warung_stall.glb" id="3_street_warung_stall"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/architecture_base_contact_strip_round7.glb" id="4_architecture_base_contac"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/stall_contact_shadow_card_round7.glb" id="5_stall_contact_shadow_car"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/leaf_litter_patch_round7.glb" id="6_leaf_litter_patch_round7"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/grass_clump.glb" id="7_grass_clump"]
+
+[node name="scan_shophouse_street_edge_b_round7" type="Node3D"]
+
+[node name="CornerGroceryScan" parent="." instance=ExtResource("1_streetscape_corner_groce")]
+transform = Transform3D(0.998750, 0, -0.049979, 0, 1.000000, 0, 0.049979, 0, 0.998750, -4.200, 0.000, 0.000)
+
+[node name="RoadsideDhabaScan" parent="." instance=ExtResource("2_streetscape_roadside_dha")]
+transform = Transform3D(0.955204, 0, 0.095840, 0, 0.960000, 0, -0.095840, 0, 0.955204, 4.100, 0.000, 0.150)
+
+[node name="WarungStallScan" parent="." instance=ExtResource("3_street_warung_stall")]
+transform = Transform3D(0.784323, 0, -0.480872, 0, 0.920000, 0, 0.480872, 0, 0.784323, 0.400, 0.000, 4.900)
+
+[node name="GroceryBaseContact" parent="." instance=ExtResource("4_architecture_base_contac")]
+transform = Transform3D(0.998750, 0, -0.049979, 0, 1.000000, 0, 0.049979, 0, 0.998750, -4.200, 0.008, -2.460)
+
+[node name="DhabaBaseContact" parent="." instance=ExtResource("4_architecture_base_contac")]
+transform = Transform3D(0.995004, 0, 0.099833, 0, 1.000000, 0, -0.099833, 0, 0.995004, 4.100, 0.008, -2.620)
+
+[node name="StallContact" parent="." instance=ExtResource("5_stall_contact_shadow_car")]
+transform = Transform3D(0.852525, 0, -0.522687, 0, 1.000000, 0, 0.522687, 0, 0.852525, 0.400, 0.006, 4.900)
+
+[node name="LeafLitterCorner" parent="." instance=ExtResource("6_leaf_litter_patch_round7")]
+transform = Transform3D(0.879569, 0, 0.740850, 0, 1.150000, 0, -0.740850, 0, 0.879569, 0.950, 0.000, -2.450)
+
+[node name="GrassSeam" parent="." instance=ExtResource("7_grass_clump")]
+transform = Transform3D(0.334960, 0, -0.748466, 0, 0.820000, 0, 0.748466, 0, 0.334960, 6.600, 0.032, -2.200)

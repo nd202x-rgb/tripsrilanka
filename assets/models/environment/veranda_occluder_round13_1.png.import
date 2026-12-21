@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cxmwhn247sq30"
+path="res://.godot/imported/veranda_occluder_round13_1.png-84cf19cdd5590cae43ec0805d0e3cab4.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "9976788cfeac2d3bb4e0a00b7610b17d"
+}
+
+[deps]
+
+source_file="res://assets/models/environment/veranda_occluder_round13_1.png"
+dest_files=["res://.godot/imported/veranda_occluder_round13_1.png-84cf19cdd5590cae43ec0805d0e3cab4.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

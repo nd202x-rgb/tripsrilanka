@@ -1,0 +1,42 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/railway_station_brick.glb" id="1_railway_station_brick"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/railway_bus_station_canopy.glb" id="2_railway_bus_station_cano"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_open_air_market.glb" id="3_streetscape_open_air_mar"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/street_food_cart_a.glb" id="4_street_food_cart_a"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/rail_ballast_detail_strip_round8.glb" id="5_rail_ballast_detail_stri"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/architecture_base_grime_strip_round8.glb" id="6_architecture_base_grime_"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/rail_verge_weed_strip_round8.glb" id="7_rail_verge_weed_strip_ro"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/street_vendor_crate_cluster_round8.glb" id="8_street_vendor_crate_clus"]
+
+[node name="scan_railway_node_detail_round8" type="Node3D"]
+
+[node name="BrickStation" parent="." instance=ExtResource("1_railway_station_brick")]
+transform = Transform3D(0.919586, 0, -0.027596, 0, 0.920000, 0, 0.027596, 0, 0.919586, -5.600, 0.000, 1.100)
+
+[node name="StationCanopy" parent="." instance=ExtResource("2_railway_bus_station_cano")]
+transform = Transform3D(0.879604, 0, 0.026396, 0, 0.880000, 0, -0.026396, 0, 0.879604, 5.400, 0.000, 0.800)
+
+[node name="OpenMarketKiosk" parent="." instance=ExtResource("3_streetscape_open_air_mar")]
+transform = Transform3D(0.639482, 0, -0.163287, 0, 0.660000, 0, 0.163287, 0, 0.639482, 0.600, 0.000, 4.400)
+
+[node name="FoodCart" parent="." instance=ExtResource("4_street_food_cart_a")]
+transform = Transform3D(0.784323, 0, 0.480872, 0, 0.920000, 0, -0.480872, 0, 0.784323, -1.700, 0.000, 3.650)
+
+[node name="BallastDetailA" parent="." instance=ExtResource("5_rail_ballast_detail_stri")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, -2.000, 0.012, -3.000)
+
+[node name="BallastDetailB" parent="." instance=ExtResource("5_rail_ballast_detail_stri")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 2.000, 0.012, -3.000)
+
+[node name="StationBaseA" parent="." instance=ExtResource("6_architecture_base_grime_")]
+transform = Transform3D(0.999550, 0, -0.029996, 0, 1.000000, 0, 0.029996, 0, 0.999550, -5.600, 0.008, -2.200)
+
+[node name="StationBaseB" parent="." instance=ExtResource("6_architecture_base_grime_")]
+transform = Transform3D(0.999550, 0, 0.029996, 0, 1.000000, 0, -0.029996, 0, 0.999550, 5.400, 0.008, -2.400)
+
+[node name="VergeWeeds" parent="." instance=ExtResource("7_rail_verge_weed_strip_ro")]
+transform = Transform3D(0.818975, 0, -0.040983, 0, 0.820000, 0, 0.040983, 0, 0.818975, 0.000, 0.000, -4.000)
+
+[node name="VendorCrates" parent="." instance=ExtResource("8_street_vendor_crate_clus")]
+transform = Transform3D(0.529497, 0, -0.545191, 0, 0.760000, 0, 0.545191, 0, 0.529497, 2.800, 0.000, 3.300)

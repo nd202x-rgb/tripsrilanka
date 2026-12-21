@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://d0kiwdgf2o58k"
+path="res://.godot/imported/emerald_express_bus_10.webp-4ce714b53a544346d1de81a454fe6444.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "58e054bcbd82ef02ec12a1922aed4fb7"
+}
+
+[deps]
+
+source_file="res://assets/models/vehicles/emerald_express_bus_10.webp"
+dest_files=["res://.godot/imported/emerald_express_bus_10.webp-4ce714b53a544346d1de81a454fe6444.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

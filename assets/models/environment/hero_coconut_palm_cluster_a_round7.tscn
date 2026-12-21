@@ -1,0 +1,39 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/coconut_palm_realistic_a.glb" id="1_palm"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/palm_base_litter_ring_round7.glb" id="2_litter"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/grass_tuft_cluster_round7.glb" id="3_grass"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/leaf_litter_patch_round7.glb" id="4_leaf"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/rock_root_cluster_round7.glb" id="5_rocks"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/palm_base_contact_card_round7.glb" id="6_contact"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/grass_clump.glb" id="7_scan_grass"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/mossy_rocks.glb" id="8_scan_rocks"]
+
+[node name="hero_coconut_palm_cluster_a_round7" type="Node3D"]
+
+[node name="ScanPalm" parent="." instance=ExtResource("1_palm")]
+transform = Transform3D(0.929445, 0, -0.140472, 0, 0.940000, 0, 0.140472, 0, 0.929445, 0.000, 0.000, 0.000)
+
+[node name="BaseContact" parent="." instance=ExtResource("6_contact")]
+transform = Transform3D(0.998919, 0, -0.046483, 0, 1.000000, 0, 0.046483, 0, 0.998919, 0.000, 0.006, 0.000)
+
+[node name="PalmBaseLitter" parent="." instance=ExtResource("2_litter")]
+transform = Transform3D(0.867819, 0, -0.496880, 0, 1.000000, 0, 0.496880, 0, 0.867819, 0.030, 0.012, -0.020)
+
+[node name="ScanGrassA" parent="." instance=ExtResource("7_scan_grass")]
+transform = Transform3D(1.186525, 0, -0.179326, 0, 1.200000, 0, 0.179326, 0, 1.186525, 0.680, 0.040, 0.380)
+
+[node name="ScanGrassB" parent="." instance=ExtResource("7_scan_grass")]
+transform = Transform3D(0.101724, 0, -0.914359, 0, 0.920000, 0, 0.914359, 0, 0.101724, -0.580, 0.032, 0.300)
+
+[node name="ProceduralGrassAccent" parent="." instance=ExtResource("3_grass")]
+transform = Transform3D(-0.726765, 0, -0.283218, 0, 0.780000, 0, 0.283218, 0, -0.726765, -0.700, 0.000, 0.560)
+
+[node name="LeafPatch" parent="." instance=ExtResource("4_leaf")]
+transform = Transform3D(-0.780217, 0, 1.064735, 0, 1.320000, 0, -1.064735, 0, -0.780217, -0.380, 0.000, -0.480)
+
+[node name="ScanMossyRocks" parent="." instance=ExtResource("8_scan_rocks")]
+transform = Transform3D(0.576779, 0, 0.716747, 0, 0.920000, 0, -0.716747, 0, 0.576779, 0.550, 0.040, -0.620)
+
+[node name="ExposedRootDetail" parent="." instance=ExtResource("5_rocks")]
+transform = Transform3D(0.530342, 0, -0.234813, 0, 0.580000, 0, 0.234813, 0, 0.530342, -0.180, 0.000, -0.760)

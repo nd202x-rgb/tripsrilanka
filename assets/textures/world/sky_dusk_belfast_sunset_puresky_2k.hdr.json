@@ -1,0 +1,6 @@
+{
+  "license": "CC0 1.0 / public domain",
+  "provenance": "Poly Haven Belfast Sunset PureSky 2k HDR, CC0",
+  "source_staged": "/home/ubuntu/cc0_graphics_staging/polyhaven_skies/belfast_sunset_puresky_2k.hdr",
+  "integration_warning": "Validate horizon rotation/exposure against the directional sun before use; asset staged but not integrated here."
+}

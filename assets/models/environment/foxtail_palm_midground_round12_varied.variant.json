@@ -1,0 +1,26 @@
+{
+  "output": "assets/models/environment/foxtail_palm_midground_round12_varied.glb",
+  "source_asset": "assets/models/environment/foxtail_palm_midground.glb",
+  "use": "smoother foxtail scan variant reserved for midground diversity behind textured undergrowth",
+  "recommended_range": "mid/background only because smoother scan geometry is less convincing in macro foreground",
+  "family": "foxtail",
+  "crown_center_y_m": 5.65,
+  "dimensions_m": [
+    5.516,
+    9.0,
+    5.51
+  ],
+  "embedded_images": 3,
+  "materials": 1,
+  "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+  "validation": {
+    "tangent_attributes_preserved": true,
+    "ground_min_y_m": 0.0,
+    "leaf_scatter_floor": [
+      0.0055,
+      0.0085,
+      0.003
+    ],
+    "runtime_albedo_multiplier": "forbidden; correction is baked once in this independent CC0 derivative"
+  }
+}

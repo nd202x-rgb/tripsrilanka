@@ -1,0 +1,28 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/grass_verge_run_round13_a.glb" id="1_grass_verge_run_round13_"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/grass_verge_run_round13_b.glb" id="2_grass_verge_run_round13_"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/shoulder_dust_strip_round13_a.glb" id="3_shoulder_dust_strip_roun"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/embedded_wear_overlay_round13_a.glb" id="4_embedded_wear_overlay_ro"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/undergrowth_thicket_round13_a.glb" id="5_undergrowth_thicket_roun"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/stone_litter_decal_round13.glb" id="6_stone_litter_decal_round"]
+
+[node name="verge_shoulder_hero_round13" type="Node3D"]
+
+[node name="VergeRunA" parent="." instance=ExtResource("1_grass_verge_run_round13_")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, -2.000, 0.000, 1.050)
+
+[node name="VergeRunB" parent="." instance=ExtResource("2_grass_verge_run_round13_")]
+transform = Transform3D(0.999800, 0, -0.019999, 0, 1.000000, 0, 0.019999, 0, 0.999800, 2.000, 0.000, 1.020)
+
+[node name="ShoulderDust" parent="." instance=ExtResource("3_shoulder_dust_strip_roun")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.400, 0.000, 0.280)
+
+[node name="WearOverlay" parent="." instance=ExtResource("4_embedded_wear_overlay_ro")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.000, 0.000, -1.850)
+
+[node name="ThicketBelt" parent="." instance=ExtResource("5_undergrowth_thicket_roun")]
+transform = Transform3D(0.998201, 0, 0.059964, 0, 1.000000, 0, -0.059964, 0, 0.998201, 0.600, 0.000, 2.600)
+
+[node name="LitterBreak" parent="." instance=ExtResource("6_stone_litter_decal_round")]
+transform = Transform3D(0.921061, 0, -0.389418, 0, 1.000000, 0, 0.389418, 0, 0.921061, -0.800, 0.000, 0.050)

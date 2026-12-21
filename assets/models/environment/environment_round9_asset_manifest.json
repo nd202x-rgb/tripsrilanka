@@ -1,0 +1,389 @@
+{
+  "generated_by": "tools/build_environment_round9_assets.py",
+  "license_summary": "Round-9 palms, meshes, cards and textures are deterministic original project-generated assets (CC0-compatible). Banana/architecture variants are derivatives of staged Mint.gg/scan CC0 GLBs with embedded payload corrected in-place. No fonts, no reference-image pixels, no copyrighted game assets.",
+  "round9_pinnate_palms": [
+    {
+      "output": "assets/models/environment/coconut_palm_pinnate_round9_a.glb",
+      "dimensions_m": [
+        5.508,
+        10.339,
+        5.597
+      ],
+      "ground_min_y_m": -0.00097,
+      "embedded_images": 4,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "primary close/mid hero-corridor coconut palm: tall slightly leaning specimen for road/rail verges",
+      "generator": "original procedural pinnate coconut palm (tools/build_environment_round9_assets.py)",
+      "structure": {
+        "trunk": "curved tapered ringed cylinder with procedural leaf-scar bark texture, base root flare",
+        "crown": "10 live fronds, curved rachis, 13 stations, dozens of individual folded tapered leaflets per side with droop/twist/length variation",
+        "dead_skirt": "3-5 brown hanging dead fronds under the crown",
+        "coconuts": "1-2 clusters of oblong husk-textured nuts beneath the crown"
+      },
+      "alpha_mode": "none -- narrow geometry leaflets instead of alpha cards; no black billboard silhouettes possible",
+      "integration_note": "hero-corridor palm replacement: use at close/mid range where procedural fan palms and smeared scans were rejected; slight per-instance yaw/scale jitter is safe"
+    },
+    {
+      "output": "assets/models/environment/coconut_palm_pinnate_round9_b.glb",
+      "dimensions_m": [
+        5.379,
+        8.475,
+        5.015
+      ],
+      "ground_min_y_m": -0.00189,
+      "embedded_images": 4,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "shorter upright coconut palm variant for layered mid rows behind hero palms",
+      "generator": "original procedural pinnate coconut palm (tools/build_environment_round9_assets.py)",
+      "structure": {
+        "trunk": "curved tapered ringed cylinder with procedural leaf-scar bark texture, base root flare",
+        "crown": "12 live fronds, curved rachis, 13 stations, dozens of individual folded tapered leaflets per side with droop/twist/length variation",
+        "dead_skirt": "3-5 brown hanging dead fronds under the crown",
+        "coconuts": "1-2 clusters of oblong husk-textured nuts beneath the crown"
+      },
+      "alpha_mode": "none -- narrow geometry leaflets instead of alpha cards; no black billboard silhouettes possible",
+      "integration_note": "hero-corridor palm replacement: use at close/mid range where procedural fan palms and smeared scans were rejected; slight per-instance yaw/scale jitter is safe"
+    },
+    {
+      "output": "assets/models/environment/coconut_palm_pinnate_round9_c.glb",
+      "dimensions_m": [
+        5.699,
+        11.101,
+        5.613
+      ],
+      "ground_min_y_m": -0.00328,
+      "embedded_images": 4,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "tall strongly-leaning coconut palm for dramatic foreground/occluding composition edges",
+      "generator": "original procedural pinnate coconut palm (tools/build_environment_round9_assets.py)",
+      "structure": {
+        "trunk": "curved tapered ringed cylinder with procedural leaf-scar bark texture, base root flare",
+        "crown": "10 live fronds, curved rachis, 13 stations, dozens of individual folded tapered leaflets per side with droop/twist/length variation",
+        "dead_skirt": "3-5 brown hanging dead fronds under the crown",
+        "coconuts": "1-2 clusters of oblong husk-textured nuts beneath the crown"
+      },
+      "alpha_mode": "none -- narrow geometry leaflets instead of alpha cards; no black billboard silhouettes possible",
+      "integration_note": "hero-corridor palm replacement: use at close/mid range where procedural fan palms and smeared scans were rejected; slight per-instance yaw/scale jitter is safe"
+    }
+  ],
+  "round9_assets": [
+    {
+      "output": "assets/models/environment/banana_plant_round9_matte.glb",
+      "use": "close/mid banana replacement without glossy wax-paddle highlights",
+      "license": "CC0 1.0 / public domain (scan derivative)",
+      "validation": {
+        "geometry_preserved": true,
+        "material_fix": "roughness 0.92 baked, no runtime multiplier needed"
+      }
+    },
+    {
+      "output": "assets/models/environment/streetscape_asian_shophouse_row_round9_corrected.glb",
+      "use": "exposure-safe shophouse scan for dominant hero frontage without chalk clipping",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "geometry_preserved": true,
+        "images": 3
+      }
+    },
+    {
+      "output": "assets/models/environment/streetscape_indian_market_row_round9_corrected.glb",
+      "use": "exposure-safe market-row scan for dominant hero frontage",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "geometry_preserved": true,
+        "images": 3
+      }
+    },
+    {
+      "output": "assets/models/environment/railway_station_brick_round9_corrected.glb",
+      "use": "exposure-safe brick station scan for the washed-out railway shot",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "geometry_preserved": true,
+        "images": 3
+      }
+    },
+    {
+      "output": "assets/models/environment/railway_station_indian_round9_corrected.glb",
+      "use": "exposure-safe Indian station scan for Ja-Ela railway architecture",
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "geometry_preserved": true,
+        "images": 3
+      }
+    },
+    {
+      "output": "assets/models/environment/verge_continuous_cover_strip_round9.glb",
+      "dimensions_m": [
+        4.036,
+        0.767,
+        1.47
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 4,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "4m continuous verge cover for hero road/rail edges -- replaces blank red planes plus isolated billboard tufts",
+      "integration_note": "tile along the verge with the blend skin aligned to the shoulder; mix yaw 180 flips to break repetition; visual only, no collision"
+    },
+    {
+      "output": "assets/models/environment/grounded_grass_clump_round9.glb",
+      "dimensions_m": [
+        0.938,
+        0.564,
+        0.875
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "single compact grass clump with baked soil/root base -- grounding-safe filler for cracks, posts, curb edges"
+    },
+    {
+      "output": "assets/models/environment/asphalt_tar_seam_card_round9.glb",
+      "dimensions_m": [
+        4.0,
+        0.0,
+        0.5
+      ],
+      "ground_min_y_m": 0.004,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "4m horizontal tar-seam repair decal strip; lay along wheel tracks/road center joints",
+      "integration_note": "place millimetres above asphalt with restrained opacity; rotate/scale non-uniformly to break repetition; never cover lane-marking legibility"
+    },
+    {
+      "output": "assets/models/environment/asphalt_crack_patch_card_round9.glb",
+      "dimensions_m": [
+        1.6,
+        0.0,
+        1.6
+      ],
+      "ground_min_y_m": 0.004,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "branching crack decal for broken asphalt patches near shoulders and junctions",
+      "integration_note": "place millimetres above asphalt with restrained opacity; rotate/scale non-uniformly to break repetition; never cover lane-marking legibility"
+    },
+    {
+      "output": "assets/models/environment/oil_stain_cluster_card_round9.glb",
+      "dimensions_m": [
+        1.9,
+        0.0,
+        1.9
+      ],
+      "ground_min_y_m": 0.004,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "blotchy oil-stain cluster for bus-terminal bays, parking rows and lane centers",
+      "integration_note": "place millimetres above asphalt with restrained opacity; rotate/scale non-uniformly to break repetition; never cover lane-marking legibility"
+    },
+    {
+      "output": "assets/models/environment/terminal_clutter_cluster_round9.glb",
+      "dimensions_m": [
+        2.542,
+        0.86,
+        1.665
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 4,
+      "materials": 4,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "meaningful foreground clutter/occluder for the bus-terminal showcase; breaks blank concrete without entering parking lanes",
+      "integration_note": "place at showcase frame edges/terminal corners; one cluster per frame, not a repeating pattern"
+    },
+    {
+      "output": "assets/models/environment/window_reveal_shuttered_round9.glb",
+      "dimensions_m": [
+        1.665,
+        1.18,
+        0.469
+      ],
+      "ground_min_y_m": 0.5,
+      "embedded_images": 2,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "geometrically deep shuttered window module to apply on flat scan/procedural facades in hero frames",
+      "integration_note": "embed slightly into the facade plane; varies yaw/mirror per opening; plaster/wood tones may be tinted per building at integration"
+    },
+    {
+      "output": "assets/models/environment/drainpipe_segment_round9.glb",
+      "dimensions_m": [
+        0.09,
+        3.0,
+        0.311
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "3m drainpipe with wall brackets for vertical facade rhythm and grime-carrying detail"
+    },
+    {
+      "output": "assets/models/environment/catenary_cable_span_round9.glb",
+      "dimensions_m": [
+        8.005,
+        0.642,
+        0.084
+      ],
+      "ground_min_y_m": 4.76952,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "8m sagging overhead utility cable pair for street-spanning depth cues; scale/rotate per span at integration",
+      "integration_note": "endpoints sit at local y=0 plus the baked 5.4m offset; reposition node so endpoints meet poles/walls"
+    }
+  ],
+  "texture_inputs": [
+    {
+      "output": "assets/textures/world/palm_leaflet_vein_round9.png",
+      "size": [
+        128,
+        256
+      ],
+      "alpha_mean": 1.0,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/palm_leaflet_dead_round9.png",
+      "size": [
+        128,
+        256
+      ],
+      "alpha_mean": 1.0,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/palm_trunk_rings_round9.png",
+      "size": [
+        256,
+        256
+      ],
+      "alpha_mean": 1.0,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/coconut_husk_round9.png",
+      "size": [
+        128,
+        128
+      ],
+      "alpha_mean": 1.0,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/grass_clump_grounded_round9.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.388,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/verge_laterite_grass_blend_round9.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.8425,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/tar_seam_strip_round9.png",
+      "size": [
+        1024,
+        128
+      ],
+      "alpha_mean": 0.0855,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/asphalt_crack_branch_round9.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.0117,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/oil_stain_cluster_round9.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.066,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/wall_streak_grime_round9.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.0556,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/vehicle_contact_shadow_round9.png",
+      "size": [
+        1024,
+        512
+      ],
+      "alpha_mean": 0.0112,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/pedestrian_contact_shadow_round9.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.0014,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/train_bogie_contact_shadow_round9.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.0138,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    },
+    {
+      "output": "assets/textures/world/concrete_weathered_round9.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.9953,
+      "license": "procedural project-generated texture (CC0-compatible)"
+    }
+  ],
+  "integration_notes": [
+    "Use coconut_palm_pinnate_round9_* in close/mid hero corridors instead of procedural fan palms, alpha-card trees or smeared scan palms. Leaflets are narrow folded geometry: they cannot mip into black ribbons, and they carry baked vein gradients plus droop/twist/color variation. Distant silhouettes may still use cheaper assets.",
+    "The pinnate palms are high-detail (~10-20k tris). They are for hero corridors and occasional clusters, not kilometre-wide multimeshes; keep scan/procedural palms only as deep background.",
+    "banana_plant_round9_matte fixes glossy wax paddles through baked highlight compression plus material roughness 0.92. Do not apply runtime albedo multipliers.",
+    "streetscape/railway *_round9_corrected scan variants have white-clip knee compression and AO cavity baked in; prefer them over originals in washed-out hero frames (especially the railway shot) and push procedural rectangular masses behind them.",
+    "verge_continuous_cover_strip_round9 replaces blank red verge + isolated billboards with a continuous blend skin, grounded grass rows, litter and stones; tile with 180-degree flips and lateral jitter.",
+    "grounded_grass_clump_round9 has a baked soil/root base in the texture itself so single cards no longer float visually.",
+    "tar seam/crack/oil cards are thin horizontal BLEND decals for continuous asphalt microdetail; keep lane markings legible and do not cover them broadly.",
+    "terminal_clutter_cluster_round9 adds meaningful showcase foreground occluders (wheel stops, tire stack, drum, crate) for the blank concrete foreground; place at frame edges only.",
+    "window reveal/drainpipe/catenary pieces add the physical depth/grime cues missing on flat facades; instance with per-building variation.",
+    "Round-9 contact-shadow decals are erosion-noise-modulated replacements for the round-8 versions the critic called decal-like; use restrained opacity millimetres above receivers."
+  ],
+  "validation": {
+    "glb_bounds_grounding": "every generated GLB is checked non-empty and min_y >= -0.015m by the shared exporter",
+    "palm_alpha": "pinnate palms use zero alpha cards for foliage; leaf veins are opaque narrow-geometry surfaces",
+    "scan_variants": "geometry/accessors preserved bit-identically; only embedded diffuse/ORM/color image bytes and material roughness/doubleSided flags changed",
+    "embedded_pbr": "all procedural GLBs embed their generated textures; scan variants retain diffuse/normal/ORM embedded payloads"
+  }
+}
