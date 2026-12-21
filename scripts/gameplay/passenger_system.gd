@@ -382,7 +382,9 @@ func _add_passenger_contact_card(root: Node3D) -> void:
 	# scanned pedestrians grounded on the bright concrete/asphalt in GL mode.
 	if root == null or root.get_node_or_null("PassengerContactShadow") != null:
 		return
-	var path := "res://assets/models/environment/pedestrian_contact_shadow_card_round10.glb"
+	var path := "res://assets/models/environment/pedestrian_contact_shadow_card_round11.glb"
+	if not ResourceLoader.exists(path):
+		path = "res://assets/models/environment/pedestrian_contact_shadow_card_round10.glb"
 	if not ResourceLoader.exists(path):
 		path = "res://assets/models/environment/pedestrian_contact_shadow_card_round8.glb"
 	if not ResourceLoader.exists(path):
@@ -607,10 +609,14 @@ func _refresh_stop_scene() -> void:
 			if vendor != null:
 				_tune_scanned_pedestrian_materials(vendor)
 				var right_vec: Vector3 = (stop.get("right", Vector3.RIGHT) as Vector3).normalized()
-				# Outward from the left-side bay is negative road-right.  Put the vendor
-				# just behind the shelter line, facing back toward passengers/carriageway.
-				vendor.position = shelter - right_vec * 1.72 + fwd * 3.1
-				vendor.rotation.y = atan2(right_vec.x, right_vec.z)
+				# Outward from the left-side bay is negative road-right.  Keep the vendor
+				# behind the stall/shelter line and slightly down the frontage: close enough
+				# to read as a working tea seller, but never the huge perpendicular foreground
+				# mannequin that dominated earlier pickup evidence.
+				vendor.position = shelter - right_vec * 2.62 + fwd * 4.25
+				vendor.rotation.y = atan2(right_vec.x, right_vec.z) + 0.28
+				vendor.scale = Vector3.ONE * 0.94
+				_add_passenger_contact_card(vendor)
 				_waiting_group.add_child(vendor)
 				_vendor_figures.append(vendor)
 

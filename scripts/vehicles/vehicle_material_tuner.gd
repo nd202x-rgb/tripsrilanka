@@ -43,9 +43,13 @@ static func add_contact_shadow_card(parent: Node3D, length_m: float, width_m: fl
 		return
 	var bus_like: bool = length_m > 7.0
 	var path: String = "res://assets/models/environment/%s_round8.glb" % ("bus_contact_shadow_card" if bus_like else "vehicle_contact_shadow_card")
-	if not bus_like and ResourceLoader.exists("res://assets/models/environment/vehicle_contact_shadow_card_round10.glb"):
-		# The round-10 car card has eroded broken edges and localized tire-pressure
-		# occlusion; use it in preference to the broader round-8 footprint.
+	if not bus_like and ResourceLoader.exists("res://assets/models/environment/vehicle_contact_shadow_card_round11.glb"):
+		# The round-11 car card has receiver-grain breakup and pressure-point-dominant
+		# alpha, avoiding both the broad blob read and the too-clean contact edge.
+		path = "res://assets/models/environment/vehicle_contact_shadow_card_round11.glb"
+	elif not bus_like and ResourceLoader.exists("res://assets/models/environment/vehicle_contact_shadow_card_round10.glb"):
+		# Fallback: the round-10 car card has eroded broken edges and localized
+		# tire-pressure occlusion; use it in preference to the broader round-8 footprint.
 		path = "res://assets/models/environment/vehicle_contact_shadow_card_round10.glb"
 	if not ResourceLoader.exists(path):
 		path = "res://assets/models/environment/%s_round7.glb" % ("bus_contact_shadow_card" if bus_like else "vehicle_contact_shadow_card")
@@ -60,7 +64,7 @@ static func add_contact_shadow_card(parent: Node3D, length_m: float, width_m: fl
 	card.name = "VehicleContactShadow"
 	card.rotation.y = PI * 0.5
 	card.position.y = 0.043
-	var round10_car_card: bool = path.contains("round10")
+	var round10_car_card: bool = path.contains("round10") or path.contains("round11")
 	var nominal_len: float = 11.85 if bus_like else (2.8 if round10_car_card else 4.7)
 	var nominal_width: float = 2.58 if bus_like else (1.45 if round10_car_card else 2.02)
 	# Keep the alpha footprint slightly inside the body outline so it reads as

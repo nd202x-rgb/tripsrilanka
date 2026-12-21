@@ -477,7 +477,9 @@ func _add_train_contact_strips(train_part: Node3D) -> void:
 	# painted cast shadow these narrow procedural alpha strips stay centred on
 	# the two wheel lines and move with the train, grounding bogies in the GL
 	# renderer where screen-space AO is unavailable.
-	var path := "res://assets/models/environment/train_bogie_contact_shadow_strip_round8.glb"
+	var path := "res://assets/models/environment/train_wheel_contact_shadow_card_round11.glb"
+	if not ResourceLoader.exists(path):
+		path = "res://assets/models/environment/train_bogie_contact_shadow_strip_round8.glb"
 	if not ResourceLoader.exists(path):
 		path = "res://assets/models/environment/train_wheel_contact_shadow_strip_round7.glb"
 	if train_part == null or not ResourceLoader.exists(path):
@@ -497,15 +499,48 @@ func _add_train_contact_strips(train_part: Node3D) -> void:
 
 
 func _apply_detailed_train_readability(node: Node, is_locomotive: bool) -> void:
-	# Round-8 train GLBs already bake exposure-safe body textures, dielectric
-	# blue-grey glazing, lamps and screens into separate glTF materials.  The
-	# former runtime lifted-albedo/emission substitution is therefore intentionally
-	# disabled for the locomotive: it could not distinguish body from glass and
-	# produced blown paper-white cab windows.  Only the metro cars retain the tiny
-	# importer-loss bounce correction below.
-	if is_locomotive:
+	# Round-11 train GLBs bake the exposure-safe weathered albedo, roughness,
+	# glazing, panel/underbody grime and dielectric response directly into the
+	# assets.  In particular the old metro-car emissive bounce is no longer
+	# reintroduced here: it washed pale sidewalls into flat extrusions under the
+	# sunset rig and fought the corrected scan materials.
+	if is_locomotive or node == null or node.get_node_or_null("MetroPanelReadability") != null:
 		return
-	_apply_metro_car_bounce_recursive(node)
+	# The metro scan's large pale side island is physically plausible paint, but
+	# at the crossing camera distance its true panel gaps minify away in GL.  Add
+	# very thin physical seam/grime geometry rather than multiplying the corrected
+	# scan albedo: these are the recessed panel joints and lower dirt receiver
+	# that a real welded passenger car exterior visibly has.
+	var detail_root := Node3D.new()
+	detail_root.name = "MetroPanelReadability"
+	var seam_mat := StandardMaterial3D.new()
+	seam_mat.albedo_color = Color(0.075, 0.070, 0.062, 1.0)
+	seam_mat.roughness = 0.90
+	seam_mat.metallic = 0.0
+	var grime_mat := StandardMaterial3D.new()
+	grime_mat.albedo_color = Color(0.115, 0.095, 0.068, 0.34)
+	grime_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	grime_mat.roughness = 0.96
+	grime_mat.metallic = 0.0
+	for side_x: float in [-1.431, 1.431]:
+		for y_spec: Array in [[1.035, 0.020], [2.905, 0.016]]:
+			var seam := MeshInstance3D.new()
+			var seam_mesh := BoxMesh.new()
+			seam_mesh.size = Vector3(0.012, float(y_spec[1]), 18.25)
+			seam.mesh = seam_mesh
+			seam.material_override = seam_mat
+			seam.position = Vector3(side_x, float(y_spec[0]), 0.0)
+			detail_root.add_child(seam)
+		var grime := MeshInstance3D.new()
+		var grime_mesh := BoxMesh.new()
+		# Broken visually by the bogies/underframe already present in the scan;
+		# its low alpha and narrow height prevent a painted black band read.
+		grime_mesh.size = Vector3(0.010, 0.115, 17.65)
+		grime.mesh = grime_mesh
+		grime.material_override = grime_mat
+		grime.position = Vector3(side_x, 0.735, 0.0)
+		detail_root.add_child(grime)
+	node.add_child(detail_root)
 
 
 func _apply_metro_car_bounce_recursive(node: Node) -> void:

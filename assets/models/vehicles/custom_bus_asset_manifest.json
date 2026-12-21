@@ -70,6 +70,22 @@
     "destination-board artwork uses a wide aspect-correct 1536px canvas, larger high-contrast route numerals/English text, brighter trilingual lettering and a less destructive LED dot mask for 720p legibility without bloom",
     "repeating pale vertical UV/panel artifacts in the procedural livery atlas and micro-normal grooves are substantially reduced; seams/rivets are subtler and less cadence-perfect"
   ],
+  "round10_visual_work": [
+    "upper donor-scan sidewall primer/paint texels are rethemed with luminance-following colour so the repeating pale vertical scan banding no longer floats above the red, silver-blue or green liveries",
+    "texture-only passenger cloth, skin, plates and trim retain dielectric scalar material factors instead of being forced through the opaque catch-all metal/roughness correction",
+    "seated occupants use original procedural cloth weave/skin-grain textures, object-space UVs and rounded overlapping torso/shoulder/neck volumes for readable non-capsule material separation"
+  ],
+  "round11_visual_work": [
+    "duplicated generic curved-coach front lamp clusters are removed from the playable Lanka shells; the retained compatibility light nodes are small optical cores rather than broad emissive rectangles",
+    "quad round headlamps are rebuilt as recessed stamped buckets, rubber lips, concentric reflector rings, warm bulbs and correctly forward-convex fluted clear lenses",
+    "layered scan/reflection/sash glazing opacity is reduced toward dielectric solar glass so seats, grab poles, cabin depth and occupants are visibly parallaxed instead of a uniform black sheet",
+    "tires, wheel tubs, arch moldings and door edge seals use original procedural tread/sidewall scuff/road-dust rubber textures with object/cylindrical UVs rather than flat black plastic",
+    "animated sliding doors sit on the actual outer scan/vinyl sheet metal and carry parented grab handles, latch plates, rubber edge seals and yellow step nosing while preserving Door_Front/Door_Rear node names and motion",
+    "passenger-side livery vinyl is split around both sliding-door apertures so the moving leaves are never hidden by a static opaque decal plane",
+    "crumpled photogrammetry around the front-left door/window corner is excised and replaced by the manufactured door, sash, valance and continuous body-colour cant-rail layers",
+    "the crowned roof edge rolls down to meet that cant rail, and thin-sheet normals are no longer cancelled by duplicate reversed triangles, eliminating floating dark strip/roof-rack artifacts without reintroducing curved-coach roof pods",
+    "painted sheet metal is now dielectric (low metallicness) and carries standards-based KHR_materials_clearcoat metadata where supported, avoiding metallic-plastic scalar hacks"
+  ],
   "upright_lanka_shells": {
     "silver_arrow_bus": {
       "source_file": "indian-state-transport-bus.glb",
@@ -136,19 +152,22 @@
           ]
         ],
         "side_window_faces_removed": 2189,
-        "removed_face_count": 11078,
+        "front_left_crumpled_scan_scar_faces_removed": 573,
+        "upper_cant_rail_crumpled_scan_faces_removed": 413,
+        "front_cap_crumpled_scan_faces_removed": 444,
+        "removed_face_count": 12508,
         "wheel_component_face_removals": 1875,
         "roof_cargo_faces_removed_for_lanka_service_silhouette": 8528
       },
       "verification": {
-        "upper_sidewall_pale_texels_rethemed": 79151,
+        "upper_sidewall_pale_texels_rethemed": 0,
         "extents_xyz": [
-          2.4222,
-          2.6356,
-          10.3
+          2.3553,
+          2.6343,
+          9.9826
         ],
         "min_y": 0.0644,
-        "faces": 4390
+        "faces": 2960
       }
     },
     "emerald_express_bus": {
@@ -216,19 +235,22 @@
           ]
         ],
         "side_window_faces_removed": 2189,
-        "removed_face_count": 11078,
+        "front_left_crumpled_scan_scar_faces_removed": 573,
+        "upper_cant_rail_crumpled_scan_faces_removed": 413,
+        "front_cap_crumpled_scan_faces_removed": 444,
+        "removed_face_count": 12508,
         "wheel_component_face_removals": 1875,
         "roof_cargo_faces_removed_for_lanka_service_silhouette": 8528
       },
       "verification": {
-        "upper_sidewall_pale_texels_rethemed": 77564,
+        "upper_sidewall_pale_texels_rethemed": 0,
         "extents_xyz": [
-          2.4222,
-          2.6356,
-          10.3
+          2.3553,
+          2.6343,
+          9.9826
         ],
         "min_y": 0.0644,
-        "faces": 4390
+        "faces": 2960
       }
     },
     "crimson_royal_bus": {
@@ -296,69 +318,67 @@
           ]
         ],
         "side_window_faces_removed": 2189,
-        "removed_face_count": 11078,
+        "front_left_crumpled_scan_scar_faces_removed": 573,
+        "upper_cant_rail_crumpled_scan_faces_removed": 413,
+        "front_cap_crumpled_scan_faces_removed": 444,
+        "removed_face_count": 12508,
         "wheel_component_face_removals": 1875,
         "roof_cargo_faces_removed_for_lanka_service_silhouette": 8528
       },
       "verification": {
-        "upper_sidewall_pale_texels_rethemed": 63147,
+        "upper_sidewall_pale_texels_rethemed": 0,
         "extents_xyz": [
-          2.4222,
-          2.6356,
-          10.3
+          2.3553,
+          2.6343,
+          9.9826
         ],
         "min_y": 0.0644,
-        "faces": 4390
+        "faces": 2960
       }
     }
   },
   "outputs": {
     "assets/models/vehicles/silver_arrow_bus.glb": {
-      "sha256": "508ef1f8d2f86d10ad2e2c1deb2245f3a4dad448a9f7dd3c368a17f0f5657de4",
-      "bytes": 5640432,
+      "sha256": "e92ddecfb5b009ce65c5e88d4994b615e350dfcf8850152e50ce07818aab7c4e",
+      "bytes": 5866696,
       "theme": "silver_arrow_bus",
       "forward_plus_validation": {
-        "normal_primitives": 139,
-        "tangent_primitives": 139,
-        "primitive_count": 139,
+        "normal_primitives": 147,
+        "tangent_primitives": 147,
+        "primitive_count": 147,
         "required_nodes_present": true,
         "upright_lanka_shell_present": true,
         "rejected_curved_coach_shell_present": false,
-        "image_count": 34
+        "image_count": 35
       }
     },
     "assets/models/vehicles/emerald_express_bus.glb": {
-      "sha256": "0ee5898f1f105053c0d8f377f1675590c05211d11fb26583a6dbe08db42d7525",
-      "bytes": 5777920,
+      "sha256": "7808a4d24ed530f28b3a55f5d06b74e1f4f327c01893e21a168d97894aabf7d8",
+      "bytes": 5944996,
       "theme": "emerald_express_bus",
       "forward_plus_validation": {
-        "normal_primitives": 153,
-        "tangent_primitives": 153,
-        "primitive_count": 153,
+        "normal_primitives": 161,
+        "tangent_primitives": 161,
+        "primitive_count": 161,
         "required_nodes_present": true,
         "upright_lanka_shell_present": true,
         "rejected_curved_coach_shell_present": false,
-        "image_count": 39
+        "image_count": 40
       }
     },
     "assets/models/vehicles/crimson_royal_bus.glb": {
-      "sha256": "7c8fbae64d2c5d3b2588f1244ac4962e7bec69da1e599db76ee1033351c0787a",
-      "bytes": 5545564,
+      "sha256": "0097929a43fdd35ac7008ab0e5e7fa430188665029d4b71a839c5344f893d73a",
+      "bytes": 5767880,
       "theme": "crimson_royal_bus",
       "forward_plus_validation": {
-        "normal_primitives": 139,
-        "tangent_primitives": 139,
-        "primitive_count": 139,
+        "normal_primitives": 147,
+        "tangent_primitives": 147,
+        "primitive_count": 147,
         "required_nodes_present": true,
         "upright_lanka_shell_present": true,
         "rejected_curved_coach_shell_present": false,
-        "image_count": 34
+        "image_count": 35
       }
     }
-  },
-  "round10_visual_work": [
-    "upper donor-scan sidewall primer/paint texels are rethemed with luminance-following colour so the repeating pale vertical scan banding no longer floats above the red, silver-blue or green liveries",
-    "texture-only passenger cloth, skin, plates and trim retain dielectric scalar material factors instead of being forced through the opaque catch-all metal/roughness correction",
-    "seated occupants use original procedural cloth weave/skin-grain textures, object-space UVs and rounded overlapping torso/shoulder/neck volumes for readable non-capsule material separation"
-  ]
+  }
 }

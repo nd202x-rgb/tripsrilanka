@@ -2,7 +2,9 @@
   "generator": "tools/build_train_assets.py",
   "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest wheel vertex at Y=0",
   "license_summary": "Inputs are tevy.dev CC0/public-domain LOD0 train models, staged in dequantized form.",
-  "texture_note": "KTX2/BasisU source textures are decoded once at build time into PNG derivatives so exposure-safe albedo/roughness correction can be baked into the runtime GLB; geometry, pivots and hierarchy remain byte-identical.",
+  "texture_note": "KTX2/BasisU source textures are freshly decoded through an isolated temporary Godot import at build time into PNG derivatives so exposure-safe albedo/roughness correction is deterministic rather than compounding across reimports; geometry, pivots and hierarchy remain byte-identical.",
+  "round10_material_work": "mean-preserving side-panel weathering, stronger bogie/roof grime contrast, high-pass paint detail recovery, roughness variation and reinforced normal-map response baked for railway-camera readability",
+  "round11_material_work": "scan-normal-derived panel/door/bogie crevice occlusion baked into albedo and ORM, warm oily seam residue, reinforced authored normal relief, restrained patchy clearcoat response and continued exposure-safe paint weathering",
   "outputs": {
     "assets/models/train/diesel_locomotive.glb": {
       "kind": "detailed grimy diesel locomotive LOD0",
@@ -21,7 +23,7 @@
         "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
       },
       "verification": {
-        "bytes": 10880608,
+        "bytes": 10292788,
         "extents_xyz": [
           3.3791,
           4.6602,
@@ -60,7 +62,7 @@
         "texture_derivative": "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"
       },
       "verification": {
-        "bytes": 10246604,
+        "bytes": 9794320,
         "extents_xyz": [
           2.8387,
           3.88,
@@ -82,6 +84,5 @@
         "door_nodes": 48
       }
     }
-  },
-  "round10_material_work": "mean-preserving side-panel weathering, stronger bogie/roof grime contrast, high-pass paint detail recovery, roughness variation and reinforced normal-map response baked for railway-camera readability"
+  }
 }

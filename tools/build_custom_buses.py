@@ -154,8 +154,10 @@ THEMES = [
         accent2=(0, 142, 210),
         accent3=(238, 244, 246),
         roof=(190, 199, 205),
-        metallic=0.16,
-        roughness=0.34,
+        # Real painted sheet metal is dielectric; round-11 uses low metallic
+        # plus the glTF clearcoat extension instead of colored-metal plastic.
+        metallic=0.035,
+        roughness=0.30,
         led_colors=((255, 190, 34), (240, 244, 238)),
     ),
     BusTheme(
@@ -173,8 +175,8 @@ THEMES = [
         accent2=(198, 32, 104),
         accent3=(0, 174, 196),
         roof=(12, 88, 56),
-        metallic=0.34,
-        roughness=0.18,
+        metallic=0.045,
+        roughness=0.22,
         led_colors=((108, 255, 52), (220, 60, 255)),
     ),
     BusTheme(
@@ -192,8 +194,8 @@ THEMES = [
         accent2=(238, 216, 150),
         accent3=(238, 238, 226),
         roof=(132, 16, 22),
-        metallic=0.24,
-        roughness=0.31,
+        metallic=0.04,
+        roughness=0.32,
         led_colors=((255, 190, 34), (255, 68, 28)),
     ),
 ]
@@ -812,6 +814,65 @@ def _procedural_skin_texture(seed: int, size: int = 192) -> Image.Image:
     return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
 
 
+def _procedural_rubber_texture(seed: int = 11811, size: int = 256) -> Image.Image:
+    """Original dark tire/weatherseal rubber with tread, scuff and road-dust grain.
+
+    Solid black rubber was one of the remaining flat plastic reads.  This small
+    deterministic texture is intentionally low contrast so it never becomes a
+    poster pattern, but it supplies circumferential tread variation, sidewall
+    scuffing and warm dust at close road-level evidence distances.
+    """
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    u = xx / float(size - 1)
+    v = yy / float(size - 1)
+    arr = np.zeros((size, size, 3), dtype=np.float32)
+    arr[:, :, :] = np.asarray((25, 27, 30), dtype=np.float32)[None, None, :]
+
+    # Circumferential tread/carcass grooves run along U; the central tread zone
+    # is slightly rougher and lighter than the sidewalls, with a chevron-like
+    # bias rhythm rather than perfectly smooth cylindrical blackness.
+    groove = np.sin(u * math.pi * 72.0) * 1.9 + np.sin(u * math.pi * 23.0 + v * 7.0) * 1.25
+    chevron = np.sin((u * 18.0 + np.abs(v - .5) * 7.5) * math.pi * 2.0)
+    tread_zone = np.clip(1.0 - np.abs(v - .5) / .34, 0.0, 1.0)
+    fibre = rng.normal(0.0, 1.0, (size, size)).astype(np.float32)
+    broad_src = rng.normal(0.0, 1.0, (24, 24)).astype(np.float32)
+    broad_img = Image.fromarray(np.clip(broad_src * 18 + 128, 0, 255).astype(np.uint8), "L").resize((size, size), Image.Resampling.BILINEAR)
+    broad = (np.asarray(broad_img).astype(np.float32) - 128.0) / 18.0
+    arr += (groove + chevron * tread_zone * 2.3 + fibre * 1.9 + broad * 3.2)[:, :, None]
+
+    # Warm laterite/asphalt dust concentrated on sidewall edges and irregular
+    # patches.  It stays brown-grey rather than pale orange.
+    sidewall = np.clip((np.abs(v - .5) - .26) / .24, 0.0, 1.0)
+    dust_alpha = sidewall * np.clip(.19 + broad * .08 + fibre * .025, 0.0, .28)
+    dust = np.array((72, 59, 43), dtype=np.float32)
+    arr = arr * (1.0 - dust_alpha[:, :, None]) + dust[None, None, :] * dust_alpha[:, :, None]
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    return img.filter(ImageFilter.UnsharpMask(radius=.8, percent=20, threshold=3))
+
+
+def _apply_wheel_rubber_uv(mesh: trimesh.Trimesh, mat: object) -> trimesh.Trimesh:
+    """Project tire texture around the local X-axle wheel instead of one texel."""
+    vv = np.asarray(mesh.vertices)
+    angle = np.arctan2(vv[:, 2], vv[:, 1]) / math.tau
+    u = np.mod(angle, 1.0)
+    # Across-tire V uses local X with a small radial component so sidewall and
+    # tread blocks do not all sample the same row of the rubber texture.
+    radial = np.sqrt(vv[:, 1] ** 2 + vv[:, 2] ** 2)
+    v = np.clip((vv[:, 0] + .18) / .36 + (radial - .34) * .18, 0.0, 1.0)
+    mesh.visual = TextureVisuals(uv=np.stack([u, v], axis=1).astype(np.float32), material=mat)
+    return mesh
+
+
+def _apply_object_noise_uv(mesh: trimesh.Trimesh, mat: object, scale: float = 1.35) -> trimesh.Trimesh:
+    """Simple repeating object-space UVs for rubber weatherstrip/arch pieces."""
+    vv = np.asarray(mesh.vertices)
+    uv = np.stack([vv[:, 2] * scale, vv[:, 1] * scale + vv[:, 0] * .23], axis=1)
+    uv = np.mod(uv, 1.0).astype(np.float32)
+    mesh.visual = TextureVisuals(uv=uv, material=mat)
+    return mesh
+
+
 def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, object]:
     m = {}
     m["livery"] = make_pbr_mat("BusLivery", image=tex["livery"], metallic=theme.metallic, roughness=theme.roughness)
@@ -831,18 +892,22 @@ def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, 
     m["black"] = make_pbr_mat("BlackRubber", rgba=(24, 26, 30, 255), metallic=0.04, roughness=0.84)
     m["chassis"] = make_pbr_mat("ChassisDark", rgba=(30, 34, 40, 255), metallic=0.35, roughness=0.72)
     glass_rgb = (28, 64, 84, 128) if theme.key == "silver_arrow_bus" else ((28, 82, 72, 126) if theme.key == "emerald_express_bus" else (66, 30, 34, 126))
-    m["glass"] = make_pbr_mat("PrivacyTintedGlass", rgba=glass_rgb, metallic=0.16, roughness=0.045, alpha_mode="BLEND", double_sided=True)
+    # Round-11: the layered scan glass/reflection/sash stack had become nearly
+    # opaque.  Keep solar tint physically dark but low enough in alpha for the
+    # manufactured seats, grab poles and occupants to provide real parallax.
+    glass_rgb = (glass_rgb[0], glass_rgb[1], glass_rgb[2], 88)
+    m["glass"] = make_pbr_mat("PrivacyTintedGlass", rgba=glass_rgb, metallic=0.0, roughness=0.038, alpha_mode="BLEND", double_sided=True)
     if "side_window_reflection" in tex:
         m["side_window_glass"] = make_pbr_mat(
             "IndividualSashDuskGlass",
-            rgba=(255, 255, 255, 112),
+            rgba=(255, 255, 255, 62),
             image=tex["side_window_reflection"],
             metallic=0.0,
             roughness=0.035,
             alpha_mode="BLEND",
             double_sided=True,
         )
-    m["rear_glass"] = make_pbr_mat("RearSmokedGlass", rgba=(9, 22, 30, 154), metallic=0.30, roughness=0.065, alpha_mode="BLEND", double_sided=True)
+    m["rear_glass"] = make_pbr_mat("RearSmokedGlass", rgba=(9, 22, 30, 112), metallic=0.0, roughness=0.055, alpha_mode="BLEND", double_sided=True)
     m["headlight"] = make_pbr_mat("HeadlightEmissive", rgba=(255, 250, 226, 255), metallic=0.1, roughness=0.12, emissive_factor=[0.95, 0.9, 0.72])
     m["amber"] = make_pbr_mat("AmberLamp", rgba=(255, 166, 18, 255), metallic=0.1, roughness=0.2, emissive_factor=[0.9, 0.43, 0.03])
     m["tail"] = make_pbr_mat("RedTaillight", rgba=(232, 20, 28, 255), metallic=0.1, roughness=0.2, emissive_factor=[0.9, 0.05, 0.04])
@@ -858,7 +923,9 @@ def create_materials(theme: BusTheme, tex: dict[str, Image.Image]) -> dict[str, 
     a2 = [v / 255 for v in theme.accent2]
     m["neon"] = make_pbr_mat("ThemeNeon", rgba=theme.accent + (255,), roughness=0.2, emissive_factor=a)
     m["neon2"] = make_pbr_mat("ThemeNeonSecondary", rgba=theme.accent2 + (255,), roughness=0.2, emissive_factor=a2)
-    m["tire"] = make_pbr_mat("TireRubber", rgba=(24, 26, 30, 255), roughness=0.86)
+    rubber_tex = _procedural_rubber_texture(theme.seed + 118)
+    m["tire"] = make_pbr_mat("TireRubber", image=rubber_tex, metallic=0.0, roughness=0.88)
+    m["wheel_arch_rubber"] = make_pbr_mat("WheelArchWeatheredRubber", image=rubber_tex, metallic=0.0, roughness=0.92)
     m["rim"] = make_pbr_mat("PolishedWheelRim", rgba=(226, 232, 238, 255), metallic=0.58, roughness=0.30)
     hub_col = theme.accent2 if theme.key != "crimson_royal_bus" else (150, 88, 10)
     m["hub"] = make_pbr_mat("PaintedWheelHub", rgba=hub_col + (255,), metallic=0.65, roughness=0.3)
@@ -1617,7 +1684,17 @@ def _normalized_cc0_city_bus() -> tuple[trimesh.Scene, dict[str, object]]:
 
 
 def _double_sided_faces(faces: list[list[int]]) -> list[list[int]]:
-    return faces + [list(reversed(f)) for f in faces]
+    """Return thin-sheet faces without destructive duplicate winding.
+
+    Historically this helper appended reversed triangles sharing the same
+    vertices.  That made the geometry visible from both sides but also made
+    trimesh's averaged vertex normals cancel almost exactly to zero, so large
+    vinyl/roof/glass sheets shaded as dark blue-grey pasted cards in GL.  Thin
+    manufactured sheets now rely on glTF doubleSided material flags instead;
+    their single geometric winding preserves valid vertex normals and correct
+    paint/glass highlight response.
+    """
+    return faces
 
 
 def _side_band(side: float, x: float, points: list[tuple[float, float]], width: float) -> trimesh.Trimesh:
@@ -1659,17 +1736,17 @@ def _uv_side_decal(mesh: trimesh.Trimesh, mat: object, z_min: float, z_max: floa
 
 def _livery_skin_with_arch_cutouts(side: float, x: float, z_min: float, z_max: float, y_top: float,
                                     wheel_zs: list[float], mat: object, flip_u: bool) -> trimesh.Trimesh:
-    """Zero-thickness vinyl wrap whose lower edge curves around wheel arches.
+    """Zero-thickness vinyl wrap with real wheel-arch and door interruptions.
 
-    A rectangular wrap is visually convenient but physically wrong: it covers
-    the detailed CC0 wheel wells and makes the bus look like a floating shell.
-    This triangulated z/y sheet follows a circular arch contour, exposing the
-    detailed tire/rim geometry while preserving the original procedural livery
-    artwork as a paint/vinyl layer.
+    The sheet samples one continuous global livery UV range, but on the Sri
+    Lankan passenger/left side it is generated as separate manufactured skin
+    sections around the two sliding-door apertures.  Round-10 and earlier
+    bridged the doors with an opaque decal plane, hiding the moving panels even
+    when their rig animation was correct.  Splitting the sheet preserves the
+    artwork registration while allowing the parented Door_Front/Door_Rear panels
+    and their hardware to remain the visible exterior surface.
     """
-    zs = np.linspace(z_min, z_max, 121)
-    verts: list[list[float]] = []
-    uv: list[list[float]] = []
+
     default_bottom = .60
     # Arch openings follow the rig-contract 0.50 m wheel radius / 0.50 m hub
     # height.  Keep the opening close to the tire: real bus wheel arches leave
@@ -1677,27 +1754,50 @@ def _livery_skin_with_arch_cutouts(side: float, x: float, z_min: float, z_max: f
     # much black inner closure and make the wheel read as a pasted-on disc.
     arch_radius = .615
     wheel_center_y = .50
-    for zz in zs:
-        y_bottom = default_bottom
-        for wz in wheel_zs:
-            dz = abs(float(zz) - wz)
-            if dz < arch_radius:
-                arch_y = wheel_center_y + math.sqrt(arch_radius * arch_radius - dz * dz) + .018
-                y_bottom = max(y_bottom, arch_y)
-        for yy in (y_bottom, y_top):
-            verts.append([side * x, yy, float(zz)])
-            u = (float(zz) - z_min) / (z_max - z_min)
-            if flip_u:
-                u = 1.0 - u
-            # Sample the bold middle/lower portion of the 2048px livery atlas.
-            v = .43 + (yy - .52) / 1.36 * .52
-            uv.append([u, v])
-    faces = []
-    for i in range(len(zs) - 1):
-        a = i * 2; faces += [[a, a + 1, a + 3], [a, a + 3, a + 2]]
-    mesh = trimesh.Trimesh(np.array(verts), np.array(_double_sided_faces(faces)), process=False)
-    mesh.visual = TextureVisuals(uv=np.array(uv, dtype=np.float32), material=mat)
-    return mesh
+
+    if side < 0.0:
+        # Margins tuck a few centimetres beneath the fixed rubber/door frames;
+        # the animated panels cover the remainder when closed.
+        # Omit the tiny strip ahead of the front door: the manufactured nose
+        # patch below covers that narrow corner without a floating decal shard.
+        z_sections = [(-3.66, .48), (1.49, z_max)]
+    else:
+        z_sections = [(z_min, z_max)]
+
+    pieces: list[trimesh.Trimesh] = []
+    for section_z0, section_z1 in z_sections:
+        if section_z1 - section_z0 < .035:
+            continue
+        sample_count = max(4, int(round(121 * (section_z1 - section_z0) / max(1e-6, z_max - z_min))))
+        zs = np.linspace(section_z0, section_z1, sample_count)
+        verts: list[list[float]] = []
+        uv: list[list[float]] = []
+        for zz in zs:
+            y_bottom = default_bottom
+            for wz in wheel_zs:
+                dz = abs(float(zz) - wz)
+                if dz < arch_radius:
+                    arch_y = wheel_center_y + math.sqrt(arch_radius * arch_radius - dz * dz) + .018
+                    y_bottom = max(y_bottom, arch_y)
+            for yy in (y_bottom, y_top):
+                verts.append([side * x, yy, float(zz)])
+                # Global longitudinal UV registration is intentional: splitting
+                # the mesh must not rescale the procedural livery artwork.
+                u = (float(zz) - z_min) / (z_max - z_min)
+                if flip_u:
+                    u = 1.0 - u
+                # Sample the bold middle/lower portion of the 2048px livery atlas.
+                v = .43 + (yy - .52) / 1.36 * .52
+                uv.append([u, v])
+        faces = []
+        for i in range(len(zs) - 1):
+            a = i * 2; faces += [[a, a + 1, a + 3], [a, a + 3, a + 2]]
+        mesh = trimesh.Trimesh(np.array(verts), np.array(_double_sided_faces(faces)), process=False)
+        mesh.visual = TextureVisuals(uv=np.array(uv, dtype=np.float32), material=mat)
+        pieces.append(mesh)
+    if len(pieces) == 1:
+        return pieces[0]
+    return trimesh.util.concatenate(pieces)
 
 
 def _sin_side_band(side: float, x: float, z0: float, z1: float, base_y: float, amp: float, phase: float,
@@ -1760,7 +1860,7 @@ def _add_detailed_wheel_hardware(scene: trimesh.Scene, meta: dict[str, object], 
             vent = _x_axis_cylinder(.026, .010, 12)
             vent.apply_translation([face_x + sign * .018, math.cos(a + math.pi / 8.0) * .136, math.sin(a + math.pi / 8.0) * .136])
             rubber_parts.append(vent)
-        scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(rubber_parts), mats["tire"]),
+        scene.add_geometry(_apply_wheel_rubber_uv(trimesh.util.concatenate(rubber_parts), mats["tire"]),
                            node_name=f"{wname}_Treaded_Tire_Overlay", geom_name=f"{wname}_treaded_tire_overlay",
                            parent_node_name=wname)
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(metal_parts), mats["rim"]),
@@ -2003,7 +2103,7 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
         x_in = x_out - sign * .46
         tub_parts.append(well_tub(x_in, x_out, wz))
         tub_parts.append(well_disc(x_in, wz))
-    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(tub_parts), mats["black"]), node_name="Wheel_Well_Inner_Tubs")
+    scene.add_geometry(_apply_object_noise_uv(trimesh.util.concatenate(tub_parts), mats["wheel_arch_rubber"], 1.55), node_name="Wheel_Well_Inner_Tubs")
 
     # Substantial rubber arch eyebrows precisely tracking the rig-contract
     # wheel positions and the vinyl arch cutout contour.
@@ -2018,23 +2118,46 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
                 pts.append(np.array([x, .50 + math.sin(a) * arch_r, wz + math.cos(a) * arch_r]))
             for p0, p1 in zip(pts[:-1], pts[1:]):
                 arch_parts.append(make_cylinder_between(p0, p1, .042, 8))
-    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(arch_parts), mats["black"]), node_name="Wheel_Arch_Rubber_Moldings")
+    scene.add_geometry(_apply_object_noise_uv(trimesh.util.concatenate(arch_parts), mats["wheel_arch_rubber"], 2.2), node_name="Wheel_Arch_Rubber_Moldings")
 
     # Left/passenger-side compatibility door panels, kept slim and aligned to
     # the underlying detailed city-bus door apertures.
     for door_name, z0, z1 in (("Door_Front", -4.54, -3.76), ("Door_Rear", .58, 1.38)):
         zc, zl = (z0 + z1) * .5, z1 - z0
+        # The hybrid scan/vinyl exterior is wider than the legacy donor glass
+        # plane.  Round-11 puts the moving door leaf on that actual outer sheet
+        # metal instead of burying it behind the wrap, while retaining the
+        # unchanged Door_* node names and VehicleController translation vectors.
+        door_plane_x = max(side_x + .050, LANKA_SCAN_PAINT_SIDE_X + .010)
         door = trimesh.util.concatenate([
-            make_chamfered_box(-side_x, 1.18, zc, .035, 1.15, zl, .018),
-            make_box(-side_x, 2.12, z0 + .035, .045, .86, .055),
-            make_box(-side_x, 2.12, z1 - .035, .045, .86, .055),
-            make_box(-side_x, 2.55, zc, .045, .045, zl),
+            make_chamfered_box(-door_plane_x, 1.18, zc, .035, 1.15, zl, .018),
+            make_box(-door_plane_x, 2.12, z0 + .035, .045, .86, .055),
+            make_box(-door_plane_x, 2.12, z1 - .035, .045, .86, .055),
+            make_box(-door_plane_x, 2.55, zc, .045, .045, zl),
         ])
         scene.add_geometry(apply_side_livery_uv(door, mats["livery"], flip_u=False), node_name=door_name)
         scene.add_geometry(apply_solid_mat(trimesh.util.concatenate([
-            make_box(-side_x + .055, .49, zc, .17, .045, zl - .08),
-            make_box(-side_x - .035, .65, zc, .17, .045, zl - .08),
+            make_box(-door_plane_x + .065, .49, zc, .17, .045, zl - .08),
+            make_box(-door_plane_x + .205, .65, zc, .17, .045, zl - .08),
         ]), mats["floor"]), node_name=f"{door_name}_Steps")
+
+        # Round-11 manufactured door hardware.  The grab rail, black edge seal,
+        # latch plate and yellow step nosing are parented to the animated door
+        # node so they travel with VehicleController's preserved sliding rig.
+        x_outer = -door_plane_x - .052
+        moving_hardware = trimesh.util.concatenate([
+            make_cylinder_between(np.array([x_outer, .82, z1 - .17]), np.array([x_outer, 1.78, z1 - .17]), .014, 10),
+            make_cylinder_between(np.array([x_outer, 1.72, z1 - .17]), np.array([x_outer, 1.72, z1 - .36]), .012, 8),
+            make_box(x_outer + .006, 1.30, z1 - .075, .018, .18, .050),
+        ])
+        scene.add_geometry(apply_solid_mat(moving_hardware, mats["alu"]), node_name=f"{door_name}_Moving_Grab_Handle", parent_node_name=door_name)
+        edge_seal = trimesh.util.concatenate([
+            make_box(x_outer + .018, 1.73, z0 + .025, .018, 1.72, .038),
+            make_box(x_outer + .018, 1.73, z1 - .025, .018, 1.72, .038),
+        ])
+        scene.add_geometry(_apply_object_noise_uv(edge_seal, mats["wheel_arch_rubber"], 2.5), node_name=f"{door_name}_Moving_Rubber_Edge_Seals", parent_node_name=door_name)
+        step_nosing = make_box(x_outer, .695, zc, .030, .025, zl - .13)
+        scene.add_geometry(apply_solid_mat(step_nosing, mats["amber"]), node_name=f"{door_name}_Yellow_Step_Nosing", parent_node_name=door_name)
 
     # LED destination board: a genuine raised housing plus texture-mapped
     # emissive face, positioned above the detailed CC0 windscreen.
@@ -2047,15 +2170,28 @@ def _add_common_cc0_customization(scene: trimesh.Scene, meta: dict[str, object],
     # Front/rear lights and independent left/right indicator compatibility
     # meshes.  These overlay the detailed base lamp buckets with crisp emissive
     # lenses that read clearly in the Godot GL Compatibility renderer.
-    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate([
-        make_chamfered_box(-.74, .91, front_z - .035, .32, .17, .055, .028),
-        make_chamfered_box(.74, .91, front_z - .035, .32, .17, .055, .028),
-    ]), mats["headlight"]), node_name="Headlights")
-    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate([
-        make_chamfered_box(-.82, .93, rear_z + .025, .19, .27, .05, .022),
-        make_chamfered_box(.82, .93, rear_z + .025, .19, .27, .05, .022),
-        make_chamfered_box(0, 2.72, rear_z + .02, .46, .055, .035, .012),
-    ]), mats["tail"]), node_name="Rear_Taillights")
+    # Compatibility light nodes are retained for VehicleController/indicator
+    # logic, but round-11 makes them small warm optical cores rather than broad
+    # emissive rectangles pasted over the detailed lamp buckets.  Four cores match
+    # the authentic quad round-headlamp layout; clear lens/reflector geometry is
+    # added by _add_lanka_ashok_front_details below.
+    lanka_face_z = min(float(front_z), -5.185)
+    headlight_cores = []
+    for side in (-1.0, 1.0):
+        for xoff in (.59, .94):
+            core = trimesh.creation.cylinder(radius=.037, height=.010, sections=20)
+            core.apply_translation([side * xoff, .82, lanka_face_z - .073])
+            headlight_cores.append(core)
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(headlight_cores), mats["headlight"]), node_name="Headlights")
+    tail_cores = []
+    for side in (-1.0, 1.0):
+        for xoff in (.70, .94):
+            lamp = trimesh.creation.cylinder(radius=.052, height=.012, sections=18)
+            lamp.apply_translation([side * xoff, .94, rear_z + .060])
+            tail_cores.append(lamp)
+    high_stop = make_chamfered_box(0, 2.72, rear_z + .045, .38, .038, .020, .010)
+    tail_cores.append(high_stop)
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(tail_cores), mats["tail"]), node_name="Rear_Taillights")
 
     # Rear sheet-metal structure: the donor coach rear is intrinsically smooth,
     # so add shallow manufactured engine-door seams, ventilation slots, a wiper,
@@ -2214,7 +2350,10 @@ def _round_lamp_cluster(cx: float, cy: float, cz: float, forward: bool,
     out.append((refl, mats["chrome"]))
     # Convex lens dome with fluted Fresnel-style concentric rings.
     lens = _lens_dome(main_radius * .97, .030)
-    if not forward:
+    # _lens_dome bulges toward +Z.  Front lamps face the project forward -Z,
+    # so the front version must be flipped; rear lamps already face +Z.  Round-10
+    # had this backwards, leaving the front optics visually flush/pasted-on.
+    if forward:
         lens.apply_transform(trimesh.transformations.rotation_matrix(math.pi, [0, 1, 0]))
     lens.apply_translation([cx, cy, cz + zsign * .030])
     rings = []
@@ -2231,7 +2370,7 @@ def _round_lamp_cluster(cx: float, cy: float, cz: float, forward: bool,
     s_bucket.apply_translation([sx, sy, cz + zsign * .010])
     out.append((s_bucket, mats["black"]))
     s_lens = _lens_dome(main_radius * .52, .022)
-    if not forward:
+    if forward:
         s_lens.apply_transform(trimesh.transformations.rotation_matrix(math.pi, [0, 1, 0]))
     s_lens.apply_translation([sx, sy, cz + zsign * .026])
     out.append((s_lens, sat_col))
@@ -2260,8 +2399,10 @@ def _add_round4_realism_pass(scene: trimesh.Scene, meta: dict[str, object], them
 
     # --- Layered optical lamp assemblies at all four corners -----------------
     lamp_parts: list[tuple[trimesh.Trimesh, object]] = []
-    for sx in (-.74, .74):
-        lamp_parts += _round_lamp_cluster(sx, .91, front_z - .058, True, mats)
+    # The authentic Lanka front pass builds four correctly recessed round headlamps
+    # at the reference positions.  Do not also place the older generic curved-coach
+    # front clusters underneath that fascia: at some angles they protruded through
+    # it and read as duplicated pasted-on lamps.  Rear optical detail is retained.
     for sx in (-.82, .82):
         lamp_parts += _round_lamp_cluster(sx, .95, rear_z + .052, False, mats, main_radius=.095)
     merged: dict[int, list[trimesh.Trimesh]] = {}
@@ -2445,7 +2586,9 @@ def _crowned_roof_shell(x_half: float, z0: float, z1: float, roof_y: float,
             d = c + 1
             faces.append([a, c, d])
             faces.append([a, d, b])
-    faces = faces + [list(reversed(f)) for f in faces]
+    # Do not append reversed copies sharing these vertices: opposite winding
+    # cancels the averaged roof normals and makes the crown read as a floating
+    # dark ribbon.  The exported material is double-sided instead.
     return trimesh.Trimesh(vertices=np.array(verts, dtype=np.float64), faces=np.array(faces, dtype=np.int64), process=False)
 
 
@@ -2478,7 +2621,7 @@ def _add_round5_realism_pass(scene: trimesh.Scene, meta: dict[str, object], them
     # still meet the upright sidewalls.
     cap_roof_y = roof_y + .09
     cap_x_half = max(side_x + .055, LANKA_SCAN_PAINT_SIDE_X + .001)
-    cap = _crowned_roof_shell(cap_x_half, front_z + .34, rear_z - .30, cap_roof_y)
+    cap = _crowned_roof_shell(cap_x_half, front_z + .10, rear_z - .12, cap_roof_y, edge_drop=.270)
     add(cap, mats["roof"], "Round5_Crowned_Roof_Cap")
 
     # No separate brow/hairline tubes.  They were intended as rolled front/rear
@@ -2643,7 +2786,7 @@ def _add_lanka_ashok_front_details(scene: trimesh.Scene, theme: BusTheme, mats: 
     # Two separate nearly vertical smoked-glass panes.  They occlude the curved
     # donor windshield enough to flatten the exterior read while remaining
     # transparent for interior/driver visibility and the cockpit camera.
-    front_glass_mat = make_pbr_mat("LankaFrontSmokedGlass", rgba=(16, 48, 64, 126), metallic=.0, roughness=.035, alpha_mode="BLEND", double_sided=True)
+    front_glass_mat = make_pbr_mat("LankaFrontSmokedGlass", rgba=(16, 48, 64, 78), metallic=.0, roughness=.032, alpha_mode="BLEND", double_sided=True)
     glass_parts = [
         make_quad([-.935, 1.535, front_z - .006], [-.060, 1.535, front_z - .006], [-.060, 2.425, front_z + .034], [-.935, 2.425, front_z + .034]),
         make_quad([.060, 1.535, front_z - .006], [.935, 1.535, front_z - .006], [.935, 2.425, front_z + .034], [.060, 2.425, front_z + .034]),
@@ -2703,22 +2846,43 @@ def _add_lanka_ashok_front_details(scene: trimesh.Scene, theme: BusTheme, mats: 
     # Quad round headlamps: two lamps per side, each with a recessed black
     # bucket, polished bezel ring and warm lens.  trimesh cylinders/tori are
     # authored around local Z, which is the correct forward-facing axis here.
-    buckets, rings, lenses = [], [], []
+    buckets, rings, lenses, bulbs = [], [], [], []
+    mats.setdefault("lens_clear", make_pbr_mat("LampLensClear", rgba=(208, 214, 218, 58), metallic=0.0, roughness=0.035, alpha_mode="BLEND", double_sided=True))
     for side in (-1.0, 1.0):
         for xoff in (.59, .94):
             x = side * xoff
-            bucket = trimesh.creation.cylinder(radius=.132, height=.042, sections=32)
-            bucket.apply_translation([x, .82, front_z - .018])
+            # Deep stamped-black bucket and rubber bezel lip.  The bucket face is
+            # recessed into the upright fascia instead of sitting as a bright disc.
+            bucket = trimesh.creation.cylinder(radius=.136, height=.052, sections=32)
+            bucket.apply_translation([x, .82, front_z - .012])
             buckets.append(bucket)
-            ring = trimesh.creation.torus(major_radius=.105, minor_radius=.014, major_sections=32, minor_sections=10)
-            ring.apply_translation([x, .82, front_z - .046])
-            rings.append(ring)
-            lens = trimesh.creation.cylinder(radius=.088, height=.018, sections=32)
-            lens.apply_translation([x, .82, front_z - .055])
+            rubber_lip = trimesh.creation.torus(major_radius=.124, minor_radius=.012, major_sections=32, minor_sections=8)
+            rubber_lip.apply_translation([x, .82, front_z - .041])
+            buckets.append(rubber_lip)
+            # Concentric machined reflector rings visible through the clear lens.
+            for rr, tube in ((.101, .010), (.073, .008), (.044, .006)):
+                ring = trimesh.creation.torus(major_radius=rr, minor_radius=tube, major_sections=32, minor_sections=8)
+                ring.apply_translation([x, .82, front_z - .049])
+                rings.append(ring)
+            bulb = trimesh.creation.icosphere(radius=.031, subdivisions=2)
+            bulb.vertices[:, 2] *= .42
+            bulb.apply_translation([x, .82, front_z - .058])
+            bulbs.append(bulb)
+            # Convex fluted forward-facing cover.  Rotate the +Z procedural dome
+            # so it genuinely bulges toward the bus's forward -Z direction.
+            lens = _lens_dome(.108, .034, 28)
+            lens.apply_transform(trimesh.transformations.rotation_matrix(math.pi, [0, 1, 0]))
+            lens.apply_translation([x, .82, front_z - .046])
             lenses.append(lens)
+            for rr in (.036, .064, .090):
+                depth = math.sqrt(max(0.0, .108 * .108 - rr * rr)) * .034 / .108
+                flute = trimesh.creation.torus(major_radius=rr, minor_radius=.0038, major_sections=28, minor_sections=6)
+                flute.apply_translation([x, .82, front_z - .048 - depth])
+                lenses.append(flute)
     scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(buckets), lens_black), node_name="Lanka_Quad_Round_Lamp_Buckets")
     scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(rings), mats["chrome"]), node_name="Lanka_Quad_Round_Lamp_Bezels")
-    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(lenses), mats["headlight"]), node_name="Lanka_Quad_Round_Headlamps")
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(bulbs), mats["headlight"]), node_name="Lanka_Quad_Round_Warm_Bulbs")
+    scene.add_geometry(apply_solid_mat(trimesh.util.concatenate(lenses), mats["lens_clear"]), node_name="Lanka_Quad_Round_Fluted_Clear_Lenses")
 
     # Vertical orange indicators at the outer edges, matching the upright bus
     # front rather than tiny curved-coach repeater strips.
@@ -2821,6 +2985,10 @@ def _add_round9_window_authenticity_pass(scene: trimesh.Scene, meta: dict[str, o
         x_rubber = side * (scan_side_x + .020)
         x_bead = side * (scan_side_x + .029)
         x_glass = side * (scan_side_x - .008)
+        # Continuous manufactured cant rail closes the ragged photogrammetry cut
+        # between the separate sashes and the rolled crown.  It is intentionally
+        # body coloured and textured, not a floating white roof-rack tube.
+        structural.append(make_box(x_structure, 2.565, -.04, .032, .225, 9.22))
         for z0, z1 in spans:
             # The left-side rear service door occupies most of the fourth span.
             # Preserve the working door silhouette and use only its forward,
@@ -2885,6 +3053,23 @@ def _add_round9_window_authenticity_pass(scene: trimesh.Scene, meta: dict[str, o
                     ])
                     glass_uv.extend([[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]])
                     glass_faces.extend([[base, base + 1, base + 2], [base, base + 2, base + 3]])
+
+    # Opaque manufactured front-door nose patch.  After the corrupt scan nose
+    # cap is excised this narrow panel closes the small bodywork strip between
+    # the flat fascia and Door_Front.  It uses the same livery texture/UV
+    # language as the surrounding service paint rather than transparent vinyl.
+    nose_patch = make_box(
+        -(scan_side_x + .004), 1.105, -4.655,
+        .038, 1.01, .245,
+    )
+    scene.add_geometry(
+        apply_side_livery_uv(nose_patch, mats["livery"], flip_u=False),
+        node_name="Round11_Front_Door_Nose_Manufactured_Panel",
+    )
+    # Matching body-colour vertical shutline at the fascia corner prevents the
+    # patch reading as a floating sticker and visually ties it to the flat front.
+    nose_shut = make_box(-(scan_side_x + .018), 1.47, -4.805, .032, 1.86, .052)
+    scene.add_geometry(_apply_planar_uv(nose_shut, pillar_mat, 2, 1), node_name="Round11_Front_Door_Nose_Shutline_Pillar")
 
     if structural:
         scene.add_geometry(_apply_planar_uv(trimesh.util.concatenate(structural), pillar_mat, 2, 1), node_name="Round9_Bodycolor_Window_Structural_Pillars")
@@ -3047,8 +3232,29 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
     gltf = pygltflib.GLTF2().load(str(path))
     base_rgb = linear_rgb255(theme.base_a)
     roof_rgb = linear_rgb255(theme.roof)
+
+    def add_paint_clearcoat(mat: pygltflib.Material, factor: float = .24, roughness: float = .20) -> None:
+        """Attach standards-based clearcoat metadata to painted sheet metal.
+
+        Godot 4.3's glTF importer understands KHR_materials_clearcoat.  Where
+        the extension is ignored it is harmless; where supported it gives bus
+        paint a physically separate dielectric clear layer instead of relying
+        on metallic-plastic scalar hacks in GL Compatibility.
+        """
+        ext = dict(mat.extensions or {})
+        ext["KHR_materials_clearcoat"] = {
+            "clearcoatFactor": float(factor),
+            "clearcoatRoughnessFactor": float(roughness),
+        }
+        mat.extensions = ext
+
     for mat in gltf.materials:
         name = mat.name or ""
+        # Most procedural Sri Lankan livery/glazing/roof sheets are genuinely
+        # thin manufactured films.  Double-sided rasterization replaces the old
+        # duplicate-triangle trick while preserving valid normals.  Closed solid
+        # parts are unaffected visually apart from robustness at scan openings.
+        mat.doubleSided = True
         if mat.pbrMetallicRoughness is None:
             mat.pbrMetallicRoughness = pygltflib.PbrMetallicRoughness()
         pbr = mat.pbrMetallicRoughness
@@ -3061,10 +3267,13 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             # a bright diffuse-metal tuning; emerald/crimson use
             # slightly higher metalness while preserving saturated diffuse paint.
             if theme.key == "silver_arrow_bus":
-                pbr.metallicFactor = .32; pbr.roughnessFactor = .25
+                pbr.metallicFactor = .035; pbr.roughnessFactor = .27
             else:
-                pbr.metallicFactor = min(.62, max(.34, theme.metallic + .12))
-                pbr.roughnessFactor = max(.15, theme.roughness - .03)
+                # Low metallicness is intentional: bus paint is a dielectric
+                # pigment layer with a separate clear coat.  A modestly low
+                # roughness still gives directional warm-sky highlights in GL.
+                pbr.metallicFactor = min(.08, max(.025, theme.metallic))
+                pbr.roughnessFactor = max(.20, theme.roughness - .02)
         elif name in {"trim_matte_body", "trim_gloss_body"} and theme.key == "silver_arrow_bus":
             # The city-bus donor uses large black exterior masks around the
             # windshield and lower fascia.  In GL Compatibility those masks made
@@ -3087,7 +3296,7 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             # Convert it to a very light smoked-glass reflection layer so the
             # physically separate glass mesh, seats, passengers, poles and RHD
             # cab remain visible while low-angle highlights still read.
-            pbr.baseColorFactor = [srgb01_to_linear(.045), srgb01_to_linear(.085), srgb01_to_linear(.115), .26]
+            pbr.baseColorFactor = [srgb01_to_linear(.045), srgb01_to_linear(.085), srgb01_to_linear(.115), .16]
             pbr.metallicFactor = .34; pbr.roughnessFactor = .030
             mat.alphaMode = "BLEND"; mat.doubleSided = True
         elif name == "glass":
@@ -3104,7 +3313,7 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
             # visibility tolerates (.45 vs the old .38); the stronger exterior
             # tint read instead comes from the darker colour, higher metallic
             # specular skin and the new geometric pillar/reveal depth cues.
-            pbr.baseColorFactor = [srgb01_to_linear(.11), srgb01_to_linear(.20), srgb01_to_linear(.26), .42]
+            pbr.baseColorFactor = [srgb01_to_linear(.11), srgb01_to_linear(.20), srgb01_to_linear(.26), .30]
             # Dielectric glazing: Forward+ Fresnel/environment response supplies the
             # highlight; metalness is not needed as a Compatibility reflection hack.
             pbr.metallicFactor = 0.0; pbr.roughnessFactor = .045
@@ -3156,6 +3365,22 @@ def _patch_cc0_bus_materials(path: Path, theme: BusTheme) -> None:
                 "DashboardGauges": [.48, .48, .48],
             }
             mat.emissiveFactor = defaults.get(name, [v / 255 * .32 for v in theme.accent])
+
+        # Round-11 physically separate clearcoat response for original/service
+        # paint films.  Exclusions preserve matte rubber, cloth, glazing, lamp
+        # lenses and rough interior trim.  This is asset-authored metadata, not
+        # a runtime albedo multiplier.
+        paint_like = (
+            name in {"paint_body", "BusLivery", "RoofPaint"}
+            or "Paint" in name
+            or "Airbrush" in name
+            or name.startswith(("LankaService", "SLTBService", "Private_Yellow", "Private_Magenta", "Private_Cyan"))
+        )
+        excluded = any(token in name for token in ("Glass", "Lens", "Lamp", "Rubber", "Cloth", "Skin", "Seat", "Curtain"))
+        if paint_like and not excluded:
+            add_paint_clearcoat(mat, .26 if name != "RoofPaint" else .18, .18 if name != "RoofPaint" else .28)
+    if any(isinstance(mat.extensions, dict) and "KHR_materials_clearcoat" in mat.extensions for mat in gltf.materials):
+        gltf.extensionsUsed = sorted(set((gltf.extensionsUsed or []) + ["KHR_materials_clearcoat"]))
     gltf.save(str(path))
 
 
@@ -3292,6 +3517,17 @@ def write_custom_bus_manifest(outputs: list[Path]) -> Path:
             "upper donor-scan sidewall primer/paint texels are rethemed with luminance-following colour so the repeating pale vertical scan banding no longer floats above the red, silver-blue or green liveries",
             "texture-only passenger cloth, skin, plates and trim retain dielectric scalar material factors instead of being forced through the opaque catch-all metal/roughness correction",
             "seated occupants use original procedural cloth weave/skin-grain textures, object-space UVs and rounded overlapping torso/shoulder/neck volumes for readable non-capsule material separation",
+        ],
+        "round11_visual_work": [
+            "duplicated generic curved-coach front lamp clusters are removed from the playable Lanka shells; the retained compatibility light nodes are small optical cores rather than broad emissive rectangles",
+            "quad round headlamps are rebuilt as recessed stamped buckets, rubber lips, concentric reflector rings, warm bulbs and correctly forward-convex fluted clear lenses",
+            "layered scan/reflection/sash glazing opacity is reduced toward dielectric solar glass so seats, grab poles, cabin depth and occupants are visibly parallaxed instead of a uniform black sheet",
+            "tires, wheel tubs, arch moldings and door edge seals use original procedural tread/sidewall scuff/road-dust rubber textures with object/cylindrical UVs rather than flat black plastic",
+            "animated sliding doors sit on the actual outer scan/vinyl sheet metal and carry parented grab handles, latch plates, rubber edge seals and yellow step nosing while preserving Door_Front/Door_Rear node names and motion",
+    "passenger-side livery vinyl is split around both sliding-door apertures so the moving leaves are never hidden by a static opaque decal plane",
+    "crumpled photogrammetry around the front-left door/window corner is excised and replaced by the manufactured door, sash, valance and continuous body-colour cant-rail layers",
+    "the crowned roof edge rolls down to meet that cant rail, and thin-sheet normals are no longer cancelled by duplicate reversed triangles, eliminating floating dark strip/roof-rack artifacts without reintroducing curved-coach roof pods",
+            "painted sheet metal is now dielectric (low metallicness) and carries standards-based KHR_materials_clearcoat metadata where supported, avoiding metallic-plastic scalar hacks",
         ],
         "upright_lanka_shells": HYBRID_SHELL_METADATA,
         "outputs": {

@@ -1,0 +1,31 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_corner_grocery_round10_corrected.glb" id="1_streetscape_corner_groce"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_small_retail_round10_corrected.glb" id="2_streetscape_small_retail"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/architecture_threshold_grime_card_round11.glb" id="3_architecture_threshold_g"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/corrugated_shop_awning_round10.glb" id="4_corrugated_shop_awning_r"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/facade_service_wire_bundle_round10.glb" id="5_facade_service_wire_bund"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/verge_foreground_mat_round11_b.glb" id="6_verge_foreground_mat_rou"]
+
+[node name="scan_storefront_edge_round11" type="Node3D"]
+
+[node name="CornerGroceryScan" parent="." instance=ExtResource("1_streetscape_corner_groce")]
+transform = Transform3D(0.999800, 0, -0.019999, 0, 1.000000, 0, 0.019999, 0, 0.999800, -3.350, 0.000, 0.000)
+
+[node name="SmallRetailScan" parent="." instance=ExtResource("2_streetscape_small_retail")]
+transform = Transform3D(0.979216, 0, 0.039190, 0, 0.980000, 0, -0.039190, 0, 0.979216, 3.650, 0.000, 0.180)
+
+[node name="GroceryContact" parent="." instance=ExtResource("3_architecture_threshold_g")]
+transform = Transform3D(0.999800, 0, -0.019999, 0, 1.000000, 0, 0.019999, 0, 0.999800, -3.350, 0.008, -2.550)
+
+[node name="RetailContact" parent="." instance=ExtResource("3_architecture_threshold_g")]
+transform = Transform3D(0.999200, 0, 0.039989, 0, 1.000000, 0, -0.039989, 0, 0.999200, 3.650, 0.008, -2.480)
+
+[node name="AwningDepth" parent="." instance=ExtResource("4_corrugated_shop_awning_r")]
+transform = Transform3D(0.999800, 0, -0.019999, 0, 1.000000, 0, 0.019999, 0, 0.999800, -3.100, 0.000, -2.600)
+
+[node name="ServiceWires" parent="." instance=ExtResource("5_facade_service_wire_bund")]
+transform = Transform3D(1.000000, 0, -0.000000, 0, 1.000000, 0, 0.000000, 0, 1.000000, 0.100, 0.000, -2.850)
+
+[node name="LeafLitter" parent="." instance=ExtResource("6_verge_foreground_mat_rou")]
+transform = Transform3D(0.263086, 0, -0.516900, 0, 0.580000, 0, 0.516900, 0, 0.263086, 0.150, 0.000, -2.050)

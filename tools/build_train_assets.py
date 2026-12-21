@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -48,6 +49,52 @@ TRAIN_SPECS = [
         "bounce": 0.115,
     },
 ]
+
+
+def _godot_executable() -> str:
+    for candidate in (shutil.which("godot4"), "/home/ubuntu/.local/bin/godot4"):
+        if candidate and Path(candidate).exists():
+            return candidate
+    raise RuntimeError("godot4 executable required to decode CC0 KTX2 train textures")
+
+
+def decode_source_textures_with_godot(src: Path, stem: str) -> dict[str, Image.Image]:
+    """Decode pristine embedded KTX2 textures through a temporary Godot import.
+
+    The runtime-side extracted PNGs are deliberately **not** used as weathering
+    inputs: Godot rewrites them whenever the corrected GLB is reimported, so
+    using them makes every rebuild multiply the previous noise/occlusion pass
+    (the round-11 leopard-spot regression).  Importing the untouched CC0 source
+    in an isolated temporary project gives a deterministic pristine
+    body/roughness/normal triple on every run while keeping all temporary files
+    outside the repository.  Only Godot's decoder is used; no engine scene or
+    gameplay script is modified.
+    """
+    godot = _godot_executable()
+    import_name = f"{stem}_source"
+    decoded: dict[str, Image.Image] = {}
+    with tempfile.TemporaryDirectory(prefix=f"train_ktx2_{stem}_") as td_raw:
+        td = Path(td_raw)
+        (td / "project.godot").write_text("[application]\nrun/main_scene=\"\"\n")
+        shutil.copy2(src, td / f"{import_name}.glb")
+        proc = subprocess.run(
+            [godot, "--headless", "--editor", "--path", str(td), "--quit"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=90,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"Godot KTX2 texture decode failed for {src.name}:\n{proc.stdout[-1600:]}")
+        for png in sorted(td.glob(f"{import_name}_*.png")):
+            key = png.name[len(import_name) + 1:-4]
+            decoded[key] = Image.open(png).convert("RGB").copy()
+    required = {"body_color", "rough0", "nrm0"}
+    missing = sorted(required - set(decoded))
+    if missing:
+        raise RuntimeError(f"Godot KTX2 decode for {src.name} missed textures: {missing}; got {sorted(decoded)}")
+    return decoded
 
 
 def sha256(path: Path) -> str:
@@ -143,7 +190,20 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
                 # Strong enough for bogie ribs, access panels and roof gear to
                 # survive the distant railway framing, still within the scan's
                 # authored relief rather than invented embossing.
-                mat.normalTexture.scale = 1.55
+                # Round-11 further reinforces scan-authored access-panel/door/
+                # bogie relief; this is not invented embossing, only stronger use
+                # of the CC0 normal map already present in the asset.
+                mat.normalTexture.scale = 1.85
+            # Weathered painted metal still has a thin, patchy clear/oxidized
+            # outer layer.  Standards-based clearcoat gives directional sky/key
+            # separation without the opaque metallic-plastic response that made
+            # the consist read like clean extruded boxes.
+            ext = dict(mat.extensions or {})
+            ext["KHR_materials_clearcoat"] = {
+                "clearcoatFactor": .10 if "metro" in name else .14,
+                "clearcoatRoughnessFactor": .42 if "metro" in name else .34,
+            }
+            mat.extensions = ext
         elif name == "glass":
             # Lift the nearly black window factors and use true transparency so
             # cab/interior structure and reflections remain visible instead of a
@@ -180,6 +240,8 @@ def normalize_train_copy(src: Path, final: Path, bounce: float = 0.16) -> dict[s
         elif name == "ceiling":
             mat.emissiveFactor = [0.48, 0.46, 0.42]
 
+    if any(isinstance(mat.extensions, dict) and "KHR_materials_clearcoat" in mat.extensions for mat in gltf.materials):
+        gltf.extensionsUsed = sorted(set((gltf.extensionsUsed or []) + ["KHR_materials_clearcoat"]))
     final.parent.mkdir(parents=True, exist_ok=True)
     gltf.save(str(final))
     return {
@@ -341,7 +403,29 @@ def _semantic_train_paint_weathering(img: Image.Image, locomotive: bool) -> Imag
     return out.filter(ImageFilter.UnsharpMask(radius=1.35, percent=42, threshold=3))
 
 
-def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool) -> None:
+def _scan_relief_occlusion_mask(img: Image.Image) -> np.ndarray:
+    """Derive narrow panel/door/bogie seam occlusion from the CC0 normal atlas.
+
+    The train scans already contain authentic access-panel, door, vent, spring
+    and rivet relief, but at railway evidence distance Compatibility rendering
+    loses much of that normal-only depth.  Converting the high-pass component of
+    normal-map tangent deviation into a sparse occlusion mask lets us deepen
+    exactly those scan-authored crevices in albedo/ORM without painting invented
+    stripes or flattening broad paint panels.
+    """
+    arr = np.asarray(img.convert("RGB"), dtype=np.float32)
+    tangent_deviation = np.sqrt((arr[:, :, 0] - 128.0) ** 2 + (arr[:, :, 1] - 128.0) ** 2)
+    deviation01 = np.clip((tangent_deviation - 2.0) / 58.0, 0.0, 1.0)
+    dev_img = Image.fromarray((deviation01 * 255.0).astype(np.uint8), "L")
+    broad = np.asarray(dev_img.filter(ImageFilter.GaussianBlur(1.35)), dtype=np.float32) / 255.0
+    high_pass = deviation01 - broad
+    mask = np.clip((high_pass - .012) / .060, 0.0, 1.0)
+    # A very small blur prevents single-pixel sparkle while preserving narrow
+    # shutlines and bogie spring shadows.
+    return np.asarray(Image.fromarray((mask * 255.0).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(.38)), dtype=np.float32) / 255.0
+
+
+def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool, source_glb: Path) -> None:
     """Replace embedded KTX2 train textures with readable PNG derivatives.
 
     The source GLB embeds BasisU/KTX2 textures.  Godot has already decoded those
@@ -355,12 +439,17 @@ def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool) -> N
     """
     gltf = pygltflib.GLTF2().load(str(path))
     replacements: dict[int, bytes] = {}
+    pristine_textures = decode_source_textures_with_godot(source_glb, stem)
+    relief_mask = _scan_relief_occlusion_mask(pristine_textures["nrm0"])
     for image_index, image in enumerate(gltf.images):
         image_name = image.name or ""
         extracted = OUT_DIR / f"{stem}_{image_name}.png"
         if not extracted.exists() or image.bufferView is None:
             continue
-        img = Image.open(extracted).convert("RGB")
+        if image_name in pristine_textures:
+            img = pristine_textures[image_name].copy()
+        else:
+            img = Image.open(extracted).convert("RGB")
         if image_name == "body_color":
             # Godot's importer extracts embedded textures back beside the GLB.
             # Those extraction products are also the most convenient decoded
@@ -373,11 +462,29 @@ def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool) -> N
             mean_luma = float((probe[:, :, 0] * .2126 + probe[:, :, 1] * .7152 + probe[:, :, 2] * .0722).mean())
             if mean_luma < .11:
                 img = _readable_body_texture(img, locomotive)
-            # Round-9 semantic weathering is applied whether this build started
-            # from the pristine dark linear scan or the already exposure-corrected
-            # Godot extraction product.  Hue binding is shading-ratio based, so it
-            # does not erase panel/vent detail in either case.
-            img = _semantic_train_paint_weathering(img, locomotive)
+                # Round-9/10 semantic weathering is applied exactly once to the
+                # pristine scan decode.  It must not be reapplied to Godot's
+                # corrected extraction product; doing so multiplies noise and
+                # high-pass contrast on every import/build cycle.
+                img = _semantic_train_paint_weathering(img, locomotive)
+            if relief_mask is not None:
+                arr_img = np.asarray(img, dtype=np.float32)
+                mask = relief_mask
+                if mask.shape != arr_img.shape[:2]:
+                    mask = np.asarray(Image.fromarray((mask * 255.0).astype(np.uint8), "L").resize((arr_img.shape[1], arr_img.shape[0]), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+                luma_now = arr_img[:, :, 0] * .2126 + arr_img[:, :, 1] * .7152 + arr_img[:, :, 2] * .0722
+                occupied = (luma_now > 20.0).astype(np.float32)
+                # Passenger-car seams need slightly stronger albedo occlusion to
+                # avoid clean extruded-box sidewalls; locomotive crevices use a
+                # little less because its base paint is already dark.
+                strength = .15 if locomotive else .19
+                arr_img *= (1.0 - mask * occupied * strength)[:, :, None]
+                # Warm oily residue in the deepest seams breaks the perfectly
+                # neutral dark-line look without inventing new artwork.
+                oily = np.array((45.0, 35.0, 24.0), dtype=np.float32)
+                oil_alpha = mask * occupied * (.035 if locomotive else .026)
+                arr_img = arr_img * (1.0 - oil_alpha[:, :, None]) + oily[None, None, :] * oil_alpha[:, :, None]
+                img = Image.fromarray(np.clip(arr_img, 0, 255).astype(np.uint8), "RGB")
         elif image_name == "rough0":
             # Tiny roughness/occlusion breakup prevents the broad side panels
             # reading as uniformly powder-coated plastic while preserving the
@@ -394,6 +501,15 @@ def replace_ktx2_with_readable_png(path: Path, stem: str, locomotive: bool) -> N
             rough_delta = noise + coarse * 7.5
             arr[:, :, 0] -= np.clip(rough_delta, 0.0, None) * .34
             arr[:, :, 1] += rough_delta
+            if relief_mask is not None:
+                mask = relief_mask
+                if mask.shape != arr.shape[:2]:
+                    mask = np.asarray(Image.fromarray((mask * 255.0).astype(np.uint8), "L").resize((arr.shape[1], arr.shape[0]), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+                # Scan-authored crevices receive real ambient occlusion and
+                # slightly rougher oily/dusty residue in the ORM channels.
+                arr[:, :, 0] -= mask * (34.0 if locomotive else 42.0)
+                arr[:, :, 1] += mask * 9.0
+                arr[:, :, 2] = np.maximum(arr[:, :, 2] - mask * 4.0, 0.0)
             img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
         replacements[image_index] = _png_bytes(img, quality=94 if image_name == "body_color" else 90)
     if not replacements:
@@ -476,8 +592,9 @@ def main() -> None:
         "generator": "tools/build_train_assets.py",
         "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest wheel vertex at Y=0",
         "license_summary": "Inputs are tevy.dev CC0/public-domain LOD0 train models, staged in dequantized form.",
-        "texture_note": "KTX2/BasisU source textures are decoded once at build time into PNG derivatives so exposure-safe albedo/roughness correction can be baked into the runtime GLB; geometry, pivots and hierarchy remain byte-identical.",
+        "texture_note": "KTX2/BasisU source textures are freshly decoded through an isolated temporary Godot import at build time into PNG derivatives so exposure-safe albedo/roughness correction is deterministic rather than compounding across reimports; geometry, pivots and hierarchy remain byte-identical.",
         "round10_material_work": "mean-preserving side-panel weathering, stronger bogie/roof grime contrast, high-pass paint detail recovery, roughness variation and reinforced normal-map response baked for railway-camera readability",
+        "round11_material_work": "scan-normal-derived panel/door/bogie crevice occlusion baked into albedo and ORM, warm oily seam residue, reinforced authored normal relief, restrained patchy clearcoat response and continued exposure-safe paint weathering",
         "outputs": {},
     }
     for spec in TRAIN_SPECS:
@@ -486,7 +603,7 @@ def main() -> None:
         with tempfile.TemporaryDirectory(prefix="train_tangent_") as td:
             untangented = Path(td) / spec["output"]
             normalization = normalize_train_copy(src, untangented, float(spec.get("bounce", 0.16)))
-            replace_ktx2_with_readable_png(untangented, final.stem, locomotive=spec["output"].startswith("diesel"))
+            replace_ktx2_with_readable_png(untangented, final.stem, locomotive=spec["output"].startswith("diesel"), source_glb=src)
             bake_tangents(untangented, final)
         normalization["tangents"] = "MikkTSpace TANGENT attributes generated with gltf-transform; hierarchy preserved"
         normalization["texture_derivative"] = "source KTX2 decoded to PNG; locomotive shadow-gamma lift and passenger-car highlight compression/roughness breakup baked at build time"

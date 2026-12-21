@@ -80,8 +80,12 @@ func _ready() -> void:
 		# through. Normal gameplay keeps the realistic RailwayCrossing defaults.
 		traffic_manager.railway.warning_duration = 0.35
 		traffic_manager.railway.closing_duration = 0.75
-		traffic_manager.railway.train_start_offset = -30.0
-		traffic_manager.railway.train_speed = 30.0
+		# Sri Lankan level-crossing trains are evidence-legible at a plausible slow
+		# running speed rather than an unrealistic 108 km/h blur.  Starting just
+		# behind the crossing keeps the detailed locomotive prominent through the
+		# final cut instead of letting clean passenger cars sweep the frame away.
+		traffic_manager.railway.train_start_offset = -16.0
+		traffic_manager.railway.train_speed = 14.5
 
 	# Fort traffic light choreography: green as the bus crosses the stop line at
 	# ~1.5-2s, then cycling naturally to amber (~4s) and red (~7s) so the signal
@@ -152,6 +156,17 @@ func _ready() -> void:
 	# Evidence uses restrained gameplay telemetry rather than debug-like chrome;
 	# the interactive HUD itself is unchanged outside this recording scene.
 	hud.set_evidence_compact(true)
+
+	# Local composition probes can start directly in a cinematic cut.  The normal
+	# evidence command never sets RECORD_START_FRAME, so this branch is inert in
+	# the committed capture while allowing xvfb review of static showcase/railway
+	# material integration without waiting through the full driving choreography.
+	if _frame_idx >= 255:
+		_setup_custom_bus_showcase()
+		if _frame_idx >= 296 and traffic_manager.railway != null:
+			traffic_manager.railway.force_warning_sequence()
+			_queue_ai_at_railway()
+			_cut_to_railway_crossing()
 
 
 func _on_cam_changed(_idx: int, mode_name: String) -> void:
@@ -247,6 +262,10 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_frame_idx += 1
+	var probe_end_frame: int = int(OS.get_environment("RECORD_PROBE_END_FRAME"))
+	if probe_end_frame > 0 and _frame_idx >= probe_end_frame:
+		get_tree().quit()
+		return
 
 	# HUD telemetry/location + route banner
 	if world != null and vehicle != null and hud != null:
@@ -459,6 +478,24 @@ func _queue_ai_at_railway() -> void:
 		sv._update_transform(0.0)
 		sb_cursor += sv.length_m + 2.4
 		sb_done += 1
+	# The choreographed queue uses real AI vehicles, but the remaining live fleet
+	# can otherwise drift into the lens as an uncontrolled blank white panel during
+	# the 2s crossing cut.  Move only unused vehicles already near the crossing to
+	# plausible distant approach positions; the exact 28-vehicle simulation count,
+	# directions and post-cut AI control are unchanged.
+	var spare_index: int = 0
+	for spare: TrafficVehicle in traffic_manager.vehicles:
+		if spare == null or used.has(spare.get_instance_id()):
+			continue
+		if absf(spare.curve_offset - xc_off) > 95.0:
+			continue
+		var far_gap: float = 112.0 + float(spare_index % 7) * 9.0
+		spare.curve_offset = xc_off - far_gap if spare.direction_sign > 0 else xc_off + far_gap
+		spare.current_speed_kmh = minf(spare.current_speed_kmh, 20.0)
+		spare.base_speed_kmh = minf(spare.base_speed_kmh, 26.0)
+		spare._lateral = spare._base_lateral()
+		spare._update_transform(0.0)
+		spare_index += 1
 
 
 func _seed_opening_traffic(spawn_off: float) -> void:
@@ -468,39 +505,40 @@ func _seed_opening_traffic(spawn_off: float) -> void:
 	# lane so oncoming traffic visibly streams past during the whole segment.
 	var nb_plan: Array = [
 		# [model_key, delta_offset ahead of spawn, speed_kmh]
-		# Keep the seeded northbound motorcycle out of the compressed opening queue:
-		# at the previous +12m slot it braked into the Alto/player gap and its red
-		# silhouette read as if it were clipped inside the foreground classic sedan.
-		# Starting behind the bus keeps it genuine live AI without a visually ambiguous
-		# frame-58 overlap; the separate Fort motorcycle remains in the ambient fleet.
-		["motorcycle", -18.0, 38.0],
-		["alto", 21.0, 35.0],
-		["prius", 30.0, 33.0],
-		["hiace", 41.0, 31.0],
-		["tuktuk", 52.0, 30.0],
-		["sltb", 64.0, 28.0],
-		["prius", 77.0, 28.0],
-		["lorry", 91.0, 24.0],
-		["alto", 106.0, 28.0],
-		["custom_bus", 124.0, 27.0],
+		# A filtering motorcycle and compact Alto sit close enough to read as the
+		# near layer, while Prius/Hiace/tuk-tuk/SLTB/lorry form mid and far layers.
+		# These are the same real 28 AI vehicles, merely evidence-staggered; no extra
+		# vehicle is spawned and every one resumes normal gap/light/rail behavior.
+		["motorcycle", 13.5, 40.0],
+		["alto", 22.0, 35.0],
+		["prius", 31.0, 33.0],
+		["hiace", 42.0, 31.0],
+		["tuktuk", 53.0, 30.0],
+		["sltb", 65.0, 28.0],
+		["classic", 78.0, 28.0],
+		["lorry", 92.0, 24.0],
+		["alto", 107.0, 28.0],
+		["custom_bus", 119.0, 27.0],
 	]
 	var sb_plan: Array = [
-		# Colored/low-profile vehicles are deliberately timed to sweep through the
-		# foreground beside the hero bus.  The white Hiaces remain real AI traffic
-		# farther up the opposing stream — visible mid/far depth, but never a giant
-		# blank side panel in the repeated critic-triggering frames 100-145.
-		["motorcycle", 2.0, 55.0],
-		["classic", 22.0, 48.0],
-		["alto", 27.0, 50.0],
-		["hiace", 175.0, 44.0],
-		["prius", 53.0, 45.0],
-		["tuktuk", 43.0, 39.0],
-		["hiace", 198.0, 38.0],
-		["lorry", 95.0, 34.0],
-		["alto", 110.0, 35.0],
-		["sltb", 126.0, 34.0],
-		["prius", 143.0, 36.0],
-		["tuktuk", 162.0, 34.0],
+		# Continuous opposing-stream beats.  Deltas are chosen from the measured
+		# player closing speed so colored/low vehicles pass in succession through
+		# the opening instead of leaving a dead center-frame roadway; pale vans and
+		# sedans remain only mid/far layers.  This uses the same real AI population.
+		["alto", -10.0, 50.0],
+		["classic", 12.0, 49.0],
+		["alto", 28.0, 50.0],
+		["tuktuk", 45.0, 41.0],
+		["motorcycle", 82.0, 48.0],
+		["lorry", 99.0, 35.0],
+		["sltb", 117.0, 34.0],
+		["prius", 135.0, 36.0],
+		["tuktuk", 153.0, 34.0],
+		["motorcycle", 171.0, 40.0],
+		["hiace", 189.0, 38.0],
+		["prius", 207.0, 36.0],
+		["hiace", 227.0, 38.0],
+		["motorcycle", 245.0, 42.0],
 	]
 	var curve_len: float = road_curve.get_baked_length()
 	var used: Dictionary = {}
@@ -509,6 +547,12 @@ func _seed_opening_traffic(spawn_off: float) -> void:
 		if tv == null:
 			continue
 		tv.curve_offset = clampf(spawn_off + float(plan[1]), 8.0, curve_len - 8.0)
+		# Filtering bikes/tuk-tuks use the lane-space beside the bus rather than
+		# hiding directly behind its wide rear.  Cars/buses keep normal lane discipline.
+		if str(plan[0]) == "motorcycle":
+			tv.lane_edge_bias = -1.55
+		elif str(plan[0]) == "tuktuk":
+			tv.lane_edge_bias = -0.75
 		tv._lateral = tv._base_lateral()
 		# Seed both current and target speed: otherwise TrafficVehicle immediately
 		# accelerates back to its catalogue base speed and then brake-shocks against
@@ -525,6 +569,12 @@ func _seed_opening_traffic(spawn_off: float) -> void:
 		# Southbound vehicles travel toward decreasing offsets: place them just
 		# north of the bus so they sweep past the camera during the opening.
 		tv2.curve_offset = clampf(spawn_off + float(plan[1]) + 30.0, 8.0, curve_len - 8.0)
+		# Southbound small vehicles stay close enough to the centreline to read as
+		# continuous traffic rather than being cropped at the extreme right edge.
+		if str(plan[0]) == "motorcycle":
+			tv2.lane_edge_bias = -1.55
+		elif str(plan[0]) == "tuktuk":
+			tv2.lane_edge_bias = -0.85
 		tv2._lateral = tv2._base_lateral()
 		tv2.base_speed_kmh = float(plan[2])
 		tv2.current_speed_kmh = float(plan[2])
@@ -605,8 +655,8 @@ func _setup_custom_bus_showcase() -> void:
 	# front corner/destination board inside the oblique frame instead of edge-cropped.
 	_spawn_showcase_glb(
 		"res://assets/models/vehicles/emerald_express_bus.glb",
-		Vector3(4.05, 0.02, -45.8),
-		deg_to_rad(-14.0)
+		Vector3(5.65, 0.02, -44.6),
+		deg_to_rad(-19.0)
 	)
 	_spawn_showcase_glb(
 		"res://assets/models/vehicles/silver_arrow_bus.glb",
@@ -618,10 +668,10 @@ func _setup_custom_bus_showcase() -> void:
 	# foreground and partially occludes the cardboard procedural palm backdrop
 	# with real alpha-textured LOD0 leaves.  These sit on the verge, outside the
 	# drivable carriageway and collision footprints.
-	_spawn_showcase_glb("res://assets/models/environment/date_palm_realistic_round10_backlit.glb", Vector3(-10.4, 0.0, -58.4), deg_to_rad(34.0), 0.96)
+	_spawn_showcase_glb("res://assets/models/environment/coconut_palm_realistic_b_round11_translucent.glb", Vector3(-10.4, 0.0, -58.4), deg_to_rad(34.0), 0.96)
 	_spawn_showcase_glb("res://assets/models/environment/tree_fern.glb", Vector3(8.35, 0.0, -64.6), deg_to_rad(-18.0))
 	_spawn_showcase_glb("res://assets/models/environment/banana_plant_round9_matte.glb", Vector3(-9.6, 0.0, -52.8), deg_to_rad(24.0), 1.1)
-	_spawn_showcase_glb("res://assets/models/environment/coconut_palm_realistic_a_round10_backlit.glb", Vector3(11.3, 0.0, -59.6), deg_to_rad(51.0), 0.94)
+	_spawn_showcase_glb("res://assets/models/environment/coconut_palm_realistic_a_round11_translucent.glb", Vector3(11.3, 0.0, -59.6), deg_to_rad(51.0), 0.94)
 	_spawn_showcase_glb("res://assets/models/environment/meadow_grass_patch.glb", Vector3(-6.9, 0.0, -56.8), deg_to_rad(12.0))
 	_spawn_showcase_glb("res://assets/models/environment/granite_boulder.glb", Vector3(6.8, 0.0, -57.2), deg_to_rad(-31.0))
 	# Terminal-edge clutter and a close low foreground occluder keep the fleet
@@ -629,18 +679,45 @@ func _setup_custom_bus_showcase() -> void:
 	# apron.  They remain below the authentic bus grilles/destination boards.
 	_spawn_showcase_glb("res://assets/models/environment/street_vendor_crate_cluster_round8.glb", Vector3(-8.15, 0.0, -54.3), deg_to_rad(28.0))
 	_spawn_showcase_glb("res://assets/models/environment/street_tea_stall.glb", Vector3(9.4, 0.0, -51.2), deg_to_rad(-58.0))
-	_spawn_showcase_glb("res://assets/models/environment/foreground_weed_stone_cluster_round8.glb", Vector3(6.65, 0.0, -66.2), deg_to_rad(19.0), 1.35)
-	_spawn_showcase_glb("res://assets/models/environment/dense_dry_bunchgrass_strip_round8.glb", Vector3(-7.7, 0.0, -63.0), deg_to_rad(84.0), 1.48)
-	_spawn_showcase_glb("res://assets/models/environment/dense_tropical_grass_strip_round8.glb", Vector3(7.45, 0.0, -63.8), deg_to_rad(-82.0), 1.36)
+	_spawn_showcase_glb("res://assets/models/environment/foreground_weed_stone_cluster_round8.glb", Vector3(6.65, 0.0, -66.2), deg_to_rad(19.0), 1.18)
+	# Round-11 verge mats replace the old rectangular dry-grass cards at the lower
+	# frame edge: tapered blades and continuous ground skin preserve foreground
+	# occlusion without the cardboard fan/read criticised in round-10 evidence.
+	_spawn_showcase_glb("res://assets/models/environment/verge_foreground_mat_round11_a.glb", Vector3(-7.7, 0.0, -63.0), deg_to_rad(84.0), 0.82)
+	_spawn_showcase_glb("res://assets/models/environment/verge_foreground_mat_round11_b.glb", Vector3(9.25, 0.0, -63.8), deg_to_rad(-82.0), 0.72)
 	_spawn_showcase_glb("res://assets/models/environment/broken_curb_rubble_cluster_round8.glb", Vector3(-7.15, 0.0, -59.4), deg_to_rad(12.0), 1.18)
 	_spawn_showcase_glb("res://assets/models/environment/guardrail_post_weeded_detail_round8.glb", Vector3(-8.75, 0.0, -65.7), deg_to_rad(88.0), 1.18)
+	# Keep only a low, cropped strip of galvanized rail at the terminal edge: enough
+	# foreground occlusion/leading line to avoid a sterile apron, but not a bright
+	# artificial barrier competing with the red Ashok Leyland fascia.
+	_spawn_showcase_glb("res://assets/models/environment/guardrail_foreground_detail_round11.glb", Vector3(3.65, -0.035, -62.0), deg_to_rad(91.0), 0.62)
 	# Round-9 weathered terminal clutter at the lower camera frame edges: tire
 	# stacks/drums/crates and dry bunchgrass break the broad blank concrete apron
 	# without hiding the authentic grilles, lamps or destination boards.
 	_spawn_showcase_glb("res://assets/models/environment/terminal_clutter_cluster_round9.glb", Vector3(5.35, 0.0, -63.9), deg_to_rad(-24.0), 1.05)
 	_spawn_showcase_glb("res://assets/models/environment/terminal_clutter_cluster_round9.glb", Vector3(-4.65, 0.0, -64.8), deg_to_rad(41.0), 0.92)
-	_spawn_showcase_glb("res://assets/models/environment/dense_dry_bunchgrass_strip_round8.glb", Vector3(1.6, 0.0, -65.6), deg_to_rad(87.0), 1.32)
-	_spawn_showcase_glb("res://assets/models/environment/foreground_weed_stone_cluster_round8.glb", Vector3(-1.8, 0.0, -62.4), deg_to_rad(-33.0), 1.22)
+	# A scan-edge wrapper behind each bus row keeps the terminal architecture
+	# photogrammetric at road level; the older heritage boxes remain only as depth.
+	_spawn_showcase_glb("res://assets/models/environment/scan_storefront_edge_round11.tscn", Vector3(11.15, 0.0, -51.0), deg_to_rad(-89.0), 1.02)
+	_spawn_showcase_glb("res://assets/models/environment/scan_market_station_edge_round11.tscn", Vector3(-11.15, 0.0, -55.5), deg_to_rad(90.0), 0.96)
+	_spawn_showcase_glb("res://assets/models/environment/verge_foreground_mat_round11_a.glb", Vector3(-11.40, 0.0, -65.6), deg_to_rad(87.0), 0.58)
+	_spawn_showcase_glb("res://assets/models/environment/foreground_weed_stone_cluster_round8.glb", Vector3(-10.20, 0.0, -62.4), deg_to_rad(-33.0), 1.05)
+	# Terminal asphalt wear is flat and physical rather than another isolated
+	# vertical grass clump in the operating apron.  These restrained cards break
+	# the large blank foreground plane while preserving the buses and guardrail as
+	# the composition subjects.
+	_spawn_showcase_glb("res://assets/models/environment/asphalt_crack_patch_card_round9.glb", Vector3(-2.55, 0.018, -63.2), deg_to_rad(17.0), 2.0)
+	_spawn_showcase_glb("res://assets/models/environment/oil_stain_cluster_card_round9.glb", Vector3(2.15, 0.019, -61.4), deg_to_rad(-24.0), 1.9)
+	_spawn_showcase_glb("res://assets/models/environment/asphalt_tar_seam_card_round9.glb", Vector3(-0.35, 0.017, -60.15), deg_to_rad(83.0), 1.8)
+
+	# A small operating-terminal ecosystem rather than a sterile parking-lot
+	# lineup: a tea seller/commuters stand at the stall edge while one animated
+	# conductor idles near the Emerald door.  They remain midground and never
+	# occlude the three Lanka Ashok front fascias/destination boards.
+	_spawn_showcase_person("res://assets/models/passengers/casual_walker_animated_warm.glb", Vector3(2.65, 0.02, -48.4), deg_to_rad(154.0), 0.95, "idle")
+	_spawn_showcase_person("res://assets/models/passengers/casual_walker_animated_cool.glb", Vector3(7.35, 0.02, -52.8), deg_to_rad(-118.0), 0.93, "look_around")
+	_spawn_showcase_person("res://assets/models/passengers/waiting_young_woman.glb", Vector3(8.85, 0.02, -52.2), deg_to_rad(-96.0), 0.95)
+	_spawn_showcase_person("res://assets/models/passengers/waiting_old_man_dhoti.glb", Vector3(-8.55, 0.02, -52.0), deg_to_rad(78.0), 0.92)
 
 	camera_rig.set_camera_mode(CameraRig.CamMode.FREE_CAM)
 	_set_free_cam(Vector3(6.05, 1.38, -69.4), Vector3(-0.85, 1.30, -50.2), 44.0)
@@ -667,6 +744,54 @@ func _cut_to_railway_crossing() -> void:
 	_set_free_cam(rail_cam_pos, xc_pos + Vector3(-0.85, 1.38, -0.85), 41.0)
 
 
+func _find_showcase_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child: Node in node.get_children():
+		var found: AnimationPlayer = _find_showcase_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+
+func _spawn_showcase_person(model_path: String, pos: Vector3, yaw_rad: float, uniform_scale: float = 1.0, clip: String = "") -> void:
+	if not ResourceLoader.exists(model_path):
+		return
+	var packed: PackedScene = load(model_path) as PackedScene
+	if packed == null:
+		return
+	var person: Node3D = packed.instantiate() as Node3D
+	if person == null:
+		return
+	person.name = "TerminalPerson_" + model_path.get_file().get_basename()
+	# Mint/tevy scans face +Z while terminal placement yaw uses the project's -Z
+	# character-forward convention.  The extra PI keeps faces naturally oriented.
+	person.position = pos
+	person.rotation.y = yaw_rad + PI
+	person.scale = Vector3.ONE * uniform_scale
+	showcase_group.add_child(person)
+	# Millimetric two-foot contact occlusion, shared with the gameplay passenger
+	# system but explicitly local to this cinematic terminal dressing.
+	var contact_path := "res://assets/models/environment/pedestrian_contact_shadow_card_round11.glb"
+	if ResourceLoader.exists(contact_path):
+		var contact_packed: PackedScene = load(contact_path) as PackedScene
+		if contact_packed != null:
+			var contact: Node3D = contact_packed.instantiate() as Node3D
+			if contact != null:
+				contact.name = "PassengerContactShadow"
+				contact.position.y = 0.012
+				person.add_child(contact)
+	if clip != "":
+		var ap: AnimationPlayer = _find_showcase_animation_player(person)
+		if ap != null and ap.has_animation(clip):
+			var anim: Animation = ap.get_animation(clip)
+			if anim != null:
+				anim.loop_mode = Animation.LOOP_LINEAR
+			ap.play(clip)
+			if anim != null and anim.length > 0.01:
+				ap.seek(fposmod(float(pos.x * 0.37 + pos.z * 0.11), anim.length), true)
+
+
 func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float, uniform_scale: float = 1.0) -> void:
 	if not ResourceLoader.exists(model_path):
 		return
@@ -688,10 +813,11 @@ func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float, unifo
 		var n: Node = stack.pop_back()
 		if n is MeshInstance3D:
 			var mi: MeshInstance3D = n as MeshInstance3D
-			if model_path.contains("/environment/") and model_path.contains("round10") and model_path.contains("palm"):
-				# Avoid fused scan leaflets self-shadowing into black ribbons in the
-				# terminal edge light; irregular ground cover/contact cards carry the
-				# base grounding while the corrected scan texture/backlight carries crown detail.
+			if model_path.contains("/environment/") and model_path.contains("round11") and model_path.contains("palm"):
+				# Round-11 scan palms carry leaf-only transmission in their embedded
+				# material.  Disable fused-leaflet self-shadowing, but do not reapply the
+				# round-10 emissive olive boost: in dusk evidence that boost read as neon
+				# lime rather than atmospheric translucency.
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if mi.mesh != null:
 					for palm_surface: int in range(mi.mesh.get_surface_count()):
@@ -701,10 +827,8 @@ func _spawn_showcase_glb(model_path: String, pos: Vector3, yaw_rad: float, unifo
 							palm_dup.roughness = maxf(palm_dup.roughness, 0.86)
 							palm_dup.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 							palm_dup.backlight_enabled = true
-							palm_dup.backlight = Color(0.55, 0.65, 0.22)
-							palm_dup.emission_enabled = true
-							palm_dup.emission = Color(0.070, 0.115, 0.022)
-							palm_dup.emission_energy_multiplier = 0.58
+							palm_dup.backlight = Color(0.105, 0.135, 0.038)
+							palm_dup.emission_enabled = false
 							mi.set_surface_override_material(palm_surface, palm_dup)
 			if mi.name in ["Headlights", "LED_Destination_Board", "Roof_Marker_Lamps", "Neon_Strip_Primary"]:
 				var mat: Material = mi.get_active_material(0)

@@ -1,0 +1,421 @@
+{
+  "generated_by": "tools/build_environment_round11_assets.py",
+  "license_summary": "Round-11 scan palm variants are embedded-payload derivatives of original staged Mint.gg CC0 GLBs. All new procedural geometry/textures are original project-generated/CC0-compatible. No reference-image pixels, copyrighted artwork, non-commercial assets, runtime albedo multipliers, or bus-direction assets are used.",
+  "round11_scan_palms": [
+    {
+      "output": "assets/models/environment/coconut_palm_realistic_a_round11_translucent.glb",
+      "source_asset": "assets/models/environment/coconut_palm_realistic_a.glb",
+      "use": "primary close/mid 11m coconut scan palm replacement with baked leaf-only translucency and preserved photogrammetric tangents/PBR",
+      "recommended_range": "approved close hero candidate; optionally pair with at most one sparse round11 crown reinforcement in the closest camera corridor",
+      "family": "coconut",
+      "crown_center_y_m": 9.3,
+      "dimensions_m": [
+        5.709,
+        11.0,
+        5.679
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "tangent_attributes_preserved": true,
+        "ground_min_y_m": 0.0,
+        "leaf_scatter_floor": [
+          0.016,
+          0.023,
+          0.007
+        ],
+        "runtime_albedo_multiplier": "forbidden; correction is baked once in this CC0 derivative"
+      }
+    },
+    {
+      "output": "assets/models/environment/coconut_palm_realistic_b_round11_translucent.glb",
+      "source_asset": "assets/models/environment/coconut_palm_realistic_b.glb",
+      "use": "secondary shorter coconut scan palm variant for non-repetitive close/mid rows without procedural ribbon palms",
+      "recommended_range": "close/mid diversity when partially occluded or reinforced; otherwise midrange layered vegetation",
+      "family": "coconut",
+      "crown_center_y_m": 7.55,
+      "dimensions_m": [
+        5.645,
+        8.8,
+        5.38
+      ],
+      "embedded_images": 3,
+      "materials": 1,
+      "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+      "validation": {
+        "tangent_attributes_preserved": true,
+        "ground_min_y_m": 0.0,
+        "leaf_scatter_floor": [
+          0.016,
+          0.023,
+          0.007
+        ],
+        "runtime_albedo_multiplier": "forbidden; correction is baked once in this CC0 derivative"
+      }
+    }
+  ],
+  "round11_assets": [
+    {
+      "output": "assets/models/environment/scan_palm_crown_reinforcement_round11_a.glb",
+      "dimensions_m": [
+        3.596,
+        1.781,
+        3.343
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 2,
+      "materials": 2,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "optional sparse solid-leaflet crown reinforcement overlay for round10_backlit scan palms in close hero frames",
+      "crown_center_local_y_m": 0.756,
+      "integration_note": "align local crown center (0,crown_center_local_y,0) with the scan palm crown; use at most one overlay per close palm, vary yaw/scale 0.75-1.05, omit in mid/far views where scans already read adequately",
+      "alpha_behavior": "opaque narrow folded leaflet geometry; no alpha fan cards or black mipmap silhouette",
+      "round11_note": "subordinate sparse overlay for scan crowns only; never use as a procedural palm substitute"
+    },
+    {
+      "output": "assets/models/environment/scan_palm_crown_reinforcement_round11_b.glb",
+      "dimensions_m": [
+        2.983,
+        1.404,
+        3.149
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 2,
+      "materials": 2,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "optional sparse solid-leaflet crown reinforcement overlay for round10_backlit scan palms in close hero frames",
+      "crown_center_local_y_m": 0.642,
+      "integration_note": "align local crown center (0,crown_center_local_y,0) with the scan palm crown; use at most one overlay per close palm, vary yaw/scale 0.75-1.05, omit in mid/far views where scans already read adequately",
+      "alpha_behavior": "opaque narrow folded leaflet geometry; no alpha fan cards or black mipmap silhouette",
+      "round11_note": "subordinate sparse overlay for scan crowns only; never use as a procedural palm substitute"
+    },
+    {
+      "output": "assets/models/environment/guardrail_foreground_detail_round11.glb",
+      "dimensions_m": [
+        7.62,
+        0.795,
+        0.698
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 8,
+      "materials": "round11 galvanized zinc base texture plus matching normal texture available separately; grass is opaque solid geometry",
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "close road-edge foreground occluder/leading line for lower cinematic compositions; local X follows road, traffic face is local -Z",
+      "dimensions_nominal": "7.62m two-bay W-beam guardrail with four grounded posts",
+      "integration_note": "use sparingly in foreground/midground layers outside collision paths; vary yaw/curvature by chaining or rotating modules rather than tiling one perfectly straight run"
+    },
+    {
+      "output": "assets/models/environment/verge_foreground_mat_round11_a.glb",
+      "dimensions_m": [
+        3.987,
+        0.551,
+        2.173
+      ],
+      "ground_min_y_m": -0.00552,
+      "embedded_images": 6,
+      "materials": 5,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "continuous close verge foreground mat with rooted density, litter, stones and exposed roots for road-level camera edges",
+      "alpha_behavior": "broad grass is opaque solid geometry; alpha MASK is limited to small leaf-litter pieces",
+      "integration_note": "tile no more than every 3.5-4.0m with yaw/mirror/scale jitter; blend into scan banana/bamboo/fern undergrowth rather than using as isolated flat patches"
+    },
+    {
+      "output": "assets/models/environment/verge_foreground_mat_round11_b.glb",
+      "dimensions_m": [
+        3.991,
+        0.549,
+        2.072
+      ],
+      "ground_min_y_m": 0.00208,
+      "embedded_images": 6,
+      "materials": 5,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "continuous close verge foreground mat with rooted density, litter, stones and exposed roots for road-level camera edges",
+      "alpha_behavior": "broad grass is opaque solid geometry; alpha MASK is limited to small leaf-litter pieces",
+      "integration_note": "tile no more than every 3.5-4.0m with yaw/mirror/scale jitter; blend into scan banana/bamboo/fern undergrowth rather than using as isolated flat patches"
+    },
+    {
+      "output": "assets/models/environment/curb_transition_detail_round11.glb",
+      "dimensions_m": [
+        4.367,
+        0.544,
+        1.54
+      ],
+      "ground_min_y_m": -0.001,
+      "embedded_images": 6,
+      "materials": 5,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "physical chipped curb, granular shoulder transition, grime receiver and grass invasion for close road/sidewalk edges",
+      "integration_note": "orient local -Z toward carriageway; use as a sparse hero-corridor overlay and vary mirroring/yaw so joints do not visibly repeat"
+    },
+    {
+      "output": "assets/models/environment/vehicle_contact_shadow_card_round11.glb",
+      "dimensions_m": [
+        2.8,
+        0.0,
+        1.45
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "broken tire-pressure contact occlusion for cars/buses/tuk-tuks in GL Compatibility",
+      "texture": "assets/textures/world/vehicle_contact_shadow_round11.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND",
+      "round11_note": "receiver-grain alpha breakup with pressure-point dominance; use millimetre offsets and restrained opacity, never as a broad blob shadow"
+    },
+    {
+      "output": "assets/models/environment/pedestrian_contact_shadow_card_round11.glb",
+      "dimensions_m": [
+        0.62,
+        0.0,
+        0.62
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "small two-foot contact occlusion for waiting/alighting passengers",
+      "texture": "assets/textures/world/pedestrian_contact_shadow_round11.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND",
+      "round11_note": "receiver-grain alpha breakup with pressure-point dominance; use millimetre offsets and restrained opacity, never as a broad blob shadow"
+    },
+    {
+      "output": "assets/models/environment/stall_leg_contact_shadow_card_round11.glb",
+      "dimensions_m": [
+        1.35,
+        0.0,
+        1.15
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "multiple small leg/counter pressure shadows for tea stalls, carts and market furniture",
+      "texture": "assets/textures/world/stall_leg_contact_shadow_round11.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND",
+      "round11_note": "receiver-grain alpha breakup with pressure-point dominance; use millimetre offsets and restrained opacity, never as a broad blob shadow"
+    },
+    {
+      "output": "assets/models/environment/train_wheel_contact_shadow_card_round11.glb",
+      "dimensions_m": [
+        4.2,
+        0.0,
+        1.05
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "localized wheel/rail contact and oily occlusion strip for train bogies",
+      "texture": "assets/textures/world/train_wheel_contact_shadow_round11.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND",
+      "round11_note": "receiver-grain alpha breakup with pressure-point dominance; use millimetre offsets and restrained opacity, never as a broad blob shadow"
+    },
+    {
+      "output": "assets/models/environment/architecture_threshold_grime_card_round11.glb",
+      "dimensions_m": [
+        4.0,
+        0.0,
+        0.72
+      ],
+      "ground_min_y_m": 0.0,
+      "embedded_images": 1,
+      "materials": 1,
+      "license": "procedural / CC0-compatible project-generated asset",
+      "use": "irregular foundation/threshold grime for scanned storefronts, stalls and station architecture",
+      "texture": "assets/textures/world/architecture_threshold_grime_round11.png",
+      "integration_note": "place 4-12mm above receiving ground; alpha is local contact occlusion, not a fake cast shadow",
+      "alpha_mode": "BLEND",
+      "round11_note": "receiver-grain alpha breakup with pressure-point dominance; use millimetre offsets and restrained opacity, never as a broad blob shadow"
+    }
+  ],
+  "round11_wrapper_scenes": [
+    {
+      "output": "assets/models/environment/hero_scan_palm_cluster_round11.tscn",
+      "use": "drop-in close hero-corridor palm replacement: round11 scan coconut, sparse solid crown reinforcement, rooted base ecology and contact/litter grounding",
+      "license": "wrapper composition only; referenced scan derivatives remain CC0 and procedural detail is project-generated",
+      "source_assets": [
+        "coconut_palm_realistic_a_round11_translucent.glb",
+        "grass_clump.glb",
+        "palm_base_contact_card_round10.glb",
+        "palm_base_litter_ring_round7.glb",
+        "rock_root_cluster_round7.glb",
+        "scan_palm_crown_reinforcement_round11_a.glb",
+        "verge_foreground_mat_round11_a.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "use at most one crown reinforcement per close palm; for mid/deep rows omit the reinforcement and vary the scan species/yaw/scale so the CC0 photogrammetry remains dominant"
+    },
+    {
+      "output": "assets/models/environment/scan_storefront_edge_round11.tscn",
+      "use": "scan-dominant storefront edge using corrected photogrammetry, physical awning/wires and round11 threshold/contact grounding",
+      "license": "wrapper composition only; referenced scan derivatives remain CC0 and procedural detail is project-generated",
+      "source_assets": [
+        "architecture_threshold_grime_card_round11.glb",
+        "corrugated_shop_awning_round10.glb",
+        "facade_service_wire_bundle_round10.glb",
+        "streetscape_corner_grocery_round10_corrected.glb",
+        "streetscape_small_retail_round10_corrected.glb",
+        "verge_foreground_mat_round11_b.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "orientation is a starting composition, not a mandatory clone: integration may use the component corrected scans directly, but procedural rectangular rows should be behind/occluded rather than dominant"
+    },
+    {
+      "output": "assets/models/environment/scan_market_station_edge_round11.tscn",
+      "use": "scan-dominant market/station edge with open market and dhaba scans plus physically grounded verge clutter",
+      "license": "wrapper composition only; referenced scan derivatives remain CC0 and procedural detail is project-generated",
+      "source_assets": [
+        "architecture_threshold_grime_card_round11.glb",
+        "stall_leg_contact_shadow_card_round11.glb",
+        "streetscape_dhaba_round10_corrected.glb",
+        "streetscape_open_market_round10_corrected.glb",
+        "verge_foreground_mat_round11_a.glb"
+      ],
+      "scan_payload_duplicated": false,
+      "composition_note": "intended for Ja-Ela/Pettah midground and terminal edges; irregular scan massing, clutter and grounding should occlude retired procedural box rows rather than sitting in front of them as isolated props"
+    }
+  ],
+  "texture_inputs": [
+    {
+      "output": "assets/textures/world/guardrail_galvanized_round11.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural project texture / CC0-compatible"
+    },
+    {
+      "output": "assets/textures/world/guardrail_galvanized_round11_normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural project texture / CC0-compatible"
+    },
+    {
+      "output": "assets/textures/world/root_bark_round11.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural project texture / CC0-compatible"
+    },
+    {
+      "output": "assets/textures/world/grass_blade_round11_green.png",
+      "size": [
+        64,
+        256
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural project texture / CC0-compatible"
+    },
+    {
+      "output": "assets/textures/world/grass_blade_round11_dry.png",
+      "size": [
+        64,
+        256
+      ],
+      "alpha_mean": 1.0,
+      "license": "original procedural project texture / CC0-compatible"
+    },
+    {
+      "output": "assets/textures/world/wet_leaf_litter_round11.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.0752,
+      "license": "original procedural project texture / CC0-compatible"
+    },
+    {
+      "output": "assets/textures/world/curb_grime_feather_round11.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.0394,
+      "license": "original procedural project texture / CC0-compatible"
+    },
+    {
+      "output": "assets/textures/world/shoulder_transition_round11.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.1711,
+      "license": "original procedural project texture / CC0-compatible"
+    },
+    {
+      "output": "assets/textures/world/vehicle_contact_shadow_round11.png",
+      "size": [
+        1024,
+        512
+      ],
+      "alpha_mean": 0.0168,
+      "license": "original procedural project texture / CC0-compatible"
+    },
+    {
+      "output": "assets/textures/world/pedestrian_contact_shadow_round11.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.0054,
+      "license": "original procedural project texture / CC0-compatible"
+    },
+    {
+      "output": "assets/textures/world/stall_leg_contact_shadow_round11.png",
+      "size": [
+        512,
+        512
+      ],
+      "alpha_mean": 0.0107,
+      "license": "original procedural project texture / CC0-compatible"
+    },
+    {
+      "output": "assets/textures/world/train_wheel_contact_shadow_round11.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.0057,
+      "license": "original procedural project texture / CC0-compatible"
+    },
+    {
+      "output": "assets/textures/world/architecture_threshold_grime_round11.png",
+      "size": [
+        1024,
+        256
+      ],
+      "alpha_mean": 0.0458,
+      "license": "original procedural project texture / CC0-compatible"
+    }
+  ],
+  "integration_priorities": [
+    "Use coconut_palm_realistic_a_round11_translucent or hero_scan_palm_cluster_round11.tscn as the close hero replacement family; remove procedural fan/ribbon coconut palms from camera-visible close/mid corridors and reserve them only for distant silhouettes.",
+    "The round11 palm variants are independent derivatives from original scans. Do not stack them with round8/round10 variants or runtime albedo multipliers; choose exactly one material lineage per placement.",
+    "scan_palm_crown_reinforcement_round11_* is sparse opaque folded-leaflet geometry subordinate to scan photogrammetry. Align crown_center_local_y with the scan crown and omit it in mid/far views.",
+    "guardrail_foreground_detail_round11 supplies the reference-like close foreground occluder/leading line missing from prototype-like compositions. Place it outside collision paths at road edges and vary/mirror modules.",
+    "verge_foreground_mat_round11_* uses continuous skin plus solid tapered grass geometry, fibrous roots, stones and wet litter. It directly addresses isolated alpha-card tufts and empty road-level foreground verges.",
+    "curb_transition_detail_round11 combines chipped curb geometry with granular shoulder/grime receivers and real grass invasion; use it selectively at hero road/sidewalk transitions rather than tiling uniformly.",
+    "vehicle/pedestrian/stall/train/architecture round11 contact cards use receiver-grain breakup and pressure-point-dominant alpha. They are essential because GL Compatibility lacks SSAO, but must remain millimetric and restrained.",
+    "scan_storefront_edge_round11.tscn and scan_market_station_edge_round11.tscn are reference compositions only: corrected photogrammetry should dominate visually while procedural rectangular rows are pushed back or occluded."
+  ],
+  "validation": {
+    "scan_payload_integrity": "geometry/accessor bytes and TANGENT attributes preserved; only embedded diffuse/normal/ORM images and declarative material factors changed",
+    "grounding": "generated procedural GLBs checked non-empty and min_y >= -0.015m by the shared exporter",
+    "alpha": "close grass blades are opaque narrow geometry; alpha MASK is limited to leaf litter; contact/grime cards use feathered BLEND alpha",
+    "embedded_pbr": "procedural GLBs embed generated textures; scan variants retain diffuse/normal/ORM embedded payloads",
+    "import_sidecars": "round11 GLB sidecars disable automatic LOD generation so thin authored close detail is not collapsed; visibility range/placement remains an integration responsibility"
+  }
+}

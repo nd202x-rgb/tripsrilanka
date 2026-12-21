@@ -1,6 +1,7 @@
 {
   "generator": "tools/build_mint_vehicles.py",
   "coordinate_contract": "forward -Z, up +Y, X/Z centered, lowest vertex at Y=0",
+  "round11_material_work": "pedestrian white-cloth highlight shoulder/warp-weft detail and skin-vs-cotton roughness separation; satin rather than over-matte vehicle clearcoat; stronger scan-derived seams/lower-body dust and rickshaw fibreglass/canopy breakup",
   "license_summary": "All inputs are Mint.gg CC0 1.0 GLBs with embedded PBR textures.",
   "sources": {
     "mint_silver_sedan.glb": {
@@ -170,7 +171,7 @@
         }
       },
       "verification": {
-        "bytes": 1789784,
+        "bytes": 1807280,
         "extents_xyz": [
           1.76,
           1.48,
@@ -182,8 +183,7 @@
         "tangent_primitives": 9,
         "primitive_count": 9,
         "image_count": 4
-      },
-      "round10_material_work": "scan-normal-derived panel seam/occlusion bake, selective white-paint high-pass recovery, object-space lower-body dust, dielectric bright-paint ORM response, and rickshaw olive/ochre canopy-body material separation"
+      }
     },
     "assets/models/traffic/suzuki_alto.glb": {
       "kind": "traffic hatchback",
@@ -275,7 +275,7 @@
         }
       },
       "verification": {
-        "bytes": 1591672,
+        "bytes": 1594236,
         "extents_xyz": [
           1.48,
           1.47,
@@ -287,8 +287,7 @@
         "tangent_primitives": 9,
         "primitive_count": 9,
         "image_count": 4
-      },
-      "round10_material_work": "scan-normal-derived panel seam/occlusion bake, selective white-paint high-pass recovery, object-space lower-body dust, dielectric bright-paint ORM response, and rickshaw olive/ochre canopy-body material separation"
+      }
     },
     "assets/models/traffic/toyota_hiace.glb": {
       "kind": "traffic van",
@@ -380,7 +379,7 @@
         }
       },
       "verification": {
-        "bytes": 1590136,
+        "bytes": 1620592,
         "extents_xyz": [
           1.7,
           1.98,
@@ -392,8 +391,7 @@
         "tangent_primitives": 9,
         "primitive_count": 9,
         "image_count": 4
-      },
-      "round10_material_work": "scan-normal-derived panel seam/occlusion bake, selective white-paint high-pass recovery, object-space lower-body dust, dielectric bright-paint ORM response, and rickshaw olive/ochre canopy-body material separation"
+      }
     },
     "assets/models/traffic/lorry_truck.glb": {
       "kind": "decorated South Asian lorry",
@@ -485,7 +483,7 @@
         }
       },
       "verification": {
-        "bytes": 3345468,
+        "bytes": 3336832,
         "extents_xyz": [
           2.15,
           2.95,
@@ -497,8 +495,7 @@
         "tangent_primitives": 9,
         "primitive_count": 9,
         "image_count": 4
-      },
-      "round10_material_work": "scan-normal-derived panel seam/occlusion bake, selective white-paint high-pass recovery, object-space lower-body dust, dielectric bright-paint ORM response, and rickshaw olive/ochre canopy-body material separation"
+      }
     },
     "assets/models/traffic/motorcycle.glb": {
       "kind": "commuter motorcycle",
@@ -569,7 +566,7 @@
         }
       },
       "verification": {
-        "bytes": 2234888,
+        "bytes": 2255392,
         "extents_xyz": [
           0.72,
           1.15,
@@ -581,8 +578,7 @@
         "tangent_primitives": 5,
         "primitive_count": 5,
         "image_count": 4
-      },
-      "round10_material_work": "scan-normal-derived panel seam/occlusion bake, selective white-paint high-pass recovery, object-space lower-body dust, dielectric bright-paint ORM response, and rickshaw olive/ochre canopy-body material separation"
+      }
     },
     "assets/models/traffic/sltb_city_bus.glb": {
       "kind": "city transit bus",
@@ -674,7 +670,7 @@
         }
       },
       "verification": {
-        "bytes": 1572252,
+        "bytes": 1582956,
         "extents_xyz": [
           2.38,
           3.05,
@@ -686,8 +682,7 @@
         "tangent_primitives": 9,
         "primitive_count": 9,
         "image_count": 4
-      },
-      "round10_material_work": "scan-normal-derived panel seam/occlusion bake, selective white-paint high-pass recovery, object-space lower-body dust, dielectric bright-paint ORM response, and rickshaw olive/ochre canopy-body material separation"
+      }
     },
     "assets/models/traffic/classic_indian_sedan.glb": {
       "kind": "classic South Asian sedan",
@@ -779,7 +774,7 @@
         }
       },
       "verification": {
-        "bytes": 1659196,
+        "bytes": 1674748,
         "extents_xyz": [
           1.7,
           1.58,
@@ -791,8 +786,7 @@
         "tangent_primitives": 9,
         "primitive_count": 9,
         "image_count": 4
-      },
-      "round10_material_work": "scan-normal-derived panel seam/occlusion bake, selective white-paint high-pass recovery, object-space lower-body dust, dielectric bright-paint ORM response, and rickshaw olive/ochre canopy-body material separation"
+      }
     },
     "assets/models/vehicles/mint_auto_rickshaw.glb": {
       "kind": "auto rickshaw",
@@ -869,7 +863,7 @@
         }
       },
       "verification": {
-        "bytes": 1669940,
+        "bytes": 1676020,
         "extents_xyz": [
           1.38,
           1.74,
@@ -881,8 +875,7 @@
         "tangent_primitives": 7,
         "primitive_count": 7,
         "image_count": 4
-      },
-      "round10_material_work": "scan-normal-derived panel seam/occlusion bake, selective white-paint high-pass recovery, object-space lower-body dust, dielectric bright-paint ORM response, and rickshaw olive/ochre canopy-body material separation"
+      }
     },
     "assets/models/passengers/waiting_pedestrian_man.glb": {
       "kind": "waiting pedestrian man",
@@ -907,7 +900,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1325132,
+        "bytes": 1673612,
         "extents_xyz": [
           0.6891,
           1.83,
@@ -944,7 +937,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1222548,
+        "bytes": 1316680,
         "extents_xyz": [
           0.7588,
           1.75,
@@ -981,7 +974,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1816000,
+        "bytes": 2316268,
         "extents_xyz": [
           0.9268,
           1.72,
@@ -1018,7 +1011,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1220880,
+        "bytes": 1471208,
         "extents_xyz": [
           0.5795,
           1.68,
@@ -1055,7 +1048,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1106484,
+        "bytes": 1250216,
         "extents_xyz": [
           0.5031,
           1.7,
@@ -1092,7 +1085,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1430340,
+        "bytes": 2163180,
         "extents_xyz": [
           0.6574,
           1.6,
@@ -1129,7 +1122,7 @@
         "yaw_degrees": 0.0
       },
       "verification": {
-        "bytes": 1351460,
+        "bytes": 1802872,
         "extents_xyz": [
           0.6632,
           1.68,

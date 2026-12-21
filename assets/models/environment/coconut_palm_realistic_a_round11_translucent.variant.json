@@ -1,0 +1,26 @@
+{
+  "output": "assets/models/environment/coconut_palm_realistic_a_round11_translucent.glb",
+  "source_asset": "assets/models/environment/coconut_palm_realistic_a.glb",
+  "use": "primary close/mid 11m coconut scan palm replacement with baked leaf-only translucency and preserved photogrammetric tangents/PBR",
+  "recommended_range": "approved close hero candidate; optionally pair with at most one sparse round11 crown reinforcement in the closest camera corridor",
+  "family": "coconut",
+  "crown_center_y_m": 9.3,
+  "dimensions_m": [
+    5.709,
+    11.0,
+    5.679
+  ],
+  "embedded_images": 3,
+  "materials": 1,
+  "license": "CC0 1.0 / public domain (Mint.gg scan derivative)",
+  "validation": {
+    "tangent_attributes_preserved": true,
+    "ground_min_y_m": 0.0,
+    "leaf_scatter_floor": [
+      0.016,
+      0.023,
+      0.007
+    ],
+    "runtime_albedo_multiplier": "forbidden; correction is baked once in this CC0 derivative"
+  }
+}

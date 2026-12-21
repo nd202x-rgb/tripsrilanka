@@ -1,0 +1,27 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_open_market_round10_corrected.glb" id="1_streetscape_open_market_"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/streetscape_dhaba_round10_corrected.glb" id="2_streetscape_dhaba_round1"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/architecture_threshold_grime_card_round11.glb" id="3_architecture_threshold_g"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/stall_leg_contact_shadow_card_round11.glb" id="4_stall_leg_contact_shadow"]
+[ext_resource type="PackedScene" path="res://assets/models/environment/verge_foreground_mat_round11_a.glb" id="5_verge_foreground_mat_rou"]
+
+[node name="scan_market_station_edge_round11" type="Node3D"]
+
+[node name="OpenMarketScan" parent="." instance=ExtResource("1_streetscape_open_market_")]
+transform = Transform3D(0.979216, 0, -0.039190, 0, 0.980000, 0, 0.039190, 0, 0.979216, -3.550, 0.000, 0.100)
+
+[node name="DhabaScan" parent="." instance=ExtResource("2_streetscape_dhaba_round1")]
+transform = Transform3D(0.956930, 0, 0.076718, 0, 0.960000, 0, -0.076718, 0, 0.956930, 3.700, 0.000, 0.250)
+
+[node name="MarketThreshold" parent="." instance=ExtResource("3_architecture_threshold_g")]
+transform = Transform3D(0.999200, 0, -0.039989, 0, 1.000000, 0, 0.039989, 0, 0.999200, -3.550, 0.008, -2.700)
+
+[node name="DhabaThreshold" parent="." instance=ExtResource("3_architecture_threshold_g")]
+transform = Transform3D(0.996802, 0, 0.079915, 0, 1.000000, 0, -0.079915, 0, 0.996802, 3.700, 0.008, -2.550)
+
+[node name="StallContactA" parent="." instance=ExtResource("4_stall_leg_contact_shadow")]
+transform = Transform3D(0.968912, 0, -0.247404, 0, 1.000000, 0, 0.247404, 0, 0.968912, -0.400, 0.006, -2.250)
+
+[node name="VergeDensity" parent="." instance=ExtResource("5_verge_foreground_mat_rou")]
+transform = Transform3D(0.573180, 0, 0.435734, 0, 0.720000, 0, -0.435734, 0, 0.573180, 0.800, 0.000, -2.000)

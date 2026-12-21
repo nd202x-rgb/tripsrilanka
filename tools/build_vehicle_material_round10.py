@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Round-10 material/normal correction for the rigged Bajaj RE tuk-tuk.
+"""Round-10/11 material/normal correction for the rigged Bajaj RE tuk-tuk.
 
 The playable tuk-tuk GLB already has the correct Wheel_F/Wheel_RL/Wheel_RR and
 SteeringWheel contract, but it was exported without NORMAL attributes and with
@@ -135,6 +135,41 @@ def _enhance_seat(img: Image.Image) -> Image.Image:
     return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
 
 
+def _paint_micro_maps(size: tuple[int, int]) -> tuple[Image.Image, Image.Image]:
+    """Original normal/ORM microstructure for painted fibreglass tuk-tuk panels.
+
+    The round-10 converter corrected albedo and scalar factors, but the broad
+    red/yellow body still had perfectly smooth tangent-space response.  These
+    deterministic companion maps encode fine orange-peel paint, faint horizontal
+    brushing, edge/lower dust roughness and non-metallic dielectric response.
+    They contain no external artwork and use exactly the same UVs as the livery.
+    """
+    w, h = size
+    rng = np.random.default_rng(921111)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    coarse_src = rng.normal(0.0, 1.0, (40, 64)).astype(np.float32)
+    coarse_img = Image.fromarray(np.clip(coarse_src * 20 + 128, 0, 255).astype(np.uint8), "L").resize((w, h), Image.Resampling.BILINEAR)
+    coarse = (np.asarray(coarse_img).astype(np.float32) - 128.0) / 20.0
+    fine_x = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
+    fine_y = rng.normal(0.0, 1.0, (h, w)).astype(np.float32)
+    brush = np.sin(yy * .31 + coarse * .6)
+    nx = 128.0 + coarse * 4.4 + fine_x * 2.0
+    ny = 128.0 + brush * 3.1 + fine_y * 1.7
+    nrm = np.zeros((h, w, 3), dtype=np.uint8)
+    nrm[:, :, 0] = np.clip(nx, 0, 255).astype(np.uint8)
+    nrm[:, :, 1] = np.clip(ny, 0, 255).astype(np.uint8)
+    nrm[:, :, 2] = 255
+
+    vfrac = yy / max(1.0, h - 1.0)
+    rough = .48 + coarse * .045 + fine_x * .012 + np.clip((vfrac - .58) / .42, 0.0, 1.0) * .14
+    occlusion = 235.0 - np.clip((vfrac - .58) / .42, 0.0, 1.0) * 22.0 - np.clip(coarse, 0.0, None) * 5.0
+    orm = np.zeros((h, w, 3), dtype=np.uint8)
+    orm[:, :, 0] = np.clip(occlusion, 185, 255).astype(np.uint8)
+    orm[:, :, 1] = np.clip(rough * 255.0, 0, 255).astype(np.uint8)
+    orm[:, :, 2] = np.clip((.045 + coarse * .012) * 255.0, 0, 255).astype(np.uint8)
+    return Image.fromarray(nrm, "RGB"), Image.fromarray(orm, "RGB")
+
+
 def _patch_materials(path: Path) -> None:
     gltf = pygltflib.GLTF2().load(str(path))
     for mat in gltf.materials:
@@ -145,8 +180,12 @@ def _patch_materials(path: Path) -> None:
         if name in {"TukTukRedPaint", "TukTukLivery"}:
             # Dielectric painted fibreglass/metal with a satin clearcoat.  The
             # old .28-metal/.24-roughness response read as smooth toy plastic.
-            pbr.metallicFactor = .07 if name == "TukTukLivery" else .12
-            pbr.roughnessFactor = .43 if name == "TukTukLivery" else .38
+            if pbr.metallicRoughnessTexture is not None and name == "TukTukLivery":
+                pbr.metallicFactor = 1.0
+                pbr.roughnessFactor = 1.0
+            else:
+                pbr.metallicFactor = .07 if name == "TukTukLivery" else .12
+                pbr.roughnessFactor = .43 if name == "TukTukLivery" else .38
             if name == "TukTukRedPaint":
                 pbr.baseColorFactor = linear_rgb255((154, 18, 22))
         elif name == "WindshieldGlass":
@@ -219,7 +258,13 @@ def main() -> None:
             name = material.name or ""
             if name == "TukTukLivery":
                 material.baseColorTexture = _weather_livery(material.baseColorTexture)
-                changed_textures.add(name)
+                material.normalTexture, material.metallicRoughnessTexture = _paint_micro_maps(material.baseColorTexture.size)
+                # glTF scalar factors multiply the ORM texture.  They remain close
+                # to neutral in _patch_materials so the texel-level orange-peel /
+                # lower-dust roughness response is not squared away.
+                material.metallicFactor = 1.0
+                material.roughnessFactor = 1.0
+                changed_textures.add(name + "+microNormalORM")
             elif name == "CanvasCanopy":
                 material.baseColorTexture = _enhance_canopy(material.baseColorTexture)
                 changed_textures.add(name)

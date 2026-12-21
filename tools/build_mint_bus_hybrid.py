@@ -565,6 +565,56 @@ def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, o
     side_window_faces_removed = int(np.count_nonzero(side_window_openings & ~remove))
     remove |= side_window_openings
 
+    # Round-11 front-corner scar excision.  The donor photogrammetry is folded
+    # and self-intersecting where the left front service door, first sash and
+    # curved nose meet.  Centroid-based window/door cuts necessarily leave some
+    # of those crumpled triangles behind; they render as large cream zigzag
+    # flakes wrapped around the corner.  This area is already rebuilt by the
+    # rigged sliding door, outer vinyl, manufactured sash/pillar layer, upper
+    # cant rail and procedural fascia, so the corrupt scan triangles have no
+    # useful role.  Remove the bounded scar volume on the passenger/left side
+    # only; the clean right-side driver window scan detail is retained.
+    front_left_scar = (
+        (centers[:, 0] < -.18)
+        & (centers[:, 2] > -5.12)
+        & (centers[:, 2] < -2.70)
+        & (centers[:, 1] > .25)
+        & (centers[:, 1] < 2.78)
+    )
+    front_left_scar_faces_removed = int(np.count_nonzero(front_left_scar & ~remove))
+    remove |= front_left_scar
+
+    # Likewise, the scan's cut roof/cant-rail boundary is not a flat clean
+    # sheet: triangles surviving the cargo/roof deletion drape downward as
+    # blue-white triangular ribbons floating above the upper sidewall.  The
+    # round-11 manufactured cant rail and rolled crown now close this exact
+    # volume, so remove all high outer scan fragments rather than trying to
+    # preserve unusable torn photogrammetry.
+    upper_cant_scar = (
+        (np.abs(centers[:, 0]) > .52)
+        & (centers[:, 1] > 2.42)
+        & (centers[:, 2] > -4.78)
+        & (centers[:, 2] < 4.78)
+    )
+    upper_cant_scar_faces_removed = int(np.count_nonzero(upper_cant_scar & ~remove))
+    remove |= upper_cant_scar
+
+    # The procedural Lanka fascia already supplies the upright flat front,
+    # split windscreen rubber, grille, lamps, valance, wordmark and destination
+    # pod.  Scan triangles on the curved nose cap z<-4.75 are therefore not a
+    # useful authored layer: they are the remaining source of grey crumpled
+    # fragments and blue triangular shards around the front-door corner.  Cut
+    # the whole scan nose cap in the body band.  The side scan begins behind
+    # this plane and continues to provide useful upright panel/weathering
+    # detail along the rest of the bus.
+    front_cap_scar = (
+        (centers[:, 2] < -4.75)
+        & (centers[:, 1] > .25)
+        & (centers[:, 1] < 2.78)
+    )
+    front_cap_scar_faces_removed = int(np.count_nonzero(front_cap_scar & ~remove))
+    remove |= front_cap_scar
+
     kept = _submesh_from_faces(mesh, np.flatnonzero(~remove))
     upper_sidewall_pale_texels_rethemed = _retheme_upper_sidewall_scan_artifacts(kept, theme_key)
     removed_faces = int(np.count_nonzero(remove))
@@ -585,6 +635,9 @@ def prepare_regional_shell(theme_key: str) -> tuple[trimesh.Trimesh, dict[str, o
             "windscreen_opening_for_cockpit": True,
             "side_window_openings_for_interior_parallax": side_window_spans,
             "side_window_faces_removed": side_window_faces_removed,
+            "front_left_crumpled_scan_scar_faces_removed": front_left_scar_faces_removed,
+            "upper_cant_rail_crumpled_scan_faces_removed": upper_cant_scar_faces_removed,
+            "front_cap_crumpled_scan_faces_removed": front_cap_scar_faces_removed,
             "removed_face_count": removed_faces,
             "wheel_component_face_removals": component_faces_removed,
             "roof_cargo_faces_removed_for_lanka_service_silhouette": roof_cargo_faces_removed,
